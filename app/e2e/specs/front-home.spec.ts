@@ -24,7 +24,7 @@ test.describe("前台首页", () => {
 
 	test("Header 渲染站点名、导航与语言切换", async ({ page }) => {
 		await goto(page, "/");
-		const header = page.locator("header");
+		const header = page.getByTestId("site-header");
 		await expect(header.getByText("FSDX")).toBeVisible();
 		const nav = header.locator("nav");
 		await expect(nav).toContainText("首页");
@@ -36,7 +36,7 @@ test.describe("前台首页", () => {
 	test("未登录状态 Header 显示登录入口", async ({ page }) => {
 		await goto(page, "/");
 		await expect(
-			page.locator("header").getByRole("link", { name: "登录" }),
+			page.getByTestId("site-header").getByRole("link", { name: "登录" }),
 		).toBeVisible();
 	});
 

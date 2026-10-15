@@ -101,7 +101,7 @@ export async function streamAiChat(
 
 /**
  * 非流式一次性文本生成（供 AI 翻译等「点一次出一次结果」的业务复用）
- * 借助 chat({ stream: false }) 直接返回完整文本，无需手动消费流。
+ * 借助 chat({ stream: false }) 直接拿到完整文本（ChatResult.text），无需手动消费流。
  * 外发调用经 logExternalRequest 收口（成功 debug / 失败 warn + 指标），调用方不再另打日志
  * @returns 模型回复的完整文本
  */
@@ -109,7 +109,8 @@ export async function completeText(params: AiCompleteParams): Promise<string> {
 	const adapter = await getReadyAdapter(params.providerId);
 	const startedAt = Date.now();
 	try {
-		const text = await chat({
+		// `chat({ stream: false })` 自 @tanstack/ai 0.69 起返回 ChatResult（含 text 与 chunks，不再是裸字符串）
+		const { text } = await chat({
 			adapter,
 			messages: params.messages,
 			systemPrompts: params.systemPrompts,

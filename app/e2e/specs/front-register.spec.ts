@@ -71,7 +71,7 @@ test.describe("前台注册", () => {
 		await page.locator('input[name="password"]').fill(password);
 		await page.locator("form button[type='submit']").click();
 		await page.waitForURL((url) => url.pathname === "/");
-		await expect(page.locator("header")).toContainText(username);
+		await expect(page.getByTestId("site-header")).toContainText(username);
 	});
 
 	test("已登录访问注册页重定向首页", async ({ clientPage }) => {

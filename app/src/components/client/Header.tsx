@@ -40,7 +40,10 @@ export function Header() {
 	};
 
 	return (
-		<header className="sticky top-0 z-50 border-b border-border bg-background/80 px-4 backdrop-blur-lg">
+		<header
+			data-testid="site-header"
+			className="sticky top-0 z-50 border-b border-border bg-background/80 px-4 backdrop-blur-lg"
+		>
 			<nav className="mx-auto flex max-w-5xl items-center py-3">
 				{/* Logo（左栏等宽，内容靠左） */}
 				<div className="flex min-w-0 flex-1 items-center">

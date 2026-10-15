@@ -36,7 +36,9 @@ test.describe("前台登录", () => {
 		await page.locator('input[name="password"]').fill(CLIENT_USER.password);
 		await page.locator("form button[type='submit']").click();
 		await page.waitForURL((url) => url.pathname === "/");
-		await expect(page.locator("header")).toContainText(CLIENT_USER.username);
+		await expect(page.getByTestId("site-header")).toContainText(
+			CLIENT_USER.username,
+		);
 	});
 
 	test("已登录访问登录页重定向首页", async ({ clientPage }) => {

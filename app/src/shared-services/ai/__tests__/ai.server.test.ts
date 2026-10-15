@@ -155,7 +155,8 @@ describe("completeText", () => {
 
 	it("以 stream: false 调用并返回完整文本（透传 providerId）", async () => {
 		mockGetAiAdapter.mockResolvedValue(mockAdapter);
-		mockChat.mockResolvedValue("译文内容");
+		// @tanstack/ai 0.69 起 chat({ stream: false }) 返回 ChatResult（含 text 与 chunks），不再是裸字符串
+		mockChat.mockResolvedValue({ text: "译文内容", chunks: [] });
 
 		const result = await completeText({
 			messages: [{ role: "user", content: "请翻译" }],
@@ -177,7 +178,7 @@ describe("completeText", () => {
 
 	it("成功与失败都计入外部调用指标", async () => {
 		mockGetAiAdapter.mockResolvedValue(mockAdapter);
-		mockChat.mockResolvedValue("译文内容");
+		mockChat.mockResolvedValue({ text: "译文内容", chunks: [] });
 
 		await completeText({ messages: [{ role: "user", content: "hi" }] });
 		expect(mockInc).toHaveBeenCalledWith({ system: "ai", outcome: "success" });

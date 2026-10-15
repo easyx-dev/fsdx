@@ -68,6 +68,6 @@ test.describe("前台忘记密码", () => {
 		await page.locator('input[name="password"]').fill(newPassword);
 		await page.locator("form button[type='submit']").click();
 		await page.waitForURL((url) => url.pathname === "/");
-		await expect(page.locator("header")).toContainText(username);
+		await expect(page.getByTestId("site-header")).toContainText(username);
 	});
 });

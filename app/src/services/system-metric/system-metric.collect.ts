@@ -2,12 +2,19 @@
  * 系统监控进程采集：CPU / 内存 / 事件循环延迟 / 活跃资源 / 请求计数 / 依赖健康
  * 全部基于 Node 内置 API，无第三方依赖；本模块仅被 system-metric.server 使用
  */
-import { type IntervalHistogram, monitorEventLoopDelay } from "node:perf_hooks";
+import { monitorEventLoopDelay } from "node:perf_hooks";
 import { checkHealth } from "#/services/health/health.server";
 import {
 	httpRequestsTotal,
 	serverFunctionRequestsTotal,
 } from "#/shared-services/metrics";
+
+/**
+ * 事件循环延迟直方图类型
+ * `@types/node` 对该类型的命名随版本变动（24.19 起由 `IntervalHistogram` 改为 `ELDHistogram`），
+ * 改由函数返回类型衍生，避免类型名变更再次打断类型检查
+ */
+type IntervalHistogram = ReturnType<typeof monitorEventLoopDelay>;
 
 /** 纳秒 → 毫秒换算 */
 const NS_PER_MS = 1_000_000;
