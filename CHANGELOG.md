@@ -321,6 +321,8 @@
   - `ImageCell` 补 `alt`（缺省取图片地址）；`Carousel` 补 `off("reInit")` 解绑。
   - `SelectFileModal`：打开时的加载 effect 依赖收敛为 `[open]`（改经 ref 取最新加载函数），宿主传入不稳定回调时不再每次渲染重置分页并重复拉取。可被衍生项目吸收
 
+- **修复 CVE-2026-102989 反射型 XSS（[infra]）**：TanStack Start 的 server-function 响应处理存在未认证反射型 XSS——攻击者可构造 SFn URL，让应用以自身 origin 返回攻击者控制的 HTML，用户打开该链接即在该用户权限下执行任意 JS。影响范围 `@tanstack/react-start` 1.143.12 ~ < 1.168.60、`@tanstack/start-server-core` < 1.169.39，项目升级前解析到的 1.168.38 / 1.169.21 均落在受影响区间（官方 2026-09-30 披露）。经本次 TanStack Start 升级消除，`start-server-core` 解析至 1.169.43。**已部署实例须重新构建部署后方才生效**。可被衍生项目吸收
+
 ### Docs
 
 - **管理端列表页规范文档与验收清单（[infra]）**：新增 `docs/admin-list-page.md`（分层职责 / 查询状态机 / 服务端契约 / 表体高度算法 / 图片列 / 操作列宽度 / 通用态 / 抽屉编辑 / 富文本高度）与 `.agents/checklists/admin-list-page.md`（逐项验收）；`AGENTS.md` 的「表格操作列」补齐 4 条硬规则并新增「表格列规范」一节；`.agents/skills/admin-crud` 的列表页示例去毒并补「列表页统一规范」章节；`.agents/guide.md` 补任务导航与清单索引。可被衍生项目吸收
@@ -354,6 +356,26 @@
 - `@easyx/ai-rich-editor` `^0.1.0` → `^2.0.0`、`@easyx/image-toolkit` `^0.1.0` → `^1.0.0`：均为破坏性变更，接入改造见 Refactor。
 
 - `@easyx/editor` `^1.1.2` → `^2.0.0`：破坏性变更仅为公开类型命名收敛（`EasyxEditorOptions` → `EditorOptions`，其余 `ThemeType` / `ContentType` / `EventHandler` 等同理），`createEditor` API、选项字段、CSS 变量与 DOM 类名均不变；`@fsdx/ui-spa` 的 `RichEditor` 包装层同步改名，peer / dev 依赖一并升级。
+
+- **TanStack Start 升至 1.0 稳定版：`@tanstack/react-start` `^1.168.38` → `^1.169.2`**：官方 1.169.0（2026-10-12）是自 RC 转正的第一个稳定版，项目原版本停留在 RC 长尾（1.168.38，2026-08-06），本次跨 60 个 patch 补齐，含上述 CVE 修复。传递依赖同步前移：`@tanstack/start-server-core` 1.169.21 → 1.169.43、`start-plugin-core` 1.171.29 → 1.171.53、`start-client-core` 1.170.17 → 1.170.37、`router-core` 1.171.18 → 1.171.37。
+  - 直接依赖同步：`@tanstack/react-router` `^1.170.21` → `^1.170.44`（`pnpm-workspace.yaml` catalog 单一事实来源同步）、`@tanstack/router-plugin` `^1.168.26` → `^1.168.46`、`@tanstack/react-router-devtools` `^1.167.1` → `^1.167.2`、`@tanstack/react-router-ssr-query` `^1.167.1` → `^1.167.3`；`vite` `^8.2.1` → `^8.3.4`、`nitro` `3.0.260610-beta` → `3.0.260903-beta`。
+  - **RC 迁移指南逐条核验，无需改码**：Vite 8 要求已满足；被移除的 `useSession` / `.inputValidator()` / `@tanstack/nitro-v2-vite-plugin` 三项项目均未使用（`vite.config.ts` 早已是 `nitro/vite` 的 `nitro()`）；`src/server.ts` 的 `createServerEntry` 默认错误转换模式不变；`getRequestHeader` 空值改返回 `''` 与 `middleware/request-id.ts` 的 `!raw` 判定语义等价；`sendContext` 缺省 `undefined` 未使用；`set-cookie` 语义收紧不受影响（cookie 走 `setCookie`，`setResponseHeader` 仅写 `x-request-id`）；错误边界已用 `instanceof Error` 窄化，不受 router 侧 error 类型转 `unknown` 影响。
+  - **行为变更回归点**：response helper 覆盖返回的响应（状态码以 helper 为准）、序列化 SFn 回复剥离 `Location` / `Content-Encoding` / `Content-Length`、request middleware 抛错改为带消息下发客户端且状态码不再恒为 500（覆盖 CSRF 失败路径）、非法百分号编码路径改 400、server route handler 与路由中间件改取 router 解码后的 pathname。
+  - vite 8.3（rolldown 1.2.13）新增 `MODULE_LEVEL_DIRECTIVE` 诊断：构建输出出现 321 条第三方包（antd / @ant-design/icons / lucide-react 等）`"use client"` 提示，属诊断增强、构建仍成功，后续如需静音须在 `vite.config.ts` 按来源过滤。
+
+- **批量升级 patch + minor 依赖**：
+  - catalog（ui-ssr / ui-spa 的 peer 走 catalog，一处改动全仓生效）：`react` / `react-dom` `^19.2.8` → `^19.3.1`、`antd` `^6.5.3` → `^6.6.6`、`i18next` `^26.3.6` → `^26.4.5`、`monaco-editor` `^0.56.0` → `^0.57.0`、`dayjs` `^1.11.21` → `^1.11.23`、`@ant-design/icons` `^6.3.2` → `^6.3.4`
+  - 运行时：`zod` `^4.4.3` → `^4.6.7`、`lucide-react` `^1.29.0` → `^1.57.0`、`pg` `^8.22.0` → `^8.23.1`、`pino` `^10.3.1` → `^10.4.0`、`pino-pretty` `^13.1.3` → `^13.2.0`、`jose` `^6.2.8` → `^6.2.12`、`react-i18next` `^17.0.11` → `^17.0.16`、`zustand` `^5.0.14` → `^5.0.15`、`sonner` `^2.0.7` → `^2.0.8`、`@radix-ui/react-slot` `^1.3.3` → `^1.5.0`（ui-ssr）、`tailwind-merge` `^3.6.0` → `^3.7.0`（lib）
+  - TanStack 非 Start 系列：`@tanstack/react-form` / `react-form-start` `^1.33.3` → `^1.33.5`、`react-devtools` `^0.10.9` → `^0.10.13`
+  - 工具链：`vitest` `^4.1.10` → `^5.0.4`（engines 与 peer vite 均满足，两个 vitest 配置无需改动）、`@biomejs/biome` `2.5.7` → `2.5.15`、`@playwright/test` `^1.62.1` → `^1.64.1`（升后需重装 chromium 二进制）、`jsdom` `^30.0.1` → `^30.1.2`、`@vitejs/plugin-react` `^6.0.5` → `^6.1.2`、`@tanstack/devtools-vite` `^0.8.3` → `^0.8.5`、`tsx` `^4.23.9` → `^4.23.15`、`@testing-library/react` / `@testing-library/dom` / `@tailwindcss/typography` / `@types/nodemailer` / `@types/pg` 小版本
+  - **`@types/node` `^24.13.3` → `^24.19.2`（仍留在 24 线，与部署镜像 `node:24` 对齐）**：该版本把 `node:perf_hooks` 的事件循环延迟直方图类型 `IntervalHistogram` 更名为 `ELDHistogram`，`services/system-metric/system-metric.collect.ts` 的类型引用改由 `ReturnType<typeof monitorEventLoopDelay>` 衍生，与类型名解耦
+  - **配套适配**：`@tanstack/react-devtools` 0.10.13 的 Workbench 会在 dev 页面注入含 `<header>` / `nav` 的面板结构，e2e 原按标签定位的 `locator("header")` 因此命中两个元素而报 strict mode violation；前台 `components/client/Header.tsx` 的 `<header>` 补 `data-testid="site-header"`，`front-home` / `front-header` / `front-login` / `front-register` / `front-forgot-password` 五个 spec 改用 `getByTestId("site-header")` 定位
+  - 未升级（另行评估）：`nodemailer` 10、`dotenv` 18
+
+- **AI 栈四包联动升级**：`@tanstack/ai` `^0.52.2` → `^0.69.0`、`@tanstack/ai-openai` `^0.22.3` → `^0.30.0`、`@tanstack/ai-react` `^0.23.0` → `^0.30.4`、`openai` `^6.49.0` → `^7.34.0`（`ai-openai@0.30.0` 依赖 `openai@^7.30.0`，四包须同步）。
+  - **适配**：`chat({ stream: false })` 自 0.69 起返回 `ChatResult`（含 `text` 与 `chunks`）而非裸字符串，`shared-services/ai/ai.server.ts` 的 `completeText()` 改为解构取 `text`，单测 mock 同步调整；`ai.reasoning-adapter` 重写的 `extractReasoning` 与 `OpenAICompatibleChatAdapter` 泛型签名不受影响。
+  - **单实例约束**：外部包 `@easyx/ai-rich-editor@2.0.0` 自身钉了 `@tanstack/ai-react` `^0.23.0`（其最新版仍如此），与宿主统一到 0.30.4 才能在浏览器侧保持 AI 栈单实例，故在 `pnpm-workspace.yaml` 增 `overrides` 覆盖该子依赖；已核对其产物仅使用 `useChat` / `createChatHook` / `@tanstack/ai-react/ui` / `partsComponents`（0.30 均保留），且未使用 0.30 移除的 `remarkPlugins` / `rehypePlugins` / `disableDefaultPlugins`。**`ai-rich-editor` 发布支持 0.30 的版本后应移除该 overrides**。
+  - 升级后 `pnpm peers check` 无 peer 告警，lockfile 中 `@tanstack/ai` / `ai-react` / `ai-openai` 各仅一份。
 
 ### Breaking Changes
 
