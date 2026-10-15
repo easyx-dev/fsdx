@@ -377,6 +377,11 @@
   - **单实例约束**：外部包 `@easyx/ai-rich-editor@2.0.0` 自身钉了 `@tanstack/ai-react` `^0.23.0`（其最新版仍如此），与宿主统一到 0.30.4 才能在浏览器侧保持 AI 栈单实例，故在 `pnpm-workspace.yaml` 增 `overrides` 覆盖该子依赖；已核对其产物仅使用 `useChat` / `createChatHook` / `@tanstack/ai-react/ui` / `partsComponents`（0.30 均保留），且未使用 0.30 移除的 `remarkPlugins` / `rehypePlugins` / `disableDefaultPlugins`。**`ai-rich-editor` 发布支持 0.30 的版本后应移除该 overrides**。
   - 升级后 `pnpm peers check` 无 peer 告警，lockfile 中 `@tanstack/ai` / `ai-react` / `ai-openai` 各仅一份。
 
+- **依赖漏洞审计结果（记录，本轮未修复）**：以官方源执行 `pnpm audit --registry=https://registry.npmjs.org`（npmmirror 无 audit 端点），报出 25 条 advisory 折合 13 个包，经产物核对（`app/.output`）后分两类。
+  - **进入生产产物 3 个**：`ini` 1.3.5（high，`@alicloud/dysmsapi20170525 > credentials`，修复版 ≥1.3.6）、`fast-copy` 4.0.3（moderate，`pino-pretty`，≥4.1.0，见 `_libs/fast-copy.mjs`）、`moment` 2.30.1（moderate，`@alicloud/dysmsapi20170525 > @darabonba/typescript`，≥2.31.0，产物中未见 `moment-timezone`，可能已 tree-shake）。
+  - **仅开发 / 构建期，不进产物 10 个**：critical 的 `seroval` 1.5.4（devtools → solid-js；产物内 seroval 为 1.6.9，已是修复版）与 `shell-quote` 1.8.4（devtools-vite → launch-editor）；high 的 `js-yaml` 4.2.0、`browserslist` 4.28.2、`devalue` 5.8.1；moderate 的 `baseline-browser-mapping`、`postcss-selector-parser` 6.0.10；low 的 `esbuild` 0.28.0（仅该版本命中区间）、`dompurify` 3.4.15。
+  - 均为既存传递依赖问题，非本轮依赖升级引入；后续如需处置，可用 `pnpm-workspace.yaml` 的 `overrides` 统一提升（其中 `postcss-selector-parser` 跨 major 6→7，需单独评估）。
+
 ### Breaking Changes
 
 - ⚠️ **`/api/ai-chat` 协议变更与两个外部包大版本升级（[infra]）**：`/api/ai-chat` 由 TanStack AI AG-UI SSE 改为 OpenAI Chat Completions 兼容（入参 `{ messages, stream }`，出参厂商原始 SSE + `[DONE]`；厂商经 `?providerId=` 透传），下游若有自定义消费方需同步改造；`@easyx/ai-rich-editor` 升至 2.x（`endpointUrl` / `requestMeta` / `config.notify` → `chat` / 顶层 `onNotify`）、`@easyx/image-toolkit` 升至 1.x（`ImageEditorModal` 移除，改为宿主弹窗 + `ImageEditor`）。
