@@ -4,7 +4,10 @@
  * value / onChange 兼容 antd Form.Item 直接注入
  */
 import { FileUpload as FileUploadBase } from "@fsdx/ui-spa/upload";
+import { useMemo } from "react";
+import { useAdminConfigStore } from "#/components/admin/stores";
 import { fetchFiles, readUrl, uploadFile } from "./file-adapter";
+import { withImageCompression } from "./image-compress";
 
 interface FileUploadProps {
 	/** 文件 ID（单文件）或文件 ID 数组（多文件），兼容 Form.Item 注入 */
@@ -23,14 +26,25 @@ interface FileUploadProps {
 	listType?: "text" | "picture";
 	/** 上传为永久文件，默认 true；设为 false 则为临时文件（7 天后过期） */
 	permanent?: boolean;
+	/** 其中的图片上传前压缩并转 WebP，默认关闭（开启后落库内容为转码结果，原始字节不留存） */
+	compress?: boolean;
 }
 
 /** 文件上传（业务壳）：注入项目统一的上传/查询实现，其余属性透传基础组件 */
-export function FileUpload(props: FileUploadProps) {
+export function FileUpload({ compress = false, ...props }: FileUploadProps) {
+	// 系统配置里的引擎 wasm 地址；未配置时引擎回退到包内打包资源
+	const wasmUrl = useAdminConfigStore(
+		(state) => state.config.image_engine_wasm_url,
+	);
+	const upload = useMemo(
+		() => withImageCompression(uploadFile, compress, { wasmUrl }),
+		[compress, wasmUrl],
+	);
+
 	return (
 		<FileUploadBase
 			{...props}
-			uploadFile={uploadFile}
+			uploadFile={upload}
 			fetchFiles={fetchFiles}
 			readUrl={readUrl}
 		/>

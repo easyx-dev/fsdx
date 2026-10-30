@@ -120,6 +120,7 @@ packages/
 - **操作日志审计**：`logOperation()` fire-and-forget；SFn 写 CRUD 审计**必须**用同模块 `logCrud()` 一行式封装（自动装配操作人 + targetType 默认值）；审计表只留用户操作，`logOperation` 经独立 BatchWriter（上限 1000）落库；外部系统调用不落审计表，改由 `#/shared-services/external-observability` 的 `logExternalRequest()` 记 pino 日志 + Prometheus 指标（成功日志为 debug，默认 info 下成功仅入指标，排障需 `LOG_LEVEL=debug`）；操作者身份经 request-context（AsyncLocalStorage）注入，requestId 自动从 ALS 捕获落库，进程退出自动刷新
 - **系统初始化**：首次部署自动跳转 `/admin/init`，以 `admin_user.is_root`（数据库部分唯一索引）判断是否已初始化；事务内完成角色 → root 用户 → 系统配置，已初始化后禁止重复操作
 - **环境变量**：位于 `app/.env` / `app/.env.example`，Vite 以 app 为 root 加载并注入 `process.env`；SMTP 邮件配置已迁系统配置表，不再通过环境变量管理
+- **上传图片压缩（可选，默认关闭）**：`#/components/admin` 的 `FileUpload` / `ImageUpload` 可在上传前用客户端 wasm 引擎压成 WebP，传 `compress` 开启（非图片 / GIF / 动图 WebP · APNG / SVG / < 100KB / 超 5000 万像素 / 转码反而更大时原样上传，长边 > 2560 等比缩小，不剥离元数据）；开启后原字节不留存，且秒传以转码结果 hash 为键（同一原图跨压缩开关 / 引擎版本会重复存储，故未默认开启）。压缩方法 `compressImageForUpload` 可单独复用（引擎动态 import，失败回退原文件）；`/admin/file-explorer` 上传与富文本媒体库不走压缩
 
 ### 路由
 

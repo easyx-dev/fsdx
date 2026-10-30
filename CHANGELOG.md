@@ -6,6 +6,14 @@
 
 ### Features
 
+- **上传图片压缩转 WebP 能力（默认关闭，[infra]）**：提供上传前用客户端 wasm 引擎压缩并转 WebP 的可选能力，由调用方显式开启；服务端仍以魔数嗅探为准落库，存储协议不变。
+  - **开关与入口**：新增 `compressImageForUpload(file, options)` 与包装器 `withImageCompression(upload, enabled, options)`（`app/src/components/admin/forms/upload/image-compress.ts`，可选 `quality` / `maxDimension` / `minBytes` / `strip` / `wasmUrl`）；`FileUpload` / `ImageUpload`（`#/components/admin`）新增 `compress?: boolean`，**默认 `false`**，传 `true` 开启（开口时落库内容为转码结果、原始字节不留存）。
+  - **策略**：非图片、GIF、动图（动图 WebP / APNG）、SVG（矢量图不栅格化）、小于 100KB、超出引擎输入上限（50 MB / 5000 万像素，防解码吃爆内存）、以及转码后反而更大的图一律原样上传；长边超过 2560 等比缩小，质量 82（与图片编辑器默认一致）；File 名后缀同步改为 `.webp`，避免存储扩展名与实际内容不符。动图另做容器级判定（WebP `VP8X` 动画标志位 / PNG `acTL` 块）：嗅探结果看不出帧数，而引擎只产出单帧，压平后原动画不可恢复。
+  - **默认不剥离元数据**：与图片编辑器默认一致（`strip: false`）—— 剥离去 GPS 同时也会丢 ICC，宽色域源（如 Display P3 照片）转 WebP 后会被浏览器按 sRGB 解释而偏色，需要时经 `strip: true` 显式开启。
+  - **失败不阻断上传**：引擎经动态 import 按需加载（不进主 bundle 与 SSR 图），下载失败 / 远程 wasm 未配置 / 转码异常时告警并回退原文件。
+  - **为何默认关闭（待解的秒传问题）**：秒传以 `file.sha256` 为键（`file.server.ts` 的 `uploadFile`），而压缩后该键算的是客户端加工产物：同一原图在「压缩上线前后」、「压缩 vs 未压缩（富文本媒体库 / `compress={false}`）」、以及引擎升级（wasm 编码行为变化）后会得到不同 hash，导致静默重复存储；若要默认开启，需先把秒传键改成「源文件 hash」。此外同内容多记录（如 `duplicateFile` 沿用原 `sha256`）与秒传查询无排序叠加时可能命中 `-backup` 记录，属待修项。
+  - **范围**：`/admin/file-explorer` 上传与富文本媒体库不经过压缩。可被衍生项目吸收
+
 - **系统敏感配置加密（[infra]）**：`system_config` 新增 `is_secret` 标记，敏感值以 AES-256-GCM（`node:crypto`，零新依赖，密文格式 `enc:v1:{iv}:{ct}:{tag}`）入库、读取时解密，管理端与备份全链路不泄漏原文。
   - 服务层（`shared-services/config`）：新增 `config-secret.server.ts` 加解密工具；`config.server` 写入前按 `isSecret` 加密、`getConfig` 读时解密、`getConfigList` 列表值脱敏为 `******`、`getVisibleConfigRows` 过滤敏感项、`importConfigs` 命中敏感行保留原密文；`config.presets` 支持 `isSecret`（预置 `smtp_pass` / `sms_aliyun_access_key_secret`）；导入 schema 的 value 放宽为任意字符串，允许脱敏备份回灌。
   - 管理端 `/admin/config`：敏感行展示「已配置 / 未配置」，编辑留空保留原值，`isSecret` 创建后不可改，敏感值不参与搜索；导出 JSON 不含原文（附 `secretConfigured`）。
