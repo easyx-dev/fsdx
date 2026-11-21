@@ -19,7 +19,7 @@ const { mockVerifyCaptcha } = vi.hoisted(() => ({
 	mockVerifyCaptcha: vi.fn(),
 }));
 vi.mock("#/services/captcha/captcha.server", () => ({
-	verifyCaptcha: mockVerifyCaptcha,
+	verifyCaptchaForUser: mockVerifyCaptcha,
 }));
 
 const { mockTrackServerEvent, mockLogOperation } = vi.hoisted(() => ({
@@ -120,7 +120,7 @@ describe("clientRegister", () => {
 	beforeEach(() => vi.clearAllMocks());
 
 	it("注册成功", async () => {
-		mockVerifyCaptcha.mockResolvedValue(true);
+		mockVerifyCaptcha.mockResolvedValue({ ok: true });
 		// 用户不存在（[]），默认角色存在（[role]）
 		mockRows
 			.mockReset()
@@ -152,7 +152,7 @@ describe("clientRegister", () => {
 	});
 
 	it("埋点补齐设备与来源维度（事件分析卡片依赖这四个 key）", async () => {
-		mockVerifyCaptcha.mockResolvedValue(true);
+		mockVerifyCaptcha.mockResolvedValue({ ok: true });
 		mockRows
 			.mockReset()
 			.mockResolvedValueOnce([])
@@ -180,14 +180,17 @@ describe("clientRegister", () => {
 	});
 
 	it("验证码错误返回失败", async () => {
-		mockVerifyCaptcha.mockResolvedValue(false);
+		mockVerifyCaptcha.mockResolvedValue({
+			ok: false,
+			message: "验证码错误或已过期",
+		});
 		const result = await clientRegister("u", "e@t.com", "pw", "000000");
 		expect(result.success).toBe(false);
 		expect(result.message).toBe("验证码错误或已过期");
 	});
 
 	it("用户名或邮箱已存在返回失败", async () => {
-		mockVerifyCaptcha.mockResolvedValue(true);
+		mockVerifyCaptcha.mockResolvedValue({ ok: true });
 		mockRows.mockReset().mockResolvedValue([mockClientUser]);
 		const result = await clientRegister(
 			"testuser",
@@ -200,7 +203,7 @@ describe("clientRegister", () => {
 	});
 
 	it("默认角色不存在时注册为空角色列表", async () => {
-		mockVerifyCaptcha.mockResolvedValue(true);
+		mockVerifyCaptcha.mockResolvedValue({ ok: true });
 		mockRows.mockReset().mockResolvedValue([]);
 		vi.mocked(bcrypt.hash).mockResolvedValue("hashed-pw" as never);
 

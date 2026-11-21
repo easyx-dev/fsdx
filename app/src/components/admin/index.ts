@@ -26,3 +26,4 @@ export * from "./forms";
 export { NAV_GROUPS } from "./nav-config";
 export * from "./stores";
 export { splitPanelBudget, TABLE_BUDGET } from "./table-budget";
+export { UserRefCell } from "./UserRefCell";

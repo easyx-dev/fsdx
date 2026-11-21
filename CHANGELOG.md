@@ -184,6 +184,17 @@
 
 - **测试环境固定 `NODE_ENV=test`（[infra]）**：app / lib / ui-ssr / ui-spa 四个包的 `vitest.config.ts` 在 `test.env` 固定 `NODE_ENV=test`，避免测试因宿主 shell 残留的环境变量误走开发 / 生产配置分支（如 Cookie `Secure` 判定、日志级别默认值）。放配置而非脚本前缀：`NODE_ENV=test vitest run` 在 Windows cmd 下直接失败，且 vitest 仅在 `NODE_ENV` 未设置时才默认 `test`，配置注入才是确定的覆盖点。可被衍生项目吸收
 
+- **埋点分类落地：`Click` / `Interact` + 常量单一来源（[infra]）**：此前每个新交互要么新造事件（分析口径碎片化、事件表按页面数量膨胀），要么塞进 `FormSubmit`（语义错）。按「少量事件 + 属性分发」收敛：可被衍生项目吸收
+  - 新增 `services/track/track.constants.ts`（零依赖、两端可引）：`TRACK_EVENTS` / `TRACK_PROPERTIES` / `TRACK_TARGETS` / `TRACK_SOURCES`，页面与服务端不再手写事件名与属性键
+  - 新增 `services/track/track.taxonomy.ts`：`trackClick({ target, source, label? })` 与 `trackInteract({ target, source, result, label? })`；分类原则（不改变状态的点击 → `Click` 靠 `target` 分发、改变状态的互动 → `Interact` 必带 `result`、需要独立统计口径才单独成事件、服务端上报不走这两个入口）写入 `docs/event-tracking.md`
+  - 预置新增两个元事件（`Click` / `Interact`）与四个元属性（`target` / `source` / `label` / `result`）；已有部署由 `ensurePresetEvents` / `ensurePresetProperties` 在启动时自动补插，无需手工登记
+  - 样板接入：前台 Header 桌面与移动导航的 `Link` 点击改走 `trackClick`（`label` 取导航项名称）；`Login` / `FormSubmit` / `Logout` 因需独立口径仍单独成事件
+  - `AGENTS.md` 与 `docs/event-tracking.md` 同步分类原则与文件索引，并把「预置 5 元事件 + 11 元属性」这类硬编码数量改为指向代码
+
+- **埋点分类守门（[infra]）**：未在预置元事件中登记的事件名、未在元属性中登记的属性键，都会被服务端**丢弃整条事件**，写错一个字母不报错、只能上线后从数据里看不见才知道。新增 `__tests__/track-guard.test.ts` 扫描 `app/src` 全部上报点（`track("…", {…})` 的实参与 `trackServerEvent({ …, properties: {…} })` 的 properties 段，括号配对 + 取第 0 层键名，不被嵌套对象与字符串干扰），断言事件名 ⊆ `PRESET_EVENTS`、属性键 ⊆ `PRESET_PROPERTIES` 并指出首次出现的文件，同时校验清单内无重复（两个清单因此对外导出）、`TRACK_EVENTS`/`TRACK_PROPERTIES` 常量表与预置清单一致、`TRACK_TARGETS`/`TRACK_SOURCES` 取值唯一且为 snake_case。局限已写入文档：只能覆盖字面量。已验证：客户端与服务端各埋一个未登记键即测试失败并定位到具体文件与键名。可被衍生项目吸收
+
+- **用户标识列可读化：`UserRefCell` + 批量解析（[infra]）**：埋点事件、审计记录等只读数据只存 `client_user.id`，管理端直接展示裸 uuid（埋点查询页「用户 ID」列宽 200 全是 uuid）。新增 `services/client-user/client-user.server.ts` 的 `getClientUserBriefs(ids, { revealContact })`（批量解析、不按 `deleted_at` 过滤，已注销用户仍显示用户名）与共享 SFn `getClientUserBriefsSFn`；新增 `components/admin/UserRefCell.tsx`（用户名 + 悬停资料：邮箱 / 状态字典标签 / 注册时间 / 最近登录 / 可复制完整 ID；解析不到时回退短 id）与 `utils/use-client-user-briefs.ts`（依赖拼接串而非数组引用，带请求序号丢弃过期响应）。埋点查询页已接入。**权限分级**：SFn 只要求登录，无 `CLIENT_VIEW` 时返回空对象→单元格回退短 id，不报 403 也不弹权限提示（查看日志不等于有权看用户资料）。可被衍生项目吸收
+
 ### Refactor
 
 - **文件管理页操作列全平铺，裁「文件 ID」列腾宽（[infra]）**：操作列不再把低频动作折进 `TableOperate.More`，下载 / 标签 / 预览 / 编辑图片 / 删除 5 项直接平铺（预览仅图片类文件、编辑图片仅可处理格式出现），列宽按**最大项数**实算（`actionsWidth(...)` → 420，列宽必须覆盖图片类文件，否则按钮会溢出到相邻列）。
@@ -247,6 +258,27 @@
   - **两类注释已回退，不在清理范围**：① 中途一并删掉的 93 处**类型字段**注释（`/** 是否禁用 */ disabled`、`/** 页面浏览数 */ pageViews`）按「TS 类型从宽」判据全部恢复——类型字段是 IDE 悬浮与新人阅读的第一落点，冗余好过缺失；② `packages/lib/src/ms/index.ts` 声明「源码来自 vercel/ms (v3)」，其 `fmtShort` / `fmtLong` 的上游同名注释恢复，并在文件头注明「实现与注释保持与上游一致，便于后续按版本对齐」，避免后续清理误删。
 
 ### Fix
+
+- **代码审查整改：限流体量与拒绝语义收口（[infra]）**：上一批滥用防护落地后自查发现的问题，均已修复并补上用例。可被衍生项目吸收
+  - **限流缓存的清理反而放大成本**：`cleanup()` 只回收过期项，而计数 key 由请求方输入（IP / token / 目标），攻击者可让缓存一直高于阈值且无一条过期——于是每次写入都做一次全量扫描，内存增长变成「每请求 O(n)」（公开接口 `sendCaptchaWithImageVerificationSFn` 的 token 可任意构造，稳态体量 ≈ 10 分钟 × 请求速率）。改为每个计数桶都有条目上限（达上限后对新 key 降级为不计数）+ 过期回收按 60 秒间隔节流，写入路径恢复 O(1)
+  - **被拒绝的请求不再白吃长窗口额度**：`consume*` 改为「先判后计数」——任一窗口已满则原样拒绝、不计入其它窗口。此前分钟额度拒掉的突发仍会计入小时额度（发送同理，小时拒掉仍扣当日 20 次），NAT/办公网共享出口上一阵突发就能把同 IP 其他人的小时/当日配额打满
+  - **`isImageCaptchaRateLimited` 改名 `consumeImageCaptchaQuota`**：它有副作用（占用配额），与同文件「`is*` 只读」的约定相悖，旧名会诱导调用方把它当纯检查用
+  - **限流拒绝不再混入系统异常**：新增 `#/utils/error-utils` 的 `RejectionError`，`sfErrorLogger` 对其记 warn（此前 `getImageCaptchaSFn` 抛普通 `Error`，每次拒绝都落一条带堆栈的 error 日志——无鉴权公开接口可被无限重放刷日志）
+  - **锁定态与「码错了」分开回**：新增 `isCaptchaVerifyLocked` / `verifyCaptchaForUser` 与 `CAPTCHA_LOCKED_MESSAGE`，注册与两条找回密码共用同一口径。此前锁定期内输入正确验证码也返回「验证码错误或已过期」，用户只能反复重试直到窗口过期
+  - **`getClientUserBriefsSFn` 的 ids 补 `.uuid()`**：与 `message.schemas.ts` 的既有约定对齐；此前传入非 uuid 会让 Postgres 报错并导致整批解析失败（整页回退短 id）
+  - **埋点 `label` 改用路由路径**：`Header` 导航的 `trackClick` 原先取已翻译文案（`t("首页")`），同一导航项在中/英环境落到两个 `label` 值，按 `label` 拆分的统计被拆行
+  - **移除 SDK 的 `setUserId` 与上报入参 `userId`**：身份改由服务端会话解析后二者已成无效字段（入参会被覆盖），留着会诱导继续在客户端塞 id；`Document.tsx` 的同步 effect 一并删除，`trackEventSchema` 不再接收 `userId`（老客户端多传会被 zod 丢弃）
+  - **用例**：限流器补「被分钟额度拒绝不消耗小时额度」（假时钟推进窗口后应重新放行）与「窗口过期即自动解锁」；验证码服务补 `verifyCaptchaForUser` 的三态用例（含锁定期不查库）；新增 `utils/__tests__/request-ip.test.ts`（`X-Real-IP` 优先 / XFF 取末段 / 缺头告警与节流）
+  - **文档对齐**：`docs/event-tracking.md` 纠正「属性值按白名单校验」的错述（实际只校验属性键，`target` 值拼错不被丢弃而是原样入库）、删除已移除的 `setUserId` 示例；`track.constants.ts` 修正守门测试文件名；`docker-compose.yml` 与 `docs/deployment-ops.md` 标注「直连无代理时 IP 限流降级」；`AGENTS.md` 与 `server-function` skill 补 `RejectionError` 日志分级
+
+- **验证码公开接口无滥用防护（[infra]，安全）**：`getImageCaptchaSFn` 无需鉴权且每次调用都渲染 SVG + 落一行库，无任何上限；验证码发送只按目标邮箱 60 秒频控，对多个不同邮箱可任意刷自家 SMTP 出口；6 位验证码可无限试错（等于免密凭证）；`Math.random` 生成可被观测推断；`captcha_code` 无清理任务，公开接口写入只增不减。可被衍生项目吸收
+  - 新增 `services/captcha/captcha.ratelimit.ts`（内存计数，单实例架构）：图片验证码按 IP 10 次/分 + 60 次/时；验证码发送按 IP 5 次/时 + 20 次/日；单目标试错 5 次 / 10 分钟锁定（成功即清）。key 由请求方输入决定，故每个计数桶设条目上限 + 按间隔节流的过期回收（详见上方「代码审查整改」）
+  - 新增 `utils/request-ip.server.ts`：`X-Real-IP` 优先，缺省取 `X-Forwarded-For` **最后一段**（首段是客户端可伪造的原值）；两者都缺时按小时节流告警，限流降级不静默。`docs/deployment-ops.md` 补「反代必须覆写 `X-Real-IP`」前提
+  - 判定顺序：目标维度 60 秒频控先判、IP 配额后占——被拒的请求不白吃共享出口额度
+  - 验证码改用 `crypto.randomInt`；新增 `cleanExpiredCaptchaCodes()`（保留 24 小时供排障，先 `$count` 后 `DELETE`，不把待删行读进应用内存）+ 每小时定时清理
+  - 单测覆盖限流窗口与 IP 间互不影响、试错锁定与解锁、配额耗尽后不落库不发信、清理有/无过期数据两条路径
+
+- **埋点事件身份可伪造（[infra]）**：`trackEventSFn` 是公开接口，`userId` 直接取自客户端入参——任何人可把事件写到任意用户名下，而留存、漏斗等口径全依赖它。改为在入口用会话 Cookie 解析当前用户：有有效会话则用会话用户覆盖入参，未登录则丢弃自报 id 计为匿名。`docs/event-tracking.md` 补「身份以服务端会话为准」。可被衍生项目吸收
 
 - **生产构建下管理端全局样式 404 与水合失配（[infra]）**：`/admin/*` 的 `<link rel="stylesheet" href="/assets/admin.global-*.css">` 指向 SSR 阶段产出的文件名，实际静态文件来自 client 阶段，两阶段哈希不一致时线上直接 404，同时服务端渲染的 href 与客户端 bundle 不一致触发 React #418。可被衍生项目吸收
   - 根因：Tailwind 自动源码探测的类名来源不可控——靠 `.gitignore` 排除构建产物，而 `.dockerignore` 把 `.gitignore` 排除在构建上下文之外，于是同一份源码在不同目录状态下会扫到不同的文件集，产出不同内容的 CSS → 同源不同哈希。开发机 `.gitignore` 在场、两阶段恰好一致，故本地与 Docker 表现不同。（本次未能完整复现具体的两阶段链路，记录的是可验证事实：自动探测确实会扫隐藏目录、其排除规则来自 `.gitignore`；若复发，请以构建日志与实际产物哈希为准。）

@@ -12,6 +12,8 @@ import { useState } from "react";
 import { ClientLogo, useClientAuth } from "#/components/client";
 import { useGlobalStore, useTranslation } from "#/components/providers";
 import { track } from "#/services/track/track";
+import { TRACK_SOURCES, TRACK_TARGETS } from "#/services/track/track.constants";
+import { trackClick } from "#/services/track/track.taxonomy";
 import {
 	DEFAULT_LOCALE,
 	LOCALE_COOKIE,
@@ -66,6 +68,14 @@ export function Header() {
 							to={link.to}
 							className="rounded-md px-2 py-1 text-muted-foreground transition-colors hover:text-foreground sm:px-3"
 							activeProps={{ className: "text-foreground bg-accent" }}
+							onClick={() =>
+								trackClick({
+									target: TRACK_TARGETS.navLink,
+									source: TRACK_SOURCES.header,
+									// 用路由路径而非已翻译文案：同一导航项在中英环境下是同一个值
+									label: link.to,
+								})
+							}
 						>
 							{link.label}
 						</Link>
@@ -146,7 +156,14 @@ export function Header() {
 							to={link.to}
 							className="block rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 							activeProps={{ className: "bg-accent text-foreground" }}
-							onClick={() => setMobileOpen(false)}
+							onClick={() => {
+								setMobileOpen(false);
+								trackClick({
+									target: TRACK_TARGETS.navLink,
+									source: TRACK_SOURCES.mobileMenu,
+									label: link.to,
+								});
+							}}
 						>
 							{link.label}
 						</Link>

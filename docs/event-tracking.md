@@ -13,7 +13,7 @@
 ┌──────────────────────────────────────────────────────────────┐
 │                        客户端 (Browser)                       │
 │                                                              │
-│  init() / setUserId() / track() / startRouteTracking()      │
+│  init() / track() / startRouteTracking()                      │
 │       │                                                      │
 │       ▼                                                      │
 │  trackEventSFn()  ──── Server Function ────►                │
@@ -51,17 +51,16 @@
 ### 初始化
 
 ```typescript
-import { init, setUserId, track } from '#/services/track/track'
+import { init, track } from '#/services/track/track'
 
 // 初始化（自动采集 PageView 并生成 sessionId）
 init({ autoPageView: true })
 
-// 登录后设置用户 ID
-setUserId(userId)
-
-// 手动上报事件
-track('Click', { element_id: 'btn-submit', element_text: '提交' })
+// 手动上报独立事件（事件名与属性键须已登记为预置，否则整条被丢弃）
+track('FormSubmit', { form_name: 'newsletter' })
 ```
+
+> `userId` 不由调用方传入：上报入口以服务端会话为准（见下文「身份以服务端会话为准」），SDK 也不再提供 `setUserId`。
 
 ### 自动采集
 
@@ -77,6 +76,26 @@ track('Click', { element_id: 'btn-submit', element_text: '提交' })
 ### 路由追踪
 
 通过 `startRouteTracking()` 劫持 `history.pushState` 和 `popstate` 事件，在 SPA 导航时自动上报 `PageView`。注意 `replaceState` 不触发（非导航行为）。
+
+### 分类原则与上报入口
+
+`src/services/track/track.taxonomy.ts` 提供两个语义化入口，`src/services/track/track.constants.ts` 是事件名 / 属性键 / 交互目标 / 来源区域的单一来源（零依赖，两端可引）。
+
+| 场景 | 入口 | 结果 |
+|------|------|------|
+| 点击但**不改变业务状态**（导航、卡片、分页、复制链接） | `trackClick({ target, source, label? })` | `Click` + `target`/`source`/`label` |
+| **改变业务状态**的互动（关注、已读、启停、发送） | `trackInteract({ target, source, result, label? })` | `Interact` + `result` 必填 |
+| 需要**独立统计口径**的动作（浏览、搜索、登录、注册） | 直接 `track("事件名", props)`，并登记预置事件 | 独立事件 |
+| 服务端侧发生（无浏览器上下文） | `trackServerEvent({ ... })` | 独立事件 |
+
+要点：
+- 新增交互**先问「要不要独立统计口径」**——不需要就复用 `Click`/`Interact`，在 `TRACK_TARGETS` 里登记目标即可；否则事件表会按页面数量膨胀，分析时无法横向对比。
+- `target` / `source` 取值必须在 `TRACK_TARGETS` / `TRACK_SOURCES` 中，禁止在调用处拼字符串——服务端只校验**属性键**是否已登记（键写错即丢弃整条事件），**属性值不做白名单校验**，`target` 拼错会原样入库、只能事后从数据里发现。
+- `TRACK_EVENTS` / `TRACK_PROPERTIES` 的取值必须与 `PRESET_EVENTS` / `PRESET_PROPERTIES` 一致，由守门测试机械校验。
+
+### 身份以服务端会话为准
+
+`trackEventSFn` 公开无鉴权，若入参自带 `userId`，任何人都可把事件写到任意用户名下，而留存、漏斗等口径完全依赖它。因此入参 schema **不接收 `userId`**，服务端在入口用会话 Cookie 解析当前用户：有有效会话即以会话用户为准，未登录则计为匿名事件。客户端 SDK 相应地不提供 `setUserId`——调用方无处维护“上报时把 userId 塞进 payload”这类逻辑。
 
 ---
 
@@ -163,10 +182,14 @@ flowchart TD
 | `Login` | 用户登录 | 用户行为 |
 | `Register` | 用户注册 | 用户行为 |
 | `Logout` | 用户退出 | 用户行为 |
+| `Click` | 点击交互 | 页面交互 |
+| `Interact` | 状态变更互动 | 用户行为 |
 
 > 自定义事件需先在管理端 `/admin/track/event-meta/` 注册，否则上报被丢弃（详见「预设管理」）。
 
 **同一口径只允许一处上报**：`Register` 在注册落库成功后由服务端 `client-auth.server.ts` 发出（客户端注册页只发 `FormSubmit`）；页面与服务端各发一次会让该事件计数恒为实际的两倍，且事后无法从数据里区分。新增事件前先确认是否已有同口径上报点。
+
+**名字守门**：`__tests__/track-guard.test.ts` 扫描 `app/src` 里所有上报点，断言用到的事件名 ⊆ `PRESET_EVENTS`、属性键 ⊆ `PRESET_PROPERTIES`，并指出首次出现的文件；同时校验 `TRACK_EVENTS`/`TRACK_PROPERTIES` 常量表与预置清单一致、`target`/`source` 取值为 snake_case 且唯一。未注册的名字/键会被服务端**丢弃整条事件**，靠肉眼查不出来，交给测试拦；局限是只能覆盖字面量（来自变量或展开的值看不见）。
 
 **服务端上报需自己补维度**：服务端没有浏览器上下文，`$browser` / `$os` / `$device_type` / `referer` 不会自动带上，而事件分析的四张用户属性/来源卡片直接读这四个 key（`ANALYTICS_DIMENSION_KEYS`），缺失即整列落「未知」。`Register` 的做法是注册 SFn 从 `User-Agent` / `Referer` 请求头取值，再由 `utils/ua-parse.ts` 解析（与客户端 SDK 同一套口径）。
 
@@ -185,6 +208,10 @@ flowchart TD
 | `url` | 页面地址 | string | 客户端自动采集 |
 | `referer` | 来源地址 | string | 客户端自动采集 |
 | `form_name` | 表单名称 | string | 被提交的表单名称（如 clientLogin、clientRegister） |
+| `target` | 交互目标 | string | `Click`/`Interact` 的具体动作（见 `TRACK_TARGETS`） |
+| `source` | 来源区域 | string | 交互发生在页面哪一块（见 `TRACK_SOURCES`） |
+| `label` | 细分标识 | string | 同一 target 下的细分项（如导航项名称） |
+| `result` | 交互结果 | string | 互动的成功与否（success / failed） |
 
 `$` 前缀属性为系统属性，校验时仅检查键是否存在，不做值类型校验（由服务端补齐）。
 
@@ -234,6 +261,8 @@ flowchart TD
 | `src/services/track/track.meta.ts` | 元事件/元属性管理（预设、CRUD、`loadTrackMetaCache()`） |
 | `src/services/track/track.analytics.ts` | 事件分析（`getTrackAnalytics`：趋势 / 排行 / 维度分布 / KPI 聚合） |
 | `src/services/track/track.events.ts` | 事件查询（`searchTrackEvents` / `getTrackEventNames`） |
+| `src/services/track/track.constants.ts` | 事件名 / 属性键 / 交互目标 / 来源区域常量（单一来源，零依赖） |
+| `src/services/track/track.taxonomy.ts` | 上报入口：`trackClick` / `trackInteract`（分类原则落地） |
 | `src/services/track/track.functions.ts` | Server Function 包装器 |
 | `src/services/track/track.types.ts` | 类型定义 |
 | `src/services/track/track.cache.ts` | trackEventMetaCache / trackPropertyMetaCache 缓存实例 |

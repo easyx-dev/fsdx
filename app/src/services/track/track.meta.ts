@@ -215,8 +215,8 @@ export async function deleteTrackPropertyMeta(key: string): Promise<boolean> {
 	return true;
 }
 
-/** 预置元事件定义 */
-const PRESET_EVENTS: {
+/** 预置元事件定义（对外导出：埋点分类守门测试据此比对代码里用到的名字） */
+export const PRESET_EVENTS: {
 	name: string;
 	label: string;
 	category: string;
@@ -252,10 +252,24 @@ const PRESET_EVENTS: {
 		category: "用户行为",
 		description: "用户主动退出登录时触发",
 	},
+	{
+		name: "Click",
+		label: "点击交互",
+		category: "页面交互",
+		description:
+			"点击不改变业务状态的元素（导航、卡片、分页、复制链接），具体动作见 target 属性",
+	},
+	{
+		name: "Interact",
+		label: "状态变更互动",
+		category: "用户行为",
+		description:
+			"改变业务状态的互动（关注/取消、已读/删除、启停开关、发送），具体动作见 target 属性，成功与否见 result",
+	},
 ];
 
-/** 预置元属性定义 */
-const PRESET_PROPERTIES: {
+/** 预置元属性定义（对外导出：埋点分类守门测试据此比对代码里用到的属性键） */
+export const PRESET_PROPERTIES: {
 	key: string;
 	label: string;
 	dataType: string;
@@ -326,6 +340,32 @@ const PRESET_PROPERTIES: {
 		label: "表单名称",
 		dataType: "string",
 		description: "被提交的表单名称（如 clientLogin、clientRegister）",
+	},
+	{
+		key: "target",
+		label: "交互目标",
+		dataType: "string",
+		description:
+			"被点击或操作的标识（如 nav_link、message_center），取值见 track.constants 的 TRACK_TARGETS",
+	},
+	{
+		key: "source",
+		label: "来源区域",
+		dataType: "string",
+		description:
+			"交互发生在页面哪一块（如 header、mobile_menu），取值见 track.constants 的 TRACK_SOURCES",
+	},
+	{
+		key: "label",
+		label: "细分标识",
+		dataType: "string",
+		description: "同一 target 下的细分标识（如导航项名称）",
+	},
+	{
+		key: "result",
+		label: "交互结果",
+		dataType: "string",
+		description: "状态变更互动的结果（success / failed）",
 	},
 ];
 

@@ -6,7 +6,7 @@ import bcrypt from "bcryptjs";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { db } from "#/db/index";
 import { clientRole, clientUser } from "#/db/schema";
-import { verifyCaptcha } from "#/services/captcha/captcha.server";
+import { verifyCaptchaForUser } from "#/services/captcha/captcha.server";
 import type {
 	ClientLoginResult,
 	ClientRegisterResult,
@@ -110,9 +110,9 @@ export async function clientRegister(
 	captcha: string,
 	meta?: ClientRequestMeta,
 ): Promise<ClientRegisterResult> {
-	const captchaValid = await verifyCaptcha("email", email, captcha);
-	if (!captchaValid) {
-		return { success: false, message: "验证码错误或已过期" };
+	const captchaCheck = await verifyCaptchaForUser("email", email, captcha);
+	if (!captchaCheck.ok) {
+		return { success: false, message: captchaCheck.message };
 	}
 
 	const [existing] = await db

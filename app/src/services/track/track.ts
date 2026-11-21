@@ -11,7 +11,6 @@ interface TrackConfig {
 
 interface TrackState {
 	sessionId: string;
-	userId: string | undefined;
 	config: TrackConfig;
 }
 
@@ -34,7 +33,6 @@ function getOrCreateSessionId(): string {
 
 const state: TrackState = {
 	sessionId: "",
-	userId: undefined,
 	config: { autoPageView: true },
 };
 
@@ -50,11 +48,7 @@ export function init(config?: TrackConfig): void {
 	}
 }
 
-/** 设置当前用户 ID（登录后调用） */
-export function setUserId(userId: string | undefined): void {
-	state.userId = userId;
-}
-
+/** 获取当前会话 ID */
 export function getSessionId(): string {
 	return state.sessionId;
 }
@@ -88,7 +82,6 @@ export async function track(
 
 	const payload = {
 		time: Date.now(),
-		userId: state.userId || undefined,
 		sessionId: state.sessionId || getOrCreateSessionId(),
 		name: eventName,
 		properties: { ...autoProps, ...properties },

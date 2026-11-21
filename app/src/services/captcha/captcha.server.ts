@@ -1,14 +1,21 @@
 /**
  * 验证码模块：生成、发送、校验验证码
+ * 防滥用三层：IP 维度限流（SFn 入口与发送前）→ 目标维度 60 秒间隔 → 单目标试错上限
  */
-import { randomUUID } from "node:crypto";
-import { and, desc, eq, gt } from "drizzle-orm";
+import { randomInt, randomUUID } from "node:crypto";
+import { and, desc, eq, gt, lt } from "drizzle-orm";
 import { db } from "#/db/index";
 import { captchaCode } from "#/db/schema";
 import { logger } from "#/shared-services/logger";
 import { sendCaptchaMail } from "#/shared-services/mail";
 import { sendSms } from "#/shared-services/sms";
 import { create } from "./captcha";
+import {
+	clearVerifyFailures,
+	consumeSendQuota,
+	isVerifyLocked,
+	recordVerifyFailure,
+} from "./captcha.ratelimit";
 
 /** 验证码有效期（5 分钟） */
 const CAPTCHA_EXPIRE_MINUTES = 5;
@@ -16,6 +23,26 @@ const CAPTCHA_EXPIRE_MINUTES = 5;
 const SEND_INTERVAL_SECONDS = 60;
 /** 图片验证码有效期（3 分钟） */
 const IMAGE_CAPTCHA_EXPIRE_MINUTES = 3;
+/** 过期验证码保留时长：留一天供排障，超过即由定时任务清理 */
+const CAPTCHA_RETENTION_HOURS = 24;
+
+/** 试错次数超限时的统一文案：与「验证码错误」区分开，否则用户在锁定期反复输码 */
+export const CAPTCHA_LOCKED_MESSAGE = "尝试过于频繁，请稍后再试";
+
+/** 验证码不匹配（或已过期、已使用）时的统一文案 */
+export const CAPTCHA_INVALID_MESSAGE = "验证码错误或已过期";
+
+/**
+ * 该目标的验证码校验是否已锁定（试错次数达上限，窗口过后自动解锁）
+ *
+ * 锁定期间即使码正确也判失败，调用方需先问这一句才能给出正确提示。
+ */
+export function isCaptchaVerifyLocked(
+	type: "email" | "sms" | "image",
+	target: string,
+): boolean {
+	return isVerifyLocked(type, target);
+}
 
 /** 图片验证码生成配置 */
 const CAPTCHA_OPTIONS = {
@@ -30,14 +57,22 @@ const CAPTCHA_OPTIONS = {
 
 /**
  * 生成 6 位随机数字验证码
+ * 必须用密码学安全随机：Math.random 可被观测推断，而验证码本身就是登录/重置密码的凭证
  */
 function generateCode(): string {
-	return String(Math.floor(100000 + Math.random() * 900000));
+	return String(randomInt(100000, 1000000));
+}
+
+/** 发送验证码的可选上下文 */
+export interface SendCaptchaOptions {
+	/** 请求来源 IP：有值时占用该 IP 的发送配额 */
+	ip?: string;
 }
 
 export async function sendCaptcha(
 	type: "email" | "sms",
 	target: string,
+	options: SendCaptchaOptions = {},
 ): Promise<{ success: boolean; message: string }> {
 	// 检查发送频率
 	const [recentCode] = await db
@@ -57,6 +92,13 @@ export async function sendCaptcha(
 
 	if (recentCode) {
 		return { success: false, message: "发送过于频繁，请稍后再试" };
+	}
+
+	// 目标维度已放行才占 IP 配额：先判后计数，避免被拒的请求白吃共享出口额度
+	if (consumeSendQuota(options.ip)) {
+		// 被拒请求可被无上限重放，日志只能进 debug（拒绝原因已回给调用方，滥用看图片验证码配额）
+		logger.debug({ type, ip: options.ip }, "验证码发送被来源维度限流拦截");
+		return { success: false, message: "请求过于频繁，请稍后再试" };
 	}
 
 	// 生成验证码
@@ -98,6 +140,9 @@ export async function verifyCaptcha(
 	target: string,
 	code: string,
 ): Promise<boolean> {
+	// 试错次数达上限：不再查库，直接当失败（窗口过期自然解锁）
+	if (isVerifyLocked(type, target)) return false;
+
 	const [record] = await db
 		.select()
 		.from(captchaCode)
@@ -113,7 +158,10 @@ export async function verifyCaptcha(
 		.orderBy(desc(captchaCode.createdAt))
 		.limit(1);
 
-	if (!record) return false;
+	if (!record) {
+		recordVerifyFailure(type, target);
+		return false;
+	}
 
 	// 标记为已使用
 	await db
@@ -121,7 +169,26 @@ export async function verifyCaptcha(
 		.set({ used: true })
 		.where(eq(captchaCode.id, record.id));
 
+	clearVerifyFailures(type, target);
 	return true;
+}
+
+/**
+ * 自助流程（注册 / 客户端找回密码 / 管理员找回密码）共用的校验入口
+ *
+ * 三个入口此前各自把失败统一回「验证码错误或已过期」，而锁定期内正确码也判失败——
+ * 用户只能反复输码直到窗口过期。此处把锁定态与码错分开回。
+ */
+export async function verifyCaptchaForUser(
+	type: "email" | "sms",
+	target: string,
+	code: string,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+	if (isCaptchaVerifyLocked(type, target)) {
+		return { ok: false, message: CAPTCHA_LOCKED_MESSAGE };
+	}
+	if (await verifyCaptcha(type, target, code)) return { ok: true };
+	return { ok: false, message: CAPTCHA_INVALID_MESSAGE };
 }
 
 /**
@@ -155,6 +222,8 @@ export async function verifyImageCaptcha(
 	imageToken: string,
 	imageCode: string,
 ): Promise<boolean> {
+	if (isVerifyLocked("image", imageToken)) return false;
+
 	const [record] = await db
 		.select()
 		.from(captchaCode)
@@ -169,13 +238,36 @@ export async function verifyImageCaptcha(
 		)
 		.limit(1);
 
-	if (!record) return false;
+	if (!record) {
+		recordVerifyFailure("image", imageToken);
+		return false;
+	}
 
 	await db
 		.update(captchaCode)
 		.set({ used: true })
 		.where(eq(captchaCode.id, record.id));
 
+	clearVerifyFailures("image", imageToken);
 	logger.debug({ token: imageToken }, "图片验证码校验通过");
 	return true;
+}
+
+/**
+ * 清理过期验证码，返回清理条数
+ *
+ * 图片验证码是公开接口且每次调用都落库，不清理则表只增不减（且长期留存邮箱等 PII）。
+ * 保留一天供排障；先统计后删除两条语句，避免把待删行读进应用内存。
+ */
+export async function cleanExpiredCaptchaCodes(): Promise<number> {
+	const cutoff = new Date(
+		Date.now() - CAPTCHA_RETENTION_HOURS * 60 * 60 * 1000,
+	);
+	const expired = lt(captchaCode.expiredAt, cutoff);
+
+	const count = await db.$count(db.select().from(captchaCode).where(expired));
+	if (count === 0) return 0;
+
+	await db.delete(captchaCode).where(expired);
+	return count;
 }

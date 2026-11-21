@@ -114,9 +114,9 @@ packages/
 - **Prometheus 指标**：`src/shared-services/metrics` 注册表挂载于 globalThis（Nitro 入口与 SSR 各 bundle 共享同一实例，`Counter` + `Histogram`，无第三方依赖），预置 `http_requests_total` / `server_function_requests_total` / `server_function_duration_seconds` / `external_calls_total` / `external_call_duration_seconds`；`/api/metrics` 端点（Server Route，无鉴权）输出 Prometheus text 格式，多实例部署需实例层聚合
 - **Nitro server entry**：`app/server.ts` 只承担 bootstrap + HTTP 入口埋点，`fetch` 一律返回 `undefined` 交还请求流转至 TanStack Start SSR；**禁止直接 import `./src/server`**（会绕过 Vite SSR runner 惰性路由机制，导致全部路由 eager 加载，dev 下服务端不兼容的浏览器库（如富文本编辑器）在启动即崩溃）
 - **CSRF**：`src/start.ts` 注册 `createCsrfMiddleware`，仅对 ServerFn 生效，校验 Origin / Referer / Sec-Fetch-Site
-- **SF 错误日志**：`sfErrorLogger` 注册于 `functionMiddleware` 自动覆盖所有 SF；鉴权失败（`AdminAuthError`/`ClientAuthError`）记 warn、系统异常记 error（`sanitizeError()` 脱敏），并埋入耗时/结果指标；错误经 `toClientError()` 归一化后重新抛出
+- **SF 错误日志**：`sfErrorLogger` 注册于 `functionMiddleware` 自动覆盖所有 SF；鉴权失败（`AdminAuthError`/`ClientAuthError`）与预期内拒绝（`RejectionError`，限流/频控/配额）记 warn、系统异常记 error（`sanitizeError()` 脱敏），并埋入耗时/结果指标；错误经 `toClientError()` 归一化后重新抛出。可被无限重放的公开接口（如验证码获取）**必须**用 `RejectionError` 表达拒绝，否则每次拒绝都落一条带堆栈的 error 日志
 - **Import Protection**：客户端构建禁止导入 `*.server.*` 与服务端专属依赖（清单见 `app/vite.config.ts` 的 `importProtection.client.specifiers`）；服务端禁止 `*.client.*`；type-only import 不触发
-- **事件埋点**：`track_event` + 元事件/元属性三表；客户端 SDK `src/services/track/track.ts` 自动采集 PageView；服务端校验链：per-session 频控（60 条/分）→ 时间钳制 → 事件/属性名校验 → 值类型校验；BatchWriter 5 秒/100 条/上限 1000；预置 5 元事件（PageView、FormSubmit、Login、Register、Logout）+ 11 元属性（含 7 个 `$` 系统属性，以 `src/services/track/` 为准）→ 详见 [event-tracking](docs/event-tracking.md)
+- **事件埋点**：`track_event` + 元事件/元属性三表；客户端 SDK `src/services/track/track.ts` 自动采集 PageView，交互上报走 `track.taxonomy.ts` 的 `trackClick` / `trackInteract`（分类原则：不改变状态的点击走 `Click`+`target`，改变状态的互动走 `Interact`+`result`，只有需独立统计口径的才单独成事件）；名称与目标取值统一在 `track.constants.ts` 声明，不得手写字符串；服务端校验链：per-session 频控（60 条/分）→ 时间钳制 → 事件/属性名校验（不通过即丢弃整条事件，由 `track-guard.test.ts` 机械守门）→ 值类型校验；BatchWriter 5 秒/100 条/上限 1000；预置元事件与元属性清单以 `src/services/track/track.meta.ts` 为准 → 详见 [event-tracking](docs/event-tracking.md)
 - **操作日志审计**：`logOperation()` fire-and-forget；SFn 写 CRUD 审计**必须**用同模块 `logCrud()` 一行式封装（自动装配操作人 + targetType 默认值）；审计表只留用户操作，`logOperation` 经独立 BatchWriter（上限 1000）落库；外部系统调用不落审计表，改由 `#/shared-services/external-observability` 的 `logExternalRequest()` 记 pino 日志 + Prometheus 指标（成功日志为 debug，默认 info 下成功仅入指标，排障需 `LOG_LEVEL=debug`）；操作者身份经 request-context（AsyncLocalStorage）注入，requestId 自动从 ALS 捕获落库，进程退出自动刷新
 - **系统初始化**：首次部署自动跳转 `/admin/init`，以 `admin_user.is_root`（数据库部分唯一索引）判断是否已初始化；事务内完成角色 → root 用户 → 系统配置，已初始化后禁止重复操作
 - **环境变量**：位于 `app/.env` / `app/.env.example`，Vite 以 app 为 root 加载并注入 `process.env`；SMTP 邮件配置已迁系统配置表，不再通过环境变量管理
@@ -165,7 +165,7 @@ packages/
 - 每个缓存实例只能在唯一一个服务端模块中直接操作，禁止跨模块 import；外部模块通过所属模块的导出函数访问
 - 读缓存函数必须实现懒加载模式：cache miss → 查库 → 写缓存 → 返回
 
-> 缓存实例清单（领域数据缓存位于 `src/services/*/*.cache.ts` 与 `src/shared-services/*/*.cache.ts`、埋点频控内部实例 `sessionRateCache` 位于 `src/services/track/track.validate.ts`，数量以代码为准）、新增缓存步骤、测试 mock 模式 → [cache](.agents/skills/cache/SKILL.md)，清单详情 → [cache-system](docs/cache-system.md)
+> 缓存实例清单（领域数据缓存位于 `src/services/*/*.cache.ts` 与 `src/shared-services/*/*.cache.ts`、埋点频控内部实例 `sessionRateCache` 位于 `src/services/track/track.validate.ts`、验证码限流内部实例位于 `src/services/captcha/captcha.ratelimit.ts`，数量以代码为准）、新增缓存步骤、测试 mock 模式 → [cache](.agents/skills/cache/SKILL.md)，清单详情 → [cache-system](docs/cache-system.md)
 
 ## 测试约定
 

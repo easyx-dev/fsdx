@@ -52,7 +52,7 @@ const {
 vi.mock("#/db/index", () => ({ db: mockDb }));
 vi.mock("bcryptjs", () => ({ default: mockBcrypt }));
 vi.mock("#/services/captcha/captcha.server", () => ({
-	verifyCaptcha: mockVerifyCaptcha,
+	verifyCaptchaForUser: mockVerifyCaptcha,
 }));
 vi.mock("#/services/client-auth/client-auth.server", () => ({
 	clearClientUserCache: mockClearClientUserCache,
@@ -68,7 +68,10 @@ beforeEach(() => {
 
 describe("resetClientPasswordByEmail", () => {
 	it("验证码错误返回失败", async () => {
-		mockVerifyCaptcha.mockResolvedValue(false);
+		mockVerifyCaptcha.mockResolvedValue({
+			ok: false,
+			message: "验证码错误或已过期",
+		});
 
 		const result = await resetClientPasswordByEmail(
 			"u@t.com",
@@ -82,7 +85,7 @@ describe("resetClientPasswordByEmail", () => {
 	});
 
 	it("用户不存在返回失败", async () => {
-		mockVerifyCaptcha.mockResolvedValue(true);
+		mockVerifyCaptcha.mockResolvedValue({ ok: true });
 		mockRows.mockResolvedValue([]);
 
 		const result = await resetClientPasswordByEmail(
@@ -96,7 +99,7 @@ describe("resetClientPasswordByEmail", () => {
 	});
 
 	it("用户已删除返回失败", async () => {
-		mockVerifyCaptcha.mockResolvedValue(true);
+		mockVerifyCaptcha.mockResolvedValue({ ok: true });
 		mockRows.mockResolvedValue([
 			{
 				id: "u-1",
@@ -117,7 +120,7 @@ describe("resetClientPasswordByEmail", () => {
 	});
 
 	it("用户已禁用返回失败", async () => {
-		mockVerifyCaptcha.mockResolvedValue(true);
+		mockVerifyCaptcha.mockResolvedValue({ ok: true });
 		mockRows.mockResolvedValue([
 			{
 				id: "u-1",
@@ -137,7 +140,7 @@ describe("resetClientPasswordByEmail", () => {
 	});
 
 	it("正常重置密码成功", async () => {
-		mockVerifyCaptcha.mockResolvedValue(true);
+		mockVerifyCaptcha.mockResolvedValue({ ok: true });
 		mockRows.mockResolvedValue([
 			{
 				id: "u-1",
@@ -159,7 +162,7 @@ describe("resetClientPasswordByEmail", () => {
 	});
 
 	it("调用 bcrypt.hash 时使用正确的 rounds=12", async () => {
-		mockVerifyCaptcha.mockResolvedValue(true);
+		mockVerifyCaptcha.mockResolvedValue({ ok: true });
 		mockRows.mockResolvedValue([
 			{
 				id: "u-1",
@@ -175,7 +178,7 @@ describe("resetClientPasswordByEmail", () => {
 	});
 
 	it("update 无记录（用户被删除）返回失败", async () => {
-		mockVerifyCaptcha.mockResolvedValue(true);
+		mockVerifyCaptcha.mockResolvedValue({ ok: true });
 		mockRows.mockResolvedValue([
 			{
 				id: "u-1",
@@ -198,7 +201,7 @@ describe("resetClientPasswordByEmail", () => {
 	});
 
 	it("成功时清除用户缓存", async () => {
-		mockVerifyCaptcha.mockResolvedValue(true);
+		mockVerifyCaptcha.mockResolvedValue({ ok: true });
 		mockRows.mockResolvedValue([
 			{
 				id: "u-1",

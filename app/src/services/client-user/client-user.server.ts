@@ -6,7 +6,7 @@ import { and, eq, ilike, inArray, isNull, or } from "drizzle-orm";
 import type { z } from "zod";
 import { db } from "#/db/index";
 import { clientRole, clientUser } from "#/db/schema";
-import { verifyCaptcha } from "#/services/captcha/captcha.server";
+import { verifyCaptchaForUser } from "#/services/captcha/captcha.server";
 import { clearClientUserCache } from "#/services/client-auth/client-auth.server";
 import { logger } from "#/shared-services/logger";
 import {
@@ -150,6 +150,65 @@ export async function getClientUser(id: string) {
 	return record;
 }
 
+/**
+ * 客户端用户简要资料：供「只存 userId 的只读数据」（埋点事件、审计记录等）展示可读标识
+ *
+ * 与列表项的区别：不带角色、不含角色计算，一次批量取回多行，供表格一页共用。
+ */
+export interface ClientUserBrief {
+	id: string;
+	/** 用户名：唯一且人类可读，作为展示主标识 */
+	username: string;
+	/** 邮箱：无联系方式查看权限时为 null（不返回半遮掉的残值） */
+	email: string | null;
+	status: string;
+	/** 是否已软删除：已注销用户仍需显示用户名，不能当作解析失败 */
+	isDeleted: boolean;
+	createdAt: Date;
+	lastLoginAt: Date | null;
+}
+
+/**
+ * 批量解析客户端用户资料（key = id）
+ *
+ * 不按 `deleted_at` 过滤：埋点与审计里引用的用户可能已注销，此时仍应显示其用户名，
+ * 否则历史数据会退化成裸 uuid。无权限时由调用方（SFn 层）决定是否调用，此处不判权限。
+ */
+export async function getClientUserBriefs(
+	ids: string[],
+	options: { revealContact?: boolean } = {},
+): Promise<Record<string, ClientUserBrief>> {
+	if (ids.length === 0) return {};
+
+	const rows = await db
+		.select({
+			id: clientUser.id,
+			username: clientUser.username,
+			email: clientUser.email,
+			status: clientUser.status,
+			deletedAt: clientUser.deletedAt,
+			createdAt: clientUser.createdAt,
+			lastLoginAt: clientUser.lastLoginAt,
+		})
+		.from(clientUser)
+		.where(inArray(clientUser.id, ids));
+
+	const revealContact = options.revealContact ?? false;
+	const briefs: Record<string, ClientUserBrief> = {};
+	for (const row of rows) {
+		briefs[row.id] = {
+			id: row.id,
+			username: row.username,
+			email: revealContact ? row.email : null,
+			status: row.status,
+			isDeleted: Boolean(row.deletedAt),
+			createdAt: row.createdAt,
+			lastLoginAt: row.lastLoginAt,
+		};
+	}
+	return briefs;
+}
+
 export async function createClientUser(input: CreateClientUserInput) {
 	const roleIds = input.clientRoleIds ?? [];
 	await assertClientRolesExist(roleIds);
@@ -234,9 +293,9 @@ export async function resetClientPasswordByEmail(
 	captcha: string,
 	password: string,
 ): Promise<{ success: boolean; message: string }> {
-	const captchaValid = await verifyCaptcha("email", email, captcha);
-	if (!captchaValid) {
-		return { success: false, message: "验证码错误或已过期" };
+	const captchaCheck = await verifyCaptchaForUser("email", email, captcha);
+	if (!captchaCheck.ok) {
+		return { success: false, message: captchaCheck.message };
 	}
 
 	const [user] = await db

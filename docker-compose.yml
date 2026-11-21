@@ -12,6 +12,8 @@ services:
     container_name: fsdx-app
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    # 注意：验证码等 IP 维度限流依赖上游头。直连不用代理时两个头都不存在，IP 限流会降级（仅每小时一次 warn）；
+    # 生产环境必须前置反向代理并覆写 X-Real-IP（nginx: proxy_set_header X-Real-IP $remote_addr;），见 docs/deployment-ops.md
     ports:
       - "${APP_PORT:-3000}:3000"
     environment:

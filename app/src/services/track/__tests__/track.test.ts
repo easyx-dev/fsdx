@@ -77,6 +77,7 @@ const { mockDb } = vi.hoisted(() => {
 
 vi.mock("#/db", () => ({ db: mockDb }));
 
+import { PRESET_EVENTS, PRESET_PROPERTIES } from "../track.meta";
 // 所有 mock 之后导入被测模块
 import {
 	clearTrackRateLimit,
@@ -851,8 +852,8 @@ describe("ensurePresetEvents", () => {
 
 		await ensurePresetEvents();
 
-		// 5 个预置事件全部缺失 → 各插入一次
-		expect(valuesMock).toHaveBeenCalledTimes(5);
+		// 预置事件全部缺失 → 各插入一次（数量取自清单，避免新增预置事件时用例失效）
+		expect(valuesMock).toHaveBeenCalledTimes(PRESET_EVENTS.length);
 		expect(mockDb.delete).toHaveBeenCalledTimes(1);
 	});
 
@@ -872,8 +873,8 @@ describe("ensurePresetEvents", () => {
 
 		await ensurePresetEvents();
 
-		// PageView 已存在，其余 4 个插入
-		expect(valuesMock).toHaveBeenCalledTimes(4);
+		// PageView 已存在，其余全部插入
+		expect(valuesMock).toHaveBeenCalledTimes(PRESET_EVENTS.length - 1);
 	});
 });
 
@@ -885,7 +886,7 @@ describe("ensurePresetProperties", () => {
 
 		await ensurePresetProperties();
 
-		expect(valuesMock).toHaveBeenCalledTimes(11);
+		expect(valuesMock).toHaveBeenCalledTimes(PRESET_PROPERTIES.length);
 		expect(mockDb.delete).toHaveBeenCalledTimes(1);
 	});
 
@@ -905,8 +906,8 @@ describe("ensurePresetProperties", () => {
 
 		await ensurePresetProperties();
 
-		// $ip 已存在，其余 10 个插入
-		expect(valuesMock).toHaveBeenCalledTimes(10);
+		// $ip 已存在，其余全部插入
+		expect(valuesMock).toHaveBeenCalledTimes(PRESET_PROPERTIES.length - 1);
 	});
 });
 

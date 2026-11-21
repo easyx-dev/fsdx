@@ -24,6 +24,7 @@ import {
 	AdminFilterItem,
 	AdminFilters,
 	AdminListPage,
+	UserRefCell,
 } from "#/components/admin";
 import {
 	getTrackEventMetaSFn,
@@ -33,6 +34,7 @@ import type {
 	TrackEventRecord,
 	TrackPropertyMetaRecord,
 } from "#/services/track/track.types";
+import { useClientUserBriefs } from "#/utils/use-client-user-briefs";
 import { useListQuery } from "#/utils/use-list-query";
 import {
 	getTrackEventNamesSFn,
@@ -104,6 +106,11 @@ function EventListPage() {
 			[],
 		),
 	});
+
+	/** 当前页引用的客户端用户资料（批量解析；无查看权限时为空，单元格回退短 id） */
+	const userBriefs = useClientUserBriefs(
+		list.data.records.map((record) => record.userId),
+	);
 
 	/** 事件名 → 显示名称映射 */
 	const eventLabelMap = useMemo(() => {
@@ -209,10 +216,15 @@ function EventListPage() {
 			title: "用户 ID",
 			dataIndex: "userId",
 			key: "userId",
-			width: 200,
+			width: COLUMN_WIDTH.shortText,
 			ellipsis: true,
-			render: (value: string | null) =>
-				value || <span className="text-muted-foreground">匿名</span>,
+			render: (value: string | null) => (
+				<UserRefCell
+					userId={value}
+					user={value ? userBriefs[value] : undefined}
+					emptyText="匿名"
+				/>
+			),
 		},
 		{
 			title: "会话 ID",

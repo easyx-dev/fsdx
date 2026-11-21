@@ -291,6 +291,7 @@ if (count !== null) setUnreadCount(count);
 所有 SFn 自动被 `src/middleware/sf-error-logger.ts` 覆盖，无需手动在 handler 中添加错误日志：
 
 - 鉴权失败（`AdminAuthError` / `ClientAuthError`）→ `logger.warn`
+- 预期内拒绝（`#/utils/error-utils` 的 `RejectionError`：限流 / 频控 / 配额）→ `logger.warn`（这类拒绝可被公开接口无限重放，记 error 会刷满日志且与系统异常混在一起）；对外仍抛 `RejectionError`，客户端按业务错误展示文案
 - 系统异常 → `logger.error`（脱敏后记录）
 - 错误经 `toClientError()` 归一化后重新抛出，保证客户端能 `catch` 到业务/校验文案；中间件同时埋 SF 耗时与结果指标
 

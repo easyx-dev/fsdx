@@ -7,7 +7,7 @@ import type { z } from "zod";
 import { db } from "#/db/index";
 import { adminRole, adminUser } from "#/db/schema";
 import { clearAdminUserCache } from "#/services/admin-auth/admin-auth.server";
-import { verifyCaptcha } from "#/services/captcha/captcha.server";
+import { verifyCaptchaForUser } from "#/services/captcha/captcha.server";
 import { logger } from "#/shared-services/logger";
 import { logOperation } from "#/shared-services/operation-log/operation-log.server";
 import {
@@ -248,9 +248,9 @@ export async function resetAdminPasswordByEmail(
 	captcha: string,
 	password: string,
 ): Promise<{ success: boolean; message: string }> {
-	const captchaValid = await verifyCaptcha("email", email, captcha);
-	if (!captchaValid) {
-		return { success: false, message: "验证码错误或已过期" };
+	const captchaCheck = await verifyCaptchaForUser("email", email, captcha);
+	if (!captchaCheck.ok) {
+		return { success: false, message: captchaCheck.message };
 	}
 
 	const [user] = await db

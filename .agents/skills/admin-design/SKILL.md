@@ -155,6 +155,7 @@ const list = useListQuery<NewsRecord, NewsFilters>({
 - 排序权重：`SortOrderCell`（失焦 / 回车提交，值未变不发请求）
 - 状态变更落库走**单字段 SFn** + `logCrud` 审计；禁止复用整表更新
 - 内联编辑列禁止 `ellipsis` / `copyable`（ProTable 会用 `overflow: hidden` 的 span 包住控件）
+- **用户标识列用 `UserRefCell`**：埋点事件、审计记录等只读数据只存 `client_user.id`，直接展示是裸 uuid。父级用 `useClientUserBriefs(ids)` 批量解析（`getClientUserBriefsSFn`，无 `CLIENT_VIEW` 权限时返回空、单元格自动回退短 id），单元格传入 `user={briefs[userId]}` 即显示用户名，悬停看用户资料与可复制完整 id；无 id 时用 `emptyText`（埋点页传「匿名」）。列宽用 `shortText` 180（用户名）+ `ellipsis`，**不要**再用 `uuid` 170 展示原值
 - **不定长标签集**（文件标签、多值枚举 + 附加元信息 Tag）：单元格内**单行横向滚动**——滚动容器 `overflow-x-auto` + 内层内容行 `flex w-max items-center gap-1`（`w-max` 让内容按标签实际宽度铺开，滚动与测量都靠它）、全站 `.scrollbar-thin` 细窄滚动条，Tag 加 `shrink-0` 并归零 `marginInlineEnd`；**不换行、不折叠为 `+N`**（换行会让行高不齐，`+N` 会把标签藏进 Tooltip）。**内容被裁掉时再挂 `Popover`**（hover / 聚焦，`mouseEnterDelay` 0.3）平铺列出全部标签，不必拖动即可看全；是否溢出用 `ResizeObserver` 同时观测滚动容器（列宽变化）与内容行（标签增删），内容本就完整时不挂弹层（无谓打扰）。列宽按「固定前缀 Tag + 一个短标签」估（文件管理页 180 = 尺寸 Tag 91 + 双字标签 52 + 间距 4 + 内边距 32）
 
 ### 3.4 操作列

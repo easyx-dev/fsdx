@@ -22,6 +22,13 @@ vi.mock("#/services/logs/logs-cleanup.server", () => ({
 	cleanExpiredLogs: mockCleanExpiredLogs,
 }));
 
+const { mockCleanExpiredCaptchaCodes } = vi.hoisted(() => ({
+	mockCleanExpiredCaptchaCodes: vi.fn(),
+}));
+vi.mock("#/services/captcha/captcha.server", () => ({
+	cleanExpiredCaptchaCodes: mockCleanExpiredCaptchaCodes,
+}));
+
 const { mockSampleSystemMetric, mockCleanupSystemMetrics } = vi.hoisted(() => ({
 	mockSampleSystemMetric: vi.fn(),
 	mockCleanupSystemMetrics: vi.fn(),
@@ -45,17 +52,19 @@ describe("registerAllTasks", () => {
 
 	it("注册全部定时任务且配置正确", () => {
 		registerAllTasks();
-		expect(mockRegisterTask).toHaveBeenCalledTimes(4);
+		expect(mockRegisterTask).toHaveBeenCalledTimes(5);
 		const calls = mockRegisterTask.mock.calls;
 		expect(calls[0][0].name).toBe("系统监控指标采样");
 		expect(calls[0][0].cronExpression).toBe("* * * * *");
 		expect(calls[0][0].runOnInit).toBe(true);
 		expect(calls[1][0].name).toBe("清理过期临时文件");
 		expect(calls[1][0].cronExpression).toBe("0 * * * *");
-		expect(calls[2][0].name).toBe("清理过期日志文件");
-		expect(calls[2][0].cronExpression).toBe("0 3 * * *");
-		expect(calls[3][0].name).toBe("清理过期系统监控数据");
-		expect(calls[3][0].cronExpression).toBe("0 4 * * *");
+		expect(calls[2][0].name).toBe("清理过期验证码");
+		expect(calls[2][0].cronExpression).toBe("15 * * * *");
+		expect(calls[3][0].name).toBe("清理过期日志文件");
+		expect(calls[3][0].cronExpression).toBe("0 3 * * *");
+		expect(calls[4][0].name).toBe("清理过期系统监控数据");
+		expect(calls[4][0].cronExpression).toBe("0 4 * * *");
 	});
 
 	it("系统监控采样任务 handler 调用采样函数", async () => {
@@ -84,11 +93,30 @@ describe("registerAllTasks", () => {
 		expect(mockLoggerInfo).not.toHaveBeenCalled();
 	});
 
+	it("过期验证码清理任务 handler 正常执行", async () => {
+		mockCleanExpiredCaptchaCodes.mockResolvedValue(4);
+		registerAllTasks();
+		await mockRegisterTask.mock.calls[2][0].handler();
+		expect(mockCleanExpiredCaptchaCodes).toHaveBeenCalledTimes(1);
+		expect(mockLoggerInfo).toHaveBeenCalledWith(
+			{ count: 4 },
+			"已清理过期验证码",
+		);
+	});
+
+	it("无过期验证码时不记录清理日志", async () => {
+		mockCleanExpiredCaptchaCodes.mockResolvedValue(0);
+		registerAllTasks();
+		await mockRegisterTask.mock.calls[2][0].handler();
+		expect(mockCleanExpiredCaptchaCodes).toHaveBeenCalledTimes(1);
+		expect(mockLoggerInfo).not.toHaveBeenCalled();
+	});
+
 	it("过期日志清理任务 handler 正常执行", async () => {
 		mockCleanExpiredFiles.mockResolvedValue(0);
 		mockCleanExpiredLogs.mockResolvedValue(2);
 		registerAllTasks();
-		await mockRegisterTask.mock.calls[2][0].handler();
+		await mockRegisterTask.mock.calls[3][0].handler();
 		expect(mockCleanExpiredLogs).toHaveBeenCalledTimes(1);
 		expect(mockLoggerInfo).toHaveBeenCalledWith(
 			{ count: 2 },
@@ -99,7 +127,7 @@ describe("registerAllTasks", () => {
 	it("过期系统监控数据清理任务 handler 正常执行", async () => {
 		mockCleanupSystemMetrics.mockReturnValue(5);
 		registerAllTasks();
-		await mockRegisterTask.mock.calls[3][0].handler();
+		await mockRegisterTask.mock.calls[4][0].handler();
 		expect(mockCleanupSystemMetrics).toHaveBeenCalledWith(7);
 		expect(mockLoggerInfo).toHaveBeenCalledWith(
 			{ count: 5 },

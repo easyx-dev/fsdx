@@ -2,6 +2,7 @@
  * 定时任务注册：在服务启动时调用
  */
 
+import { cleanExpiredCaptchaCodes } from "#/services/captcha/captcha.server";
 import { cleanExpiredFiles } from "#/services/file/file.server";
 import { cleanExpiredLogs } from "#/services/logs/logs-cleanup.server";
 import {
@@ -33,6 +34,18 @@ export function registerAllTasks(): void {
 			const count = await cleanExpiredFiles();
 			if (count > 0) {
 				logger.info({ count }, "已清理过期临时文件");
+			}
+		},
+	});
+
+	// 每小时清理过期验证码：图片验证码是公开接口且每次调用都落库，不清理则表只增不减
+	registerTask({
+		name: "清理过期验证码",
+		cronExpression: "15 * * * *",
+		handler: async () => {
+			const count = await cleanExpiredCaptchaCodes();
+			if (count > 0) {
+				logger.info({ count }, "已清理过期验证码");
 			}
 		},
 	});

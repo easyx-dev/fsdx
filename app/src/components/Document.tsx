@@ -13,7 +13,6 @@ import { Footer, Header, useClientAuth } from "#/components/client";
 import { useGlobalStore } from "#/components/providers";
 import { SfnErrorNotice } from "#/components/SfnErrorNotice";
 import {
-	setUserId,
 	startRouteTracking,
 	stopRouteTracking,
 	init as trackInit,
@@ -49,7 +48,7 @@ interface SSRRootDocumentProps {
 export function SSRRootDocument({ children }: SSRRootDocumentProps) {
 	const { locale, systemConfig } = useGlobalStore();
 	const siteName = systemConfig?.site_name || "FSDX";
-	const { user, isLoading } = useClientAuth();
+	const { isLoading } = useClientAuth();
 	const trackInitialized = useRef(false);
 
 	// 注册前台错误提示器（sonner toast）：正面可读消息 + 可展开诊断详情
@@ -67,25 +66,18 @@ export function SSRRootDocument({ children }: SSRRootDocumentProps) {
 		[systemConfig?.custom_head_config],
 	);
 
-	// 登录状态就绪后初始化追踪 SDK（仅一次），确保首次 PageView 携带正确的 userId
+	// 登录状态就绪后初始化追踪 SDK（仅一次）；事件身份由服务端按会话 Cookie 解析，不再同步到客户端
 	useEffect(() => {
 		if (isLoading || trackInitialized.current) return;
 		trackInitialized.current = true;
 
-		setUserId(user?.id);
 		trackInit({ autoPageView: true });
 		startRouteTracking();
 
 		return () => {
 			stopRouteTracking();
 		};
-	}, [isLoading, user?.id]);
-
-	// 登录/退出时同步 userId 到追踪 SDK
-	useEffect(() => {
-		if (isLoading) return;
-		setUserId(user?.id);
-	}, [isLoading, user?.id]);
+	}, [isLoading]);
 
 	return (
 		<html lang={locale} suppressHydrationWarning>

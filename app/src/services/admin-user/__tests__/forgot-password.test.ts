@@ -54,7 +54,7 @@ const {
 vi.mock("#/db/index", () => ({ db: mockDb }));
 vi.mock("bcryptjs", () => ({ default: mockBcrypt }));
 vi.mock("#/services/captcha/captcha.server", () => ({
-	verifyCaptcha: mockVerifyCaptcha,
+	verifyCaptchaForUser: mockVerifyCaptcha,
 }));
 vi.mock("#/services/admin-auth/admin-auth.server", () => ({
 	clearAdminUserCache: mockClearAdminUserCache,
@@ -73,7 +73,10 @@ beforeEach(() => {
 
 describe("resetAdminPasswordByEmail", () => {
 	it("验证码错误返回失败", async () => {
-		mockVerifyCaptcha.mockResolvedValue(false);
+		mockVerifyCaptcha.mockResolvedValue({
+			ok: false,
+			message: "验证码错误或已过期",
+		});
 
 		const result = await resetAdminPasswordByEmail(
 			"admin@t.com",
@@ -87,7 +90,7 @@ describe("resetAdminPasswordByEmail", () => {
 	});
 
 	it("管理员不存在返回失败", async () => {
-		mockVerifyCaptcha.mockResolvedValue(true);
+		mockVerifyCaptcha.mockResolvedValue({ ok: true });
 		mockRows.mockResolvedValue([]);
 
 		const result = await resetAdminPasswordByEmail(
@@ -101,7 +104,7 @@ describe("resetAdminPasswordByEmail", () => {
 	});
 
 	it("管理员已删除返回失败", async () => {
-		mockVerifyCaptcha.mockResolvedValue(true);
+		mockVerifyCaptcha.mockResolvedValue({ ok: true });
 		mockRows.mockResolvedValue([
 			{
 				id: "a-1",
@@ -122,7 +125,7 @@ describe("resetAdminPasswordByEmail", () => {
 	});
 
 	it("管理员已禁用返回失败", async () => {
-		mockVerifyCaptcha.mockResolvedValue(true);
+		mockVerifyCaptcha.mockResolvedValue({ ok: true });
 		mockRows.mockResolvedValue([
 			{
 				id: "a-1",
@@ -142,7 +145,7 @@ describe("resetAdminPasswordByEmail", () => {
 	});
 
 	it("正常重置密码成功", async () => {
-		mockVerifyCaptcha.mockResolvedValue(true);
+		mockVerifyCaptcha.mockResolvedValue({ ok: true });
 		mockRows.mockResolvedValue([
 			{
 				id: "a-1",
@@ -172,7 +175,7 @@ describe("resetAdminPasswordByEmail", () => {
 	});
 
 	it("bcrypt.hash 使用正确 rounds=12", async () => {
-		mockVerifyCaptcha.mockResolvedValue(true);
+		mockVerifyCaptcha.mockResolvedValue({ ok: true });
 		mockRows.mockResolvedValue([
 			{
 				id: "a-1",
@@ -188,7 +191,7 @@ describe("resetAdminPasswordByEmail", () => {
 	});
 
 	it("update 无记录（用户被删除）返回失败", async () => {
-		mockVerifyCaptcha.mockResolvedValue(true);
+		mockVerifyCaptcha.mockResolvedValue({ ok: true });
 		mockRows.mockResolvedValue([
 			{
 				id: "a-1",
@@ -211,7 +214,7 @@ describe("resetAdminPasswordByEmail", () => {
 	});
 
 	it("成功时清除管理员缓存", async () => {
-		mockVerifyCaptcha.mockResolvedValue(true);
+		mockVerifyCaptcha.mockResolvedValue({ ok: true });
 		mockRows.mockResolvedValue([
 			{
 				id: "a-1",

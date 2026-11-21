@@ -17,6 +17,7 @@ import { getRequestId } from "#/shared-services/request-context";
 import {
 	appendSfnErrorMeta,
 	classifyError,
+	RejectionError,
 	sanitizeError,
 	toClientError,
 } from "#/utils/error-utils";
@@ -56,6 +57,8 @@ export const sfErrorLogger = createMiddleware({ type: "function" }).server(
 			};
 			const isAuthError =
 				error instanceof AdminAuthError || error instanceof ClientAuthError;
+			// 限流/频控类拒绝：预期行为且可被公开接口无限重放，记 error 会刷满日志并污染排障入口
+			const isRejection = error instanceof RejectionError;
 
 			if (isAuthError) {
 				// 鉴权失败：warn 级别（预期行为，但需审计记录）
@@ -67,6 +70,15 @@ export const sfErrorLogger = createMiddleware({ type: "function" }).server(
 						message: error.message,
 					},
 					"鉴权失败",
+				);
+			} else if (isRejection) {
+				logger.warn(
+					{
+						duration: `${duration}ms`,
+						...sfnMeta,
+						message: error.message,
+					},
+					"请求被预期拒绝",
 				);
 			} else {
 				// 系统错误：error 级别，脱敏后记录

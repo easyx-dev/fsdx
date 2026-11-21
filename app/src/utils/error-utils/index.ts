@@ -9,6 +9,19 @@ export const CLIENT_ERROR_FALLBACK_MESSAGE = "服务器内部错误，请稍后�
 export type ClientErrorKind = "auth" | "validation" | "business" | "internal";
 
 /**
+ * 预期内的拒绝（限流 / 频控 / 配额）：不是系统异常，被 `sfErrorLogger` 记 warn
+ *
+ * 与普通 Error 的区别仅在服务端日志级别：无鉴权公开接口上的拒绝可被无限重放，
+ * 记 error（含堆栈）既误导排障又会把日志刷满。文案照常透传给客户端。
+ */
+export class RejectionError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "RejectionError";
+	}
+}
+
+/**
  * 归类错误（不含 auth：鉴权类需依据各端 AdminAuthError / ClientAuthError 判定，由 app 层覆盖）
  * - validation：校验错误
  * - business：含中文文案（本项目约定 UI 文案均为简体中文）

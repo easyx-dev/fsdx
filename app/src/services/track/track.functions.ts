@@ -3,10 +3,16 @@
  * trackEventSFn 被客户端 SDK 调用，元事件/元属性 SFn 被 admin 多路由共享
  */
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
+import {
+	getCookie,
+	getRequestHeader,
+	getRequestIP,
+} from "@tanstack/react-start/server";
 import { z } from "zod";
+import { COOKIE_NAMES } from "#/constants/cookie-names";
 import { adminPermGuard } from "#/middleware/admin-auth";
 import { ADMIN_PERMISSIONS } from "#/permissions/admin-permissions";
+import { getCurrentClient } from "#/services/client-auth/client-auth.server";
 import {
 	getTrackEventMetaList,
 	getTrackPropertyMetaList,
@@ -17,7 +23,6 @@ import type { JsonProperties } from "./track.types";
 /** 埋点事件上报入参 schema（客户端 SDK 与测试共用） */
 export const trackEventSchema = z.object({
 	time: z.number(),
-	userId: z.string().optional(),
 	sessionId: z.string().min(1),
 	name: z.string().min(1).max(100),
 	properties: z.record(z.string(), z.unknown()).default({}),
@@ -27,6 +32,9 @@ export const trackEventSchema = z.object({
  * 接收客户端埋点事件（公开接口，无需鉴权）
  * 事件进入内存缓冲队列，异步批量写入数据库
  * 服务端从请求头提取 $ip（通过 x-forwarded-for）和 $user_agent，注入到 properties
+ *
+ * 身份以服务端会话为准：入参不接受 userId（客户端自报可任意伪造，而留存、漏斗等口径完全依赖它），
+ * 统一用会话 Cookie 解析当前用户；未登录则计为匿名事件。
  */
 export const trackEventSFn = createServerFn({ method: "POST" })
 	.validator(trackEventSchema)
@@ -43,8 +51,13 @@ export const trackEventSFn = createServerFn({ method: "POST" })
 			serverProps.$user_agent = ua;
 		}
 
+		const sessionUser = await getCurrentClient(
+			getCookie(COOKIE_NAMES.CLIENT_TOKEN),
+		);
+
 		trackEvent({
 			...data,
+			userId: sessionUser?.id,
 			properties: { ...data.properties, ...serverProps } as JsonProperties,
 		});
 		return { success: true };

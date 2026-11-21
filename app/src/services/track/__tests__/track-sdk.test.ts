@@ -16,7 +16,6 @@ vi.mock("#/services/track/track.functions", () => ({
 import {
 	getSessionId,
 	init,
-	setUserId,
 	startRouteTracking,
 	stopRouteTracking,
 	track,
@@ -64,13 +63,6 @@ describe("track SDK", () => {
 			globalThis.window = origWindow;
 
 			expect(mockTrackEventSFn).not.toHaveBeenCalled();
-		});
-	});
-
-	describe("setUserId", () => {
-		it("设置用户 ID 不报错", () => {
-			expect(() => setUserId("user-1")).not.toThrow();
-			expect(() => setUserId(undefined)).not.toThrow();
 		});
 	});
 
