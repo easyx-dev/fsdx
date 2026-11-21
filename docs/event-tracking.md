@@ -92,6 +92,7 @@ track('FormSubmit', { form_name: 'newsletter' })
 - 新增交互**先问「要不要独立统计口径」**——不需要就复用 `Click`/`Interact`，在 `TRACK_TARGETS` 里登记目标即可；否则事件表会按页面数量膨胀，分析时无法横向对比。
 - `target` / `source` 取值必须在 `TRACK_TARGETS` / `TRACK_SOURCES` 中，禁止在调用处拼字符串——服务端只校验**属性键**是否已登记（键写错即丢弃整条事件），**属性值不做白名单校验**，`target` 拼错会原样入库、只能事后从数据里发现。
 - `TRACK_EVENTS` / `TRACK_PROPERTIES` 的取值必须与 `PRESET_EVENTS` / `PRESET_PROPERTIES` 一致，由守门测试机械校验。
+- `TRACK_TARGETS` **只登记已接入的目标**：模板内的接入点包括 Header 导航 / 登录入口 / 消息中心 / 语言切换 / 移动菜单开合与 Footer 导航（均走 `trackClick`，`source` 区分 header / mobileMenu / footer），以及消息中心的「标记已读」「全部已读」（走 `trackInteract`，`result` 记成功与失败）。
 
 ### 身份以服务端会话为准
 

@@ -65,11 +65,15 @@ describe("trackInteract", () => {
 	});
 
 	it("失败结果同样上报（互动成败都要能统计）", () => {
-		trackInteract({ target: "logout", source: "header", result: "failed" });
+		trackInteract({
+			target: "message_read",
+			source: "page",
+			result: "failed",
+		});
 
 		expect(mockTrack).toHaveBeenCalledWith("Interact", {
-			target: "logout",
-			source: "header",
+			target: "message_read",
+			source: "page",
 			result: "failed",
 		});
 	});

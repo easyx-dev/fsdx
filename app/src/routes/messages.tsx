@@ -26,6 +26,8 @@ import {
 	markMyMessageAsReadSFn,
 } from "#/services/message/message.functions";
 import type { MessageRecord } from "#/services/message/message.server";
+import { TRACK_SOURCES, TRACK_TARGETS } from "#/services/track/track.constants";
+import { trackInteract } from "#/services/track/track.taxonomy";
 import { sfnUnwrap } from "#/utils/sfn-error";
 
 export const Route = createFileRoute("/messages")({
@@ -94,6 +96,12 @@ function MessagesPage() {
 	/** 标记单条已读 */
 	const handleMarkRead = async (id: string) => {
 		const [, err] = await sfnUnwrap(markMyMessageAsReadSFn({ data: { id } }));
+		// 改变业务状态的互动走 Interact（成功与失败都要能统计）
+		trackInteract({
+			target: TRACK_TARGETS.messageRead,
+			source: TRACK_SOURCES.page,
+			result: err ? "failed" : "success",
+		});
 		if (err) return;
 		setRecords((prev) =>
 			prev.map((r) => (r.id === id ? { ...r, status: "read" } : r)),
@@ -103,6 +111,11 @@ function MessagesPage() {
 
 	const handleMarkAllRead = async () => {
 		const [, err] = await sfnUnwrap(markAllMyMessagesAsReadSFn());
+		trackInteract({
+			target: TRACK_TARGETS.messageReadAll,
+			source: TRACK_SOURCES.page,
+			result: err ? "failed" : "success",
+		});
 		if (err) return;
 		setRecords((prev) => prev.map((r) => ({ ...r, status: "read" })));
 		await refreshUnread();

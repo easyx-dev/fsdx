@@ -188,7 +188,7 @@
   - 新增 `services/track/track.constants.ts`（零依赖、两端可引）：`TRACK_EVENTS` / `TRACK_PROPERTIES` / `TRACK_TARGETS` / `TRACK_SOURCES`，页面与服务端不再手写事件名与属性键
   - 新增 `services/track/track.taxonomy.ts`：`trackClick({ target, source, label? })` 与 `trackInteract({ target, source, result, label? })`；分类原则（不改变状态的点击 → `Click` 靠 `target` 分发、改变状态的互动 → `Interact` 必带 `result`、需要独立统计口径才单独成事件、服务端上报不走这两个入口）写入 `docs/event-tracking.md`
   - 预置新增两个元事件（`Click` / `Interact`）与四个元属性（`target` / `source` / `label` / `result`）；已有部署由 `ensurePresetEvents` / `ensurePresetProperties` 在启动时自动补插，无需手工登记
-  - 样板接入：前台 Header 桌面与移动导航的 `Link` 点击改走 `trackClick`（`label` 取导航项名称）；`Login` / `FormSubmit` / `Logout` 因需独立口径仍单独成事件
+  - 样板接入（`TRACK_TARGETS` 只登记已接入的值，避免躺在常量表里让人误以为埋了）：前台 Header 的导航链接、登录入口、消息中心、语言切换、移动菜单开合，与 Footer 导航链接均改走 `trackClick`（`source` 区分 header / mobileMenu / footer，`label` 取导航项名称）；消息中心的「标记已读」「全部已读」走 `trackInteract`（`result` 记成功与失败，是 `Interact` 的首个真实承接点）；`Login` / `FormSubmit` / `Logout` 因需独立口径仍单独成事件
   - `AGENTS.md` 与 `docs/event-tracking.md` 同步分类原则与文件索引，并把「预置 5 元事件 + 11 元属性」这类硬编码数量改为指向代码
 
 - **埋点分类守门（[infra]）**：未在预置元事件中登记的事件名、未在元属性中登记的属性键，都会被服务端**丢弃整条事件**，写错一个字母不报错、只能上线后从数据里看不见才知道。新增 `__tests__/track-guard.test.ts` 扫描 `app/src` 全部上报点（`track("…", {…})` 的实参与 `trackServerEvent({ …, properties: {…} })` 的 properties 段，括号配对 + 取第 0 层键名，不被嵌套对象与字符串干扰），断言事件名 ⊆ `PRESET_EVENTS`、属性键 ⊆ `PRESET_PROPERTIES` 并指出首次出现的文件，同时校验清单内无重复（两个清单因此对外导出）、`TRACK_EVENTS`/`TRACK_PROPERTIES` 常量表与预置清单一致、`TRACK_TARGETS`/`TRACK_SOURCES` 取值唯一且为 snake_case。局限已写入文档：只能覆盖字面量。已验证：客户端与服务端各埋一个未登记键即测试失败并定位到具体文件与键名。可被衍生项目吸收

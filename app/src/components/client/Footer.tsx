@@ -5,6 +5,8 @@
 import { Link } from "@tanstack/react-router";
 import { ClientLogo } from "#/components/client";
 import { useGlobalStore, useTranslation } from "#/components/providers";
+import { TRACK_SOURCES, TRACK_TARGETS } from "#/services/track/track.constants";
+import { trackClick } from "#/services/track/track.taxonomy";
 
 export function Footer() {
 	const year = new Date().getFullYear();
@@ -21,17 +23,44 @@ export function Footer() {
 						{siteName}
 					</div>
 					<nav className="flex flex-wrap items-center justify-center gap-3 text-sm text-muted-foreground sm:gap-4">
-						<Link to="/" className="hover:text-foreground">
+						<Link
+							to="/"
+							className="hover:text-foreground"
+							onClick={() =>
+								trackClick({
+									target: TRACK_TARGETS.navLink,
+									source: TRACK_SOURCES.footer,
+									label: t("首页"),
+								})
+							}
+						>
 							{t("首页")}
 						</Link>
 						<Link
 							to="/news"
 							search={{ page: 1 }}
 							className="hover:text-foreground"
+							onClick={() =>
+								trackClick({
+									target: TRACK_TARGETS.navLink,
+									source: TRACK_SOURCES.footer,
+									label: t("新闻"),
+								})
+							}
 						>
 							{t("新闻")}
 						</Link>
-						<Link to="/about" className="hover:text-foreground">
+						<Link
+							to="/about"
+							className="hover:text-foreground"
+							onClick={() =>
+								trackClick({
+									target: TRACK_TARGETS.navLink,
+									source: TRACK_SOURCES.footer,
+									label: t("关于"),
+								})
+							}
+						>
 							{t("关于")}
 						</Link>
 					</nav>

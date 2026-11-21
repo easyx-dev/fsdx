@@ -90,6 +90,10 @@ export function Header() {
 							variant="ghost"
 							size="sm"
 							onClick={async () => {
+								trackClick({
+									target: TRACK_TARGETS.languageToggle,
+									source: TRACK_SOURCES.header,
+								});
 								const l = await cookieStore.get(LOCALE_COOKIE);
 								const next =
 									SUPPORTED_LOCALES.find((x) => x !== l?.value) ??
@@ -110,6 +114,12 @@ export function Header() {
 								to="/messages"
 								className="relative flex h-8 items-center rounded-md p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 								aria-label={t("消息中心")}
+								onClick={() =>
+									trackClick({
+										target: TRACK_TARGETS.messageCenter,
+										source: TRACK_SOURCES.header,
+									})
+								}
 							>
 								<Bell className="h-4 w-4" />
 							</Link>
@@ -127,7 +137,16 @@ export function Header() {
 							</Button>
 						</div>
 					) : (
-						<Link to="/login" className="hidden sm:block">
+						<Link
+							to="/login"
+							className="hidden sm:block"
+							onClick={() =>
+								trackClick({
+									target: TRACK_TARGETS.loginEntry,
+									source: TRACK_SOURCES.header,
+								})
+							}
+						>
 							<Button variant="ghost" size="sm">
 								{t("登录")}
 							</Button>
@@ -139,7 +158,13 @@ export function Header() {
 						variant="ghost"
 						size="icon"
 						className="sm:hidden"
-						onClick={() => setMobileOpen(!mobileOpen)}
+						onClick={() => {
+							setMobileOpen(!mobileOpen);
+							trackClick({
+								target: TRACK_TARGETS.mobileMenu,
+								source: TRACK_SOURCES.header,
+							});
+						}}
 						aria-label="切换菜单"
 					>
 						{mobileOpen ? <X /> : <Menu />}
@@ -188,7 +213,13 @@ export function Header() {
 							<Link
 								to="/login"
 								className="block rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-								onClick={() => setMobileOpen(false)}
+								onClick={() => {
+									setMobileOpen(false);
+									trackClick({
+										target: TRACK_TARGETS.loginEntry,
+										source: TRACK_SOURCES.mobileMenu,
+									});
+								}}
 							>
 								{t("登录")}
 							</Link>

@@ -38,15 +38,16 @@ export const TRACK_PROPERTIES = {
  *
  * 新增交互时先在这里登记，再在调用处引用；不要临时拼字符串——拼错不会报错，
  * 而服务端对未注册属性键是丢弃整条事件。
+ * 只登记已接入的目标：未接入的值会让下一个读代码的人误以为已经埋了。
  */
 export const TRACK_TARGETS = {
 	navLink: "nav_link",
 	loginEntry: "login_entry",
 	messageCenter: "message_center",
-	logout: "logout",
 	languageToggle: "language_toggle",
-	themeToggle: "theme_toggle",
 	mobileMenu: "mobile_menu",
+	messageRead: "message_read",
+	messageReadAll: "message_read_all",
 } as const;
 
 /** 来源区域：交互发生在页面的哪一块 */
