@@ -60,7 +60,7 @@ packages/
   - **image-toolkit 根入口零重量依赖**：根入口只导出纯逻辑（服务端用它做魔数嗅探），wasm 引擎与图片编辑内容区一律经 `./ui` 进入；`.output/server` 中不得出现 `.wasm`，可作为回归检查点
   - **wasm 资源交给宿主打包器**：包内 Worker / wasm 以 `new Worker(new URL(...))` / `new URL(..., import.meta.url)` 静态引用，`vite.config.ts` 需将其加入 `optimizeDeps.exclude`（否则预打包丢失资源）
   - **纯客户端组件不得进入 SSR 图**：`@easyx/ai-rich-editor` 内含 monaco（模块顶层访问 `window`），宿主页面必须经 `ClientOnly` + 动态 `import()` 引入（参考 `/admin/demo/ai-rich-editor`），否则服务端引入即崩
-- **UI token 宿主注入**：ui 包组件只写 tailwind 类名，颜色 token 由 app 的 `global.css` 定义；Tailwind 通过 `@source` 扫描包源码类名（外部 npm 包样式自包含，无需 `@source`）
+- **UI token 宿主注入**：ui 包组件只写 tailwind 类名，颜色 token 由 app 的 `global.css` 定义；Tailwind **关闭自动探测**（`@import 'tailwindcss' source(none)`），类名来源靠两份样式入口（`styles/admin.global.css` / `styles/ssr.global.css`）里的显式 `@source`（app 源码 + `packages/ui-{ssr,spa}/src`）。**新增 workspace 包或 app 内含类名的目录时需在两处同步补 `@source`**，遗漏只会静默少生成工具类（不报错）；不可回退到自动探测——它靠 `.gitignore` 排除构建产物，而 `.dockerignore` 排除该文件，扫描结果随目录状态漂移，两阶段 CSS 可能不一致（线上 404 + 水合失配）。外部 npm 包样式自包含，无需 `@source`
 - **新增共享逻辑的归属决策（按性质判定，不默认 shared-services）**：① 纯逻辑且**可原样移植**（脱离本仓库的框架 / 协议 / 环境仍成立）→ `@fsdx/lib`；② 耦合 app 内部约定的同构工具（无状态或仅轻量模块内状态，client / server 皆可引用）→ `src/utils/`；③ shadcn 组件 → `@fsdx/ui-ssr`，antd 组件 → `@fsdx/ui-spa`，AI 富文本 → `@easyx/ai-rich-editor`（外部包），图片处理 → `@easyx/image-toolkit`（外部包）；④ app 级服务单例 / 系统级共享域（读 env、引 logger、需全局态）→ `src/shared-services/`；⑤ **服务端专属能力**（Node 专有 API / 原生依赖 / 大体积二进制资源）：仅单一业务消费 → `services/<module>/` 内部文件，跨业务共享 → `src/shared-services/`；⑥ 业务逻辑 → `app/src/services` 或路由层
 
 ## 技术栈

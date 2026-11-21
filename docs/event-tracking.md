@@ -166,6 +166,10 @@ flowchart TD
 
 > 自定义事件需先在管理端 `/admin/track/event-meta/` 注册，否则上报被丢弃（详见「预设管理」）。
 
+**同一口径只允许一处上报**：`Register` 在注册落库成功后由服务端 `client-auth.server.ts` 发出（客户端注册页只发 `FormSubmit`）；页面与服务端各发一次会让该事件计数恒为实际的两倍，且事后无法从数据里区分。新增事件前先确认是否已有同口径上报点。
+
+**服务端上报需自己补维度**：服务端没有浏览器上下文，`$browser` / `$os` / `$device_type` / `referer` 不会自动带上，而事件分析的四张用户属性/来源卡片直接读这四个 key（`ANALYTICS_DIMENSION_KEYS`），缺失即整列落「未知」。`Register` 的做法是注册 SFn 从 `User-Agent` / `Referer` 请求头取值，再由 `utils/ua-parse.ts` 解析（与客户端 SDK 同一套口径）。
+
 ### 预置元属性
 
 | 属性键 | 标签 | 类型 | 说明 |

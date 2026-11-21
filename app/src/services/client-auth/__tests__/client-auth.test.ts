@@ -133,6 +133,11 @@ describe("clientRegister", () => {
 			"new@test.com",
 			"password123",
 			"123456",
+			{
+				userAgent:
+					"Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.1 Mobile/15E148 Safari/604.1",
+				referer: "https://example.com/register",
+			},
 		);
 		expect(result.success).toBe(true);
 		expect(result.message).toBe("注册成功");
@@ -143,6 +148,34 @@ describe("clientRegister", () => {
 		);
 		expect(mockLogOperation).toHaveBeenCalledWith(
 			expect.objectContaining({ action: "register", module: "client-auth" }),
+		);
+	});
+
+	it("埋点补齐设备与来源维度（事件分析卡片依赖这四个 key）", async () => {
+		mockVerifyCaptcha.mockResolvedValue(true);
+		mockRows
+			.mockReset()
+			.mockResolvedValueOnce([])
+			.mockResolvedValue([{ id: "role-normal", slug: "normal-user" }]);
+		vi.mocked(bcrypt.hash).mockResolvedValue("hashed-pw" as never);
+
+		await clientRegister("newuser", "new@test.com", "password123", "123456", {
+			userAgent:
+				"Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.1 Mobile/15E148 Safari/604.1",
+			referer: "https://example.com/register",
+		});
+
+		expect(mockTrackServerEvent).toHaveBeenCalledWith(
+			expect.objectContaining({
+				name: "Register",
+				properties: expect.objectContaining({
+					form_name: "clientRegister",
+					$browser: "Safari 17",
+					$os: "iOS 17.1",
+					$device_type: "Mobile",
+					referer: "https://example.com/register",
+				}),
+			}),
 		);
 	});
 

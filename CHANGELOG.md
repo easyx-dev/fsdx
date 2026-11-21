@@ -182,6 +182,8 @@
   - **文件级注释**概述职责、位于第一行、不复述文件名；职责与路径同名的文件可不加。**禁止 `// ═══ 分区标题 ═══` 类横幅**，分段靠空行与声明本身。
   - `AGENTS.md`「语言规范」按分档重写，`.agents/commands/code-review.md` 的「⑩ 注释规范」与「一致性 · Style Guide · 注释与文档」同步更新：把「函数体复述代码」「空白横幅」列为明确违规，同时**显式声明 TS 类型字段注释与存量文件头注释不判违规**，避免审查时只按注释条数计分或反向过度清理。可被衍生项目吸收
 
+- **测试环境固定 `NODE_ENV=test`（[infra]）**：app / lib / ui-ssr / ui-spa 四个包的 `vitest.config.ts` 在 `test.env` 固定 `NODE_ENV=test`，避免测试因宿主 shell 残留的环境变量误走开发 / 生产配置分支（如 Cookie `Secure` 判定、日志级别默认值）。放配置而非脚本前缀：`NODE_ENV=test vitest run` 在 Windows cmd 下直接失败，且 vitest 仅在 `NODE_ENV` 未设置时才默认 `test`，配置注入才是确定的覆盖点。可被衍生项目吸收
+
 ### Refactor
 
 - **文件管理页操作列全平铺，裁「文件 ID」列腾宽（[infra]）**：操作列不再把低频动作折进 `TableOperate.More`，下载 / 标签 / 预览 / 编辑图片 / 删除 5 项直接平铺（预览仅图片类文件、编辑图片仅可处理格式出现），列宽按**最大项数**实算（`actionsWidth(...)` → 420，列宽必须覆盖图片类文件，否则按钮会溢出到相邻列）。
@@ -245,6 +247,19 @@
   - **两类注释已回退，不在清理范围**：① 中途一并删掉的 93 处**类型字段**注释（`/** 是否禁用 */ disabled`、`/** 页面浏览数 */ pageViews`）按「TS 类型从宽」判据全部恢复——类型字段是 IDE 悬浮与新人阅读的第一落点，冗余好过缺失；② `packages/lib/src/ms/index.ts` 声明「源码来自 vercel/ms (v3)」，其 `fmtShort` / `fmtLong` 的上游同名注释恢复，并在文件头注明「实现与注释保持与上游一致，便于后续按版本对齐」，避免后续清理误删。
 
 ### Fix
+
+- **生产构建下管理端全局样式 404 与水合失配（[infra]）**：`/admin/*` 的 `<link rel="stylesheet" href="/assets/admin.global-*.css">` 指向 SSR 阶段产出的文件名，实际静态文件来自 client 阶段，两阶段哈希不一致时线上直接 404，同时服务端渲染的 href 与客户端 bundle 不一致触发 React #418。可被衍生项目吸收
+  - 根因：Tailwind 自动源码探测的类名来源不可控——靠 `.gitignore` 排除构建产物，而 `.dockerignore` 把 `.gitignore` 排除在构建上下文之外，于是同一份源码在不同目录状态下会扫到不同的文件集，产出不同内容的 CSS → 同源不同哈希。开发机 `.gitignore` 在场、两阶段恰好一致，故本地与 Docker 表现不同。（本次未能完整复现具体的两阶段链路，记录的是可验证事实：自动探测确实会扫隐藏目录、其排除规则来自 `.gitignore`；若复发，请以构建日志与实际产物哈希为准。）
+  - 修复：两份样式入口（`styles/admin.global.css` / `styles/ssr.global.css`）改为 `@import 'tailwindcss' source(none)` + 显式 `@source`（`../` 即 app 源码 + `packages/ui-{ssr,spa}/src`），类名来源不再依赖文件系统探测；实测显式声明与自动探测在本机产出逐字节一致，既有样式无工具类丢失。
+  - 维护约束：自动探测关闭后，新增 workspace 包或 app 内含类名的目录需在两份入口同步补 `@source`，遗漏只会静默少生成工具类（不报错），已写入 AGENTS.md「UI token 宿主注入」。
+  - 构建上下文收敛：`.dockerignore` 统一改用 `**/` 形式（不带 `**/` 的模式在 `.dockerignore` 中只命中上下文根目录，与 `.gitignore` 语义不同——已用真实 `docker build` 验证），覆盖 `app/node_modules` / `app/.output` 等子包产物；`.gitignore` 继续排除在上下文之外。
+
+- **字典缺失时管理端页面无限重渲染（[infra]）**：`DictTag` / `DictSelect` 的 zustand selector 写成 `s.dicts[slug] ?? []`，字典 slug 不存在时每次返回新数组；zustand v5 的 selector 结果参与 React `useSyncExternalStore` 快照比对，引用永远不相等 → `Maximum update depth exceeded`，路由被错误边界反复兜住、页面无法操作。改为复用 store 模块导出的 `NO_OPTIONS` 常量（消费方共用同一引用，后续新增消费方不会重现）；补 `components/admin/forms/__tests__/dict-options.test.tsx` 回归（字典缺失时渲染不抛错，改回 `?? []` 即失败）。**触发面**：任何引用了尚未创建的字典 slug 的页面，字典建好即自愈，属数据相关缺陷。可被衍生项目吸收
+
+- **注册事件双计（[infra]）**：`Register` 原先客户端（`routes/register/index.tsx`）与服务端（`client-auth.server.ts` 的注册收尾）各上报一次，注册数恒为实际的两倍且事后无法分辨。改为只由服务端上报（可信口径），客户端保留 `FormSubmit`；`docs/event-tracking.md` 补「同一口径只允许一处上报」的约束。可被衍生项目吸收
+  - 同时保住维度：服务端没有浏览器上下文，注册 SFn 从 `User-Agent` / `Referer` 请求头重建 `$user_agent` / `$browser` / `$os` / `$device_type` / `referer`（UA 解析抽到 `utils/ua-parse.ts`，与客户端 SDK 同一口径），否则事件分析的四张用户属性/来源卡片会整列落「未知」。
+
+- **开发环境验证码接口 500（[infra]）**：`services/captcha/option-manager.ts` 按 `import.meta.env.DEV` 三元选择 opentype.js 的取值面，该常量在 dev 预打包与测试两条路径下取值不同，其中一侧会取到 `undefined` 导致模块初始化即失败。改为 `default ?? 命名空间` 统一解析（opentype.js v2 的 CJS 产物把 API 同时挂在 `default` 上，ESM 产物只有命名导出），不再依赖构建期常量。可被衍生项目吸收
 
 - **文件管理页标签列不再换行，改为单元格内单行横向滚动 + 溢出 Popover（[infra]）**：标签数量与文案长度都不可控（尺寸 Tag ≈ 91px，用户标签任意长），此前用 `Space wrap` 渲染，超出列宽即折成两行、且第 3 个标签起被折叠为 `+N`（Tooltip 才能看全），行高不齐还看不到全部标签。改为单行容器 + `overflow-x-auto` + 全站统一的 `.scrollbar-thin` 细窄滚动条（Tag 加 `shrink-0` 保持不压缩），标签一个不丢、不再换行；内容被裁掉时另挂 `Popover`（hover / 聚焦，0.3s 延迟）把全部标签平铺换行列出，不必横向拖动也能一眼看全——是否溢出由 `ResizeObserver` 同时观测滚动容器与内容行（`w-max`）判定，内容本就完整时不挂弹层。列宽由档位 150（2~4 字标签）调至 180（尺寸 Tag 91 + 一个双字标签 52 + 间距 4 + 内边距 32），列宽合计 1355 ≤ 预算 1359。可被衍生项目吸收
 

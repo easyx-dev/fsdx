@@ -4,12 +4,16 @@
  * 与 Document.tsx 内联层声明保持一致。 */
 @layer properties, theme, base, antd, components, utilities;
 
-@import 'tailwindcss';
+@import 'tailwindcss' source(none);
 @plugin '@tailwindcss/typography';
 @import 'tw-animate-css';
 @import './shared-tokens.css';
 
-/* 扫描 workspace ui 包源码中的 tailwind 类名 */
+/* 类名来源显式声明（已关闭 tailwind 自动探测）：自动探测靠 .gitignore 排除构建产物，
+ * 而构建上下文里没有该文件（.dockerignore 排除），同一份源码在不同目录状态下会产出不同 CSS，
+ * 曾表现为两阶段文件名哈希不一致（线上链接 404 + 水合失配）。
+ * 新增 workspace 包或 app 内含类名的目录时，需在 admin / ssr 两份入口同步补 @source。 */
+@source "../";
 @source "../../../packages/ui-ssr/src";
 @source "../../../packages/ui-spa/src";
 

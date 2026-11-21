@@ -2,6 +2,7 @@
  * 客户端注册 Server Functions
  */
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { clientRegister } from "#/services/client-auth/client-auth.server";
 
@@ -15,5 +16,9 @@ export const registerSchema = z.object({
 export const clientRegisterSFn = createServerFn({ method: "POST" })
 	.validator(registerSchema)
 	.handler(async ({ data: { username, email, password, captcha } }) => {
-		return clientRegister(username, email, password, captcha);
+		// 注册埋点由服务端上报（可信口径），设备/来源维度从请求头重建
+		return clientRegister(username, email, password, captcha, {
+			userAgent: getRequestHeader("user-agent"),
+			referer: getRequestHeader("referer"),
+		});
 	});

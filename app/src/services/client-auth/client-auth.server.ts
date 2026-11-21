@@ -10,6 +10,7 @@ import { verifyCaptcha } from "#/services/captcha/captcha.server";
 import type {
 	ClientLoginResult,
 	ClientRegisterResult,
+	ClientRequestMeta,
 	ClientUser,
 } from "#/services/client-auth/client-auth.types";
 import {
@@ -17,9 +18,30 @@ import {
 	clientUserCache,
 } from "#/services/client-auth/client-user.cache";
 import { trackServerEvent } from "#/services/track/track.server";
+import type { JsonProperties } from "#/services/track/track.types";
 import { type JwtPayload, jwt } from "#/shared-services/jwt";
 import { logger } from "#/shared-services/logger";
 import { logOperation } from "#/shared-services/operation-log/operation-log.server";
+import { parseBrowser, parseDeviceType, parseOS } from "#/utils/ua-parse";
+
+/**
+ * 从请求头信息重建埋点的设备/来源维度
+ * 事件分析的四张维度卡片直接读这四个 key（`ANALYTICS_DIMENSION_KEYS`），
+ * 服务端上报缺一个就会整列落「未知」
+ */
+function buildClientDimensions(meta?: ClientRequestMeta): JsonProperties {
+	const props: JsonProperties = {};
+	if (meta?.userAgent) {
+		props.$user_agent = meta.userAgent;
+		props.$browser = parseBrowser(meta.userAgent);
+		props.$os = parseOS(meta.userAgent);
+		props.$device_type = parseDeviceType(meta.userAgent);
+	}
+	if (meta?.referer) {
+		props.referer = meta.referer;
+	}
+	return props;
+}
 
 /** 合并多个客户端角色的权限并去重（未分配角色时返回空数组） */
 async function getClientRolePermissions(
@@ -86,6 +108,7 @@ export async function clientRegister(
 	email: string,
 	password: string,
 	captcha: string,
+	meta?: ClientRequestMeta,
 ): Promise<ClientRegisterResult> {
 	const captchaValid = await verifyCaptcha("email", email, captcha);
 	if (!captchaValid) {
@@ -120,7 +143,7 @@ export async function clientRegister(
 		})
 		.returning();
 
-	// 服务端可信埋点：注册成功（Register 为预置元事件，此前无触发点）
+	// 服务端可信埋点：注册成功（Register 为预置元事件，唯一上报点）
 	if (newUser) {
 		trackServerEvent({
 			time: Date.now(),
@@ -128,7 +151,10 @@ export async function clientRegister(
 			// 服务端无浏览器会话，以用户标识作为会话聚合维度
 			sessionId: `srv-client-${newUser.id}`,
 			name: "Register",
-			properties: { form_name: "clientRegister" },
+			properties: {
+				form_name: "clientRegister",
+				...buildClientDimensions(meta),
+			},
 		});
 
 		// 注册审计：新用户创建属业务数据新增，operator 即新用户自身（自助操作）

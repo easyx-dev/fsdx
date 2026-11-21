@@ -5,11 +5,13 @@ import type { Font } from "opentype.js";
 import * as opentypeNs from "opentype.js";
 import { FONT_BASE64 } from "./font-data";
 
-// opentype.js v2: CJS(dev) 需通过 default 访问，ESM(build) 直接用命名空间
-// import.meta.env.DEV 是 Vite 编译时常量，prod build 下为 false，Rollup 会 tree-shake 掉 default 访问
-const opentype = import.meta.env.DEV
-	? (opentypeNs as typeof opentypeNs & { default: typeof opentypeNs }).default
-	: opentypeNs;
+// opentype.js v2 有两种产物：ESM 构建只有命名导出，CJS 构建同时把 API 挂在 default 上。
+// 统一按「有 default 用 default，否则用命名空间」解析，不依赖 import.meta.env.DEV——
+// 该常量在测试与 dev 预打包两种路径下的取值不同，按它分支会在其中一侧取到 undefined。
+// 经变量中转而非直接读 `opentypeNs.default`：直接读会让打包器报「该模块无 default 导出」。
+const opentypeModule: typeof opentypeNs & { default?: typeof opentypeNs } =
+	opentypeNs;
+const opentype = opentypeModule.default ?? opentypeModule;
 
 // 字体解析是纯 CPU 开销，模块级单例复用解析结果，避免每次生成验证码重复解析
 const fontBuffer = Buffer.from(FONT_BASE64, "base64").buffer as ArrayBuffer;

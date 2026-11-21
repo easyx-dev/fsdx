@@ -10,5 +10,7 @@ export default defineConfig({
 	test: {
 		include: ["src/**/*.test.{ts,tsx}"],
 		setupFiles: ["./src/test-setup.ts"],
+		// 固定测试环境标识，抵消宿主 shell 残留的 NODE_ENV（详见 app/vitest.config.ts）
+		env: { NODE_ENV: "test" },
 	},
 });

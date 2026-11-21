@@ -1,26 +1,31 @@
-node_modules
-.git
-.gitignore
-.DS_Store
+# 依赖、构建产物与宿主残留：.dockerignore 里不带 `**/` 的模式只命中上下文根目录（与 .gitignore
+# 的「任意深度」语义不同），故一律写成 `**/` 形式，根目录与子包产物一并覆盖。
+# 遗漏的子包产物（app/.output、packages/*/node_modules 等）会进镜像层，并被构建期源码扫描读到，
+# 使同一份源码在不同目录状态下产出不同的 CSS（文件名哈希不一致 → 线上链接 404 + 水合失配）。
+**/node_modules
+**/dist
+**/dist-ssr
+**/.nitro
+**/.output
+**/.tanstack
+**/.vinxi
+**/.tmp
+**/.data
+**/__unconfig*
+**/coverage
+**/.vite
+**/.vitest
 
-.nitro
-.output
-.tanstack
-.vinxi
-.tmp
-.data
-dist
-dist-ssr
-__unconfig*
+# 仓库元数据与本地环境不进上下文：Tailwind 自动探测靠 .gitignore 排除构建产物，
+# 该文件在场与否不应影响类名来源（构建只认样式入口里显式声明的 @source）
+**/.git
+**/.gitignore
+**/.DS_Store
 
 .env.local
 
 *.md
 !README.md
-
-coverage
-.vite
-.vitest
 
 .github
 .gitlab-ci.yml

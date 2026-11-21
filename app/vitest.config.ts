@@ -12,7 +12,11 @@ export default defineConfig({
 	},
 	test: {
 		include: ["src/**/*.test.{ts,tsx}"],
+		// 固定测试环境标识：vitest 只在 NODE_ENV 未设置时才默认 test，
+		// 宿主 shell 残留的 NODE_ENV=production/development 会让被测代码误走对应分支（Cookie Secure、日志级别等）。
+		// 放配置而非脚本前缀：脚本前缀不跨平台（Windows cmd 下 `NODE_ENV=x cmd` 直接失败）。
 		env: {
+			NODE_ENV: "test",
 			DATABASE_URL: "postgres://test:test@localhost:5432/testdb",
 		},
 		// 列工厂等测试经组件桶间接引入编辑器依赖（内部含 CSS 子路径导入），

@@ -78,7 +78,7 @@ function ClientRegisterPage() {
 				return;
 			}
 			toast.success(t("注册成功"));
-			track("Register", { form_name: "clientRegister" });
+			// Register 由服务端在注册成功后上报（可信埋点），客户端只留表单提交事件，避免注册数翻倍
 			track("FormSubmit", { form_name: "clientRegister" });
 			navigate({ to: "/login" });
 		},

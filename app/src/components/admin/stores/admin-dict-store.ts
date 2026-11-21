@@ -13,6 +13,15 @@ export interface DictOption {
 	color?: string | null;
 }
 
+/**
+ * 字典缺失时的兜底选项（引用恒定的模块级常量）
+ *
+ * 消费方在 selector 里**禁止**现造空数组（`s.dicts[slug] ?? []`）：zustand v5 的 selector
+ * 结果参与 React `useSyncExternalStore` 快照比对，字典 slug 不存在时每次返回新引用，
+ * 快照永远不相等 → 无限重渲染（路由被错误边界反复兜住、页面无法操作）。
+ */
+export const NO_OPTIONS: DictOption[] = [];
+
 interface AdminDictState {
 	/** 全部字典选项（按 slug 分组） */
 	dicts: Record<string, DictOption[]>;

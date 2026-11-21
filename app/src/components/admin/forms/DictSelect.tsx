@@ -6,7 +6,10 @@ import type { SelectProps } from "antd";
 import { Button, Divider, Flex, Select } from "antd";
 import type { ReactNode } from "react";
 import { useMemo } from "react";
-import { useAdminDictStore } from "#/components/admin/stores/admin-dict-store";
+import {
+	NO_OPTIONS,
+	useAdminDictStore,
+} from "#/components/admin/stores/admin-dict-store";
 
 interface DictSelectProps extends Omit<SelectProps, "options"> {
 	/** 字典标识 */
@@ -20,7 +23,7 @@ export function DictSelect({
 	excludeValues,
 	...rest
 }: DictSelectProps) {
-	const allOptions = useAdminDictStore((s) => s.dicts[dictSlug] ?? []);
+	const allOptions = useAdminDictStore((s) => s.dicts[dictSlug] ?? NO_OPTIONS);
 	const refresh = useAdminDictStore((s) => s.refresh);
 	const loading = useAdminDictStore((s) => s.loading);
 
