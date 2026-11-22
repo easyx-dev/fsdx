@@ -2,6 +2,10 @@
  * 定时任务注册：在服务启动时调用
  */
 
+import {
+	EXTERNAL_RETENTION_DAYS,
+	EXTERNAL_RETRY_BATCH_LIMIT,
+} from "#/constants/external-call";
 import { cleanExpiredCaptchaCodes } from "#/services/captcha/captcha.server";
 import { cleanExpiredFiles } from "#/services/file/file.server";
 import { cleanExpiredLogs } from "#/services/logs/logs-cleanup.server";
@@ -12,6 +16,10 @@ import {
 	cleanupSystemMetrics,
 	sampleSystemMetric,
 } from "#/services/system-metric/system-metric.server";
+import {
+	cleanupExternalCalls,
+	retryDueExternalCalls,
+} from "#/shared-services/external-observability";
 import { logger } from "#/shared-services/logger";
 import { registerTask } from "#/shared-services/scheduler";
 
@@ -85,6 +93,33 @@ export function registerAllTasks(): void {
 			const result = await retryDueDeliveries(PUSH_DELIVERY.RETRY_BATCH_LIMIT);
 			if (result.processed > 0) {
 				logger.debug(result, "推送投递重试完成");
+			}
+		},
+	});
+
+	// 每 2 分钟重试到期的外部调用（先回收执行中断的租约，再按退避队列重放）
+	registerTask({
+		name: "重试到期外部调用",
+		cronExpression: "*/2 * * * *",
+		handler: async () => {
+			const result = await retryDueExternalCalls(EXTERNAL_RETRY_BATCH_LIMIT);
+			if (result.processed > 0) {
+				logger.debug(result, "外部调用重试完成");
+			}
+		},
+	});
+
+	// 每天凌晨 4:45 清理保留期外的调用记录与链路（尝试记录随调用级联删除）
+	registerTask({
+		name: "清理过期外部调用记录",
+		cronExpression: "45 4 * * *",
+		handler: async () => {
+			const result = await cleanupExternalCalls();
+			if (result.calls > 0 || result.traces > 0) {
+				logger.info(
+					{ ...result, retentionDays: EXTERNAL_RETENTION_DAYS },
+					"已清理过期外部调用记录",
+				);
 			}
 		},
 	});

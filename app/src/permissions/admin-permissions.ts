@@ -330,6 +330,27 @@ export const ADMIN_PERMISSIONS = {
 		"接收运维告警",
 		"允许接收运维告警站内信",
 	),
+	// 外部调用可观测
+	EXTERNAL_CALL_VIEW: definePermission(
+		"external-call:view",
+		"查看外部调用",
+		"允许查看外部调用记录、调用链、分析与外部系统档案",
+	),
+	EXTERNAL_CALL_RETRY: definePermission(
+		"external-call:retry",
+		"重试外部调用",
+		"允许对失败的调用记录及其链路发起手动重试",
+	),
+	EXTERNAL_CALL_EXPORT: definePermission(
+		"external-call:export",
+		"导出外部调用记录",
+		"允许导出调用记录为 CSV",
+	),
+	EXTERNAL_CALL_CONFIG: definePermission(
+		"external-call:config",
+		"管理外部系统",
+		"允许新增、编辑、删除外部系统档案（超时 / 重试 / 采集 / 告警）",
+	),
 	// 翻译管理
 	TRANSLATION_VIEW: definePermission(
 		"translation:view",

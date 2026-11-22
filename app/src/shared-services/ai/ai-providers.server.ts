@@ -4,7 +4,7 @@
  * 页面为专用「AI 厂商」管理，数据不新增 DB 表。
  */
 import { upsertConfig } from "#/shared-services/config/config.server";
-import { logExternalRequest } from "#/shared-services/external-observability";
+import { recordExternalCall } from "#/shared-services/external-observability";
 import { AI_TIMEOUT_MS, readProviders } from "./ai.provider";
 import { type AiProvidersConfig, aiProvidersSchema } from "./ai.schemas";
 
@@ -41,13 +41,15 @@ export async function fetchProviderModels(
 ): Promise<string[]> {
 	const url = `${baseUrl.replace(/\/+$/, "")}/models`;
 	const startedAt = Date.now();
-	// 观测字段：只记 baseUrl，不回传 apiKey
+	// 观测字段：只记 baseUrl，不回传 apiKey；模型列表为幂等只读查询，保留快照重放的能力
 	const logBase = {
 		system: "ai",
-		requestType: "business" as const,
-		path: "/models",
+		operation: "ai.models",
+		kind: "http" as const,
 		method: "GET",
-		extra: { baseUrl },
+		url,
+		replay: { mode: "none" as const },
+		metadata: { baseUrl },
 	};
 	/**
 	 * 统一收口本次外发结果：HTTP 成功但响应体不可用同样计为失败
@@ -57,7 +59,7 @@ export async function fetchProviderModels(
 		success: boolean,
 		fields: { status?: number; error?: string } = {},
 	) =>
-		logExternalRequest({
+		recordExternalCall({
 			...logBase,
 			duration: Date.now() - startedAt,
 			success,

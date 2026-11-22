@@ -2,7 +2,7 @@
 
 > 定位：平台机制类 · 人类阅读
 > 单一事实来源：`app/src/services/push/`（投递引擎：渠道 / 策略 / 模板 / 投递）、`app/src/services/notify/`（编排：用户通知 / 运维通知）、`app/src/services/message/`（站内信）、`app/src/db/schema/push.ts`（四张表）
-> 引用关系：← 被 AGENTS「其他基础设施」与 architecture-overview 引用；→ 引用 `external-observability`（外部调用观测）、`metrics`（指标）、`scheduler`（重试与清理任务）、`config`（运维收件人）
+> 引用关系：← 被 AGENTS「其他基础设施」与 architecture-overview 引用；→ 引用 [external-call-observability](external-call-observability.md)（外部调用观测与重试；一次场景投递经 `startTrace` 记一条链路）、`metrics`（指标）、`scheduler`（重试与清理任务）、`config`（运维收件人）
 > 更新触发：推送表结构、渠道类型 / 适配器协议、策略语义（渠道阶梯 / 告警 / 静默）、预置数据、权限码变更时
 
 ## 1. 定位与边界

@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { db } from "#/db/index";
 import { pushDelivery } from "#/db/schema";
+import { startTrace } from "#/shared-services/external-observability";
 import { logger } from "#/shared-services/logger";
 import {
 	buildSortClause,
@@ -282,63 +283,82 @@ export async function send(input: SendInput): Promise<SendResult> {
 	let recipientsFailed = 0;
 	let skipped = 0;
 
-	for (const recipient of input.recipients) {
-		let recipientDelivered = false;
-		let recipientAttempted = false;
+	// 一次场景投递 = 一条调用链：多渠道路径与多个接收人的外部调用归到同一个 traceId 下，
+	// 管理端因此能看见「这次通知到底调了几个外部接口、哪几个失败了」
+	const trace = await startTrace({
+		source: "push",
+		name: "push.send",
+		sourceRef: batchId,
+		context: {
+			scene: input.scene,
+			recipients: input.recipients.length,
+			stages: stages.length,
+		},
+	});
 
-		for (const [stageIndex, stage] of stages.entries()) {
-			const candidates = stage.channels.filter((channel) =>
-				channelAccepts(channel, recipient),
-			);
-			if (candidates.length === 0) continue;
-			recipientAttempted = true;
+	try {
+		await trace.run(async () => {
+			for (const recipient of input.recipients) {
+				let recipientDelivered = false;
+				let recipientAttempted = false;
 
-			const results = await Promise.all(
-				candidates.map((channel) =>
-					enqueueAndAttempt({
-						batchId,
+				for (const [stageIndex, stage] of stages.entries()) {
+					const candidates = stage.channels.filter((channel) =>
+						channelAccepts(channel, recipient),
+					);
+					if (candidates.length === 0) continue;
+					recipientAttempted = true;
+
+					const results = await Promise.all(
+						candidates.map((channel) =>
+							enqueueAndAttempt({
+								batchId,
+								scene: input.scene,
+								stageIndex,
+								channel,
+								recipient,
+								title: resolved.title,
+								content: resolved.content,
+								format: resolved.format,
+								templateCode: resolved.templateCode,
+								variables: input.variables,
+								dedupeKey: input.dedupeKey,
+								eventKey: input.eventKey,
+							}),
+						),
+					);
+
+					const succeeded = results.filter(
+						(r: AttemptResult) => r.status === "success",
+					).length;
+					delivered += succeeded;
+					failed += results.length - succeeded;
+					if (succeeded > 0) {
+						recipientDelivered = true;
+						break;
+					}
+				}
+
+				if (!recipientAttempted) {
+					skipped += 1;
+					logger.debug(
+						{ scene: input.scene, kind: recipient.kind },
+						"接收人没有匹配的渠道，跳过",
+					);
+					continue;
+				}
+				if (!recipientDelivered) {
+					recipientsFailed += 1;
+					fireSceneExhausted({
 						scene: input.scene,
-						stageIndex,
-						channel,
-						recipient,
-						title: resolved.title,
-						content: resolved.content,
-						format: resolved.format,
-						templateCode: resolved.templateCode,
-						variables: input.variables,
-						dedupeKey: input.dedupeKey,
-						eventKey: input.eventKey,
-					}),
-				),
-			);
-
-			const succeeded = results.filter(
-				(r: AttemptResult) => r.status === "success",
-			).length;
-			delivered += succeeded;
-			failed += results.length - succeeded;
-			if (succeeded > 0) {
-				recipientDelivered = true;
-				break;
+						recipient:
+							recipient.kind === "endpoint" ? "endpoint" : recipient.address,
+					});
+				}
 			}
-		}
-
-		if (!recipientAttempted) {
-			skipped += 1;
-			logger.debug(
-				{ scene: input.scene, kind: recipient.kind },
-				"接收人没有匹配的渠道，跳过",
-			);
-			continue;
-		}
-		if (!recipientDelivered) {
-			recipientsFailed += 1;
-			fireSceneExhausted({
-				scene: input.scene,
-				recipient:
-					recipient.kind === "endpoint" ? "endpoint" : recipient.address,
-			});
-		}
+		});
+	} finally {
+		await trace.finish();
 	}
 
 	return { batchId, delivered, failed, recipientsFailed, skipped };

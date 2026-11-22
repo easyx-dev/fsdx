@@ -7,7 +7,7 @@
 import { and, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { db } from "#/db/index";
 import { pushDelivery } from "#/db/schema";
-import { logExternalRequest } from "#/shared-services/external-observability";
+import { recordExternalCall } from "#/shared-services/external-observability";
 import { logger } from "#/shared-services/logger";
 import {
 	pushChannelFailuresTotal,
@@ -149,13 +149,19 @@ export async function attemptDelivery(
 		pushDeliveryDurationSeconds.observe(durationMs / 1000, {
 			channel: channel.code,
 		});
-		logExternalRequest({
+		// 外部调用观测：成功与失败都入库（失败含归因与响应摘要），重放交由 push 的投递重发
+		recordExternalCall({
 			system: `push.${channel.type}`,
-			requestType: "business",
-			path: `push/${channel.code}`,
+			operation: "push.delivery",
+			kind: "http",
+			method: "POST",
+			url: `push://${channel.code}`,
+			replay: { mode: "handler", key: row.id, payload: { deliveryId: row.id } },
 			duration: durationMs,
 			success: true,
-			extra: {
+			status: result.httpStatus,
+			responseBody: result.responseBody,
+			metadata: {
 				deliveryId: row.id,
 				batchId: row.batchId,
 				scene: row.scene,
@@ -185,6 +191,28 @@ export async function attemptDelivery(
 	const nextRetryAt = retryable
 		? new Date(Date.now() + backoffDelaySeconds(row.attempts) * 1000)
 		: null;
+
+	// 失败也要进外部调用记录：否则「失败了什么、失败几次」只能靠日志猜
+	recordExternalCall({
+		system: `push.${channel.type}`,
+		operation: "push.delivery",
+		kind: "http",
+		method: "POST",
+		url: `push://${channel.code}`,
+		replay: { mode: "handler", key: row.id, payload: { deliveryId: row.id } },
+		duration: durationMs,
+		success: false,
+		status: result.httpStatus,
+		error: result.error,
+		responseBody: result.responseBody,
+		metadata: {
+			deliveryId: row.id,
+			batchId: row.batchId,
+			scene: row.scene,
+			attempt: row.attempts,
+			errorKind,
+		},
+	});
 
 	pushDeliveryTotal.inc({
 		channel: channel.code,

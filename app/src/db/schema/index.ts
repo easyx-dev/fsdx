@@ -7,6 +7,12 @@ export { captchaCode } from "./captcha-code";
 export { clientRole } from "./client-role";
 export { clientUser } from "./client-user";
 export { dict, dictItem } from "./dict";
+export {
+	externalCall,
+	externalCallAttempt,
+	externalTarget,
+	externalTrace,
+} from "./external-call";
 export { file } from "./file";
 export { type MessageCategory, type MessageStatus, message } from "./message";
 export { news } from "./news";

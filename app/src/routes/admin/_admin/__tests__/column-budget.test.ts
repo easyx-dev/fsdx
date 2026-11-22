@@ -15,6 +15,11 @@ import { adminRoleColumns } from "#/routes/admin/_admin/admin-roles/-mods/adminR
 import { clientRoleColumns } from "#/routes/admin/_admin/client-roles/-mods/clientRoleColumns";
 import { configColumns } from "#/routes/admin/_admin/config/-mods/configColumns";
 import { dictItemColumns } from "#/routes/admin/_admin/dicts/-mods/dictColumns";
+import {
+	externalCallColumns,
+	externalTargetColumns,
+	externalTraceColumns,
+} from "#/routes/admin/_admin/external-calls/-mods/external-call.columns";
 import { fileExplorerColumns } from "#/routes/admin/_admin/file-explorer/-mods/fileExplorerColumns";
 import { createFilesColumns } from "#/routes/admin/_admin/files/-mods/filesColumns";
 import { messageInboxColumns } from "#/routes/admin/_admin/messages/-mods/messageInboxColumns";
@@ -111,6 +116,21 @@ const CASES: {
 		name: "投递记录",
 		budget: TABLE_BUDGET.full,
 		create: () => deliveryColumns(stubOptions()),
+	},
+	{
+		name: "外部调用",
+		budget: TABLE_BUDGET.full,
+		create: () => externalCallColumns(stubOptions()),
+	},
+	{
+		name: "调用链",
+		budget: TABLE_BUDGET.full,
+		create: () => externalTraceColumns(stubOptions()),
+	},
+	{
+		name: "外部系统",
+		budget: TABLE_BUDGET.full,
+		create: () => externalTargetColumns(stubOptions()),
 	},
 	{
 		name: "系统配置",

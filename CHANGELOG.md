@@ -6,6 +6,17 @@
 
 ### Features
 
+- **外部调用可观测服务重做：链路级记录 + 单步重试 + 可视化（[infra]）**：把原先只有「pino 日志 + 两个指标」的 `logExternalRequest`（默认 `LOG_LEVEL=info` 下成功调用被过滤，等于成功不可查）替换为完整可观测域——四张表（`external_target` 档案 / `external_trace` 链路 / `external_call` 步骤 / `external_call_attempt` 每次尝试）串起「一次业务动作 → 链内步骤 → 每次真正发出」，管理端可看瀑布图、能对失败的那一步单独重试。
+  - **概念分层**：`external_target` 是策略档案（超时 / 最大尝试 / 可重试归因 / 采集级别 / 失败告警 / 出站头注入），**不是日志**；`trace → call → attempt` 三层日志表只增不改、不软删、90 天硬删。`external_call.last_error` 只留最后一次失败原因，失败时序与「谁点的重试」由 attempt 独立承载。
+  - **采集三入口**：新增 `externalFetch()`（自带观测的出站 HTTP 客户端，新调用优先用）、`runExternalCall()`（包裹任意异步体）、`startTrace()` + `scope.call/skip/run/finish`（多步业务动作）；链上下文经独立 AsyncLocalStorage 隐式携带，`recordExternalCall()` 的事后记录也会自动挂进当前链并各自编号为步骤。`transport` 可注入，Demo 与单测因此零网络、零端口依赖。
+  - **重试双模**：`handler`（业务重放器，bootstrap 用 `registerReplayHandler` 注册；push 渠道已接回既有「投递重发」）、`http`（脱敏快照原样重放，仅限幂等只读，含凭据参数的快照会被拒绝并提示改用重放器）、`none`（AI 生成类等有副作用与费用的调用不可重试）。抢占用条件 `UPDATE ... RETURNING` 保证同一条不会被并发重试两次。
+  - **吸收业内成熟实践**：退避为 `max(base/4, random(0, min(cap, base×2^(n-1))))` 的 **full jitter**（防上游恢复瞬间的重试风暴）；429 / 408 纳入可重试集并**采信上游 `Retry-After`**（新增 `retry_after_seconds` 列）；`running` 带**执行租约**（`lease_expires_at`），由回收任务把进程中断的记录重置回队列——否则崩溃会让调用永久卡死；ID 与 **W3C Trace Context** 对齐（`trace_key` 32 hex / `span_id` 16 hex），档案可选注入 `traceparent` / `Idempotency-Key`；脱敏分级（`capture: none/meta/full`，失败强制至少 meta）对齐 Sentry / Datadog 的数据擦洗口径。
+  - **注册表健壮性**：`metrics` 与观测注册表取值时保留已存在实例、只补缺字段——长驻进程热更新后旧全局对象缺少新指标会让埋点抛进业务路径（实测：两个 `*/2` 任务持续报错 + 告警连发 + 链路永久 `running`）；`trace.finish()` 改为「先落汇总后埋指标」并整体兜底，观测收尾失败只记 warn、不改写业务结果。
+  - **指标修正**：新增 `external_calls_total{system,operation,outcome}` / `external_call_duration_seconds` / `external_call_attempts_total` / `external_call_failures_total` / `external_call_retry_queue_depth`（新增 `Gauge` 类型）/ `external_traces_total`；**`renderMetrics()` 改为遍历注册表全量输出**——此前只手写渲染 5 个指标，`push_*` 与 `notify_ops_*` 全部没进 Prometheus 输出（指标存在但抓不到）。
+  - **管理端**：`/admin/external-calls`（24h 统计卡 + 状态/系统/来源/归因/关键词/链路/时间筛选 + 详情抽屉的尝试时间线 + 就地重试 + CSV 导出）、`/admin/external-calls/traces`（链路列表）与 `traces/$id`（瀑布图 + 链级「重试全部失败步骤」）、`/admin/external-calls/analytics`（`system × operation` 的量/失败率/P50·P95·P99/重试次数/归因 Top）、`/admin/external-calls/targets`（档案 CRUD）。权限码 `external-call:view|retry|export|config`，重试与档案变更落 `logCrud` 审计。
+  - **Demo 调试台** `/admin/demo/external-call`：六个区块逐项验证单次调用 / 多步链路（可指定第 N 步失败与 abort·continue）/ 手动重试 / 流式收口（正常·流内抛错·消费方放弃）/ 脱敏与采集级别 / 真实调用，全部走假传输，生产环境可安全演示。
+  - **既有调用点接入**：`push` 一次场景投递经 `startTrace` 记一条链路（多渠道路径天然多步，成功与失败都入库，重试 = 投递重发）；`ai` 的 `/models` 与 `chat/completions`（含代理与流式）统一改走新入口并声明不可重试。观测写库走 BatchWriter（2s / 100 条 / 上限 2000），仅链路初始行同步写以保证外键与崩溃安全；优雅关闭纳入统一刷入。可被衍生项目吸收
+
 - **上传图片压缩转 WebP 能力（默认关闭，[infra]）**：提供上传前用客户端 wasm 引擎压缩并转 WebP 的可选能力，由调用方显式开启；服务端仍以魔数嗅探为准落库，存储协议不变。
   - **开关与入口**：新增 `compressImageForUpload(file, options)` 与包装器 `withImageCompression(upload, enabled, options)`（`app/src/components/admin/forms/upload/image-compress.ts`，可选 `quality` / `maxDimension` / `minBytes` / `strip` / `wasmUrl`）；`FileUpload` / `ImageUpload`（`#/components/admin`）新增 `compress?: boolean`，**默认 `false`**，传 `true` 开启（开口时落库内容为转码结果、原始字节不留存）。
   - **策略**：非图片、GIF、动图（动图 WebP / APNG）、SVG（矢量图不栅格化）、小于 100KB、超出引擎输入上限（50 MB / 5000 万像素，防解码吃爆内存）、以及转码后反而更大的图一律原样上传；长边超过 2560 等比缩小，质量 82（与图片编辑器默认一致）；File 名后缀同步改为 `.webp`，避免存储扩展名与实际内容不符。动图另做容器级判定（WebP `VP8X` 动画标志位 / PNG `acTL` 块）：嗅探结果看不出帧数，而引擎只产出单帧，压平后原动画不可恢复。
@@ -448,6 +459,12 @@
   - 均为既存传递依赖问题，非本轮依赖升级引入；后续如需处置，可用 `pnpm-workspace.yaml` 的 `overrides` 统一提升（其中 `postcss-selector-parser` 跨 major 6→7，需单独评估）。
 
 ### Breaking Changes
+
+- **⚠️ 删除 `logExternalRequest` / 旧 `observeExternalStream`（[infra]）**：外部调用观测改为「落库 + 链路 + 重试」体系，旧 API 不再存在
+  - **替代关系**：`logExternalRequest(input)` → `recordExternalCall({ ...input, success, duration, status, error })`；`observeExternalStream(stream, opts)` 名称不变但入参改为 `ExternalCallOptions`（`system` + `operation` + `kind`，不再有 `requestType` / `path` / `extra`）；新增调用应优先用 `externalFetch()`。
+  - **字段语义变化**：`operation` 取代 `path` 且必须是代码常量（它是指标标签，拼动态值会打爆时间序列基数）；附加信息从 `extra` 改为 `metadata`（只进日志，不入库）。
+  - **指标标签变化**：`external_calls_total` 由 `{system,outcome}` 变为 `{system,operation,outcome}`，且 `outcome` 取调用最终状态（`success` / `failed` / `dead` / `skipped` / `canceled`，不再有 `error`）；既有仪表盘/告警规则需同步调整。
+  - **升级动作**：执行迁移（新增 4 张表，纯增量，不改既有表）；启动后 `ensureExternalTargetPresets()` 会补齐 `ai` / `push.*` / `demo.mock` 档案（已存在的档案保留管理员调参结果）；下游项目若自定义过外部调用点，按上述替代关系改写并声明 `replay.mode`。
 
 - **⚠️ 通知外发链路的破坏性替换（[infra]）**：升级后必须重新配置渠道，否则验证码与找回密码不可用
   - **删除 12 个系统配置项**：`smtp_host` / `smtp_port` / `smtp_secure` / `smtp_user` / `smtp_pass` / `smtp_from` / `sms_provider` / `sms_aliyun_access_key_id` / `sms_aliyun_access_key_secret` / `sms_aliyun_sign_name` / `sms_aliyun_template_code` / `notify_enabled`（迁移内附带一次性 `DELETE`）；新增 `ops_notify_recipients`

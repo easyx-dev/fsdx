@@ -119,7 +119,7 @@ packages/
 - **推送与通知**：全站唯一出站通道 = `services/push`（渠道 / 策略 / 模板 / 投递记录四表，适配器 email·sms(阿里云)·钉钉/企微/飞书机器人·HTTP）+ `services/notify`（编排：用户通知写站内信后按档案邮箱外发；运维通知带静默窗口与站内信兜底）。策略是**渠道阶梯**（组内并行、组间降级），失败按 `errorKind` 决定是否指数退避重试，指标集中埋点、投递记录留存 30 天；站内信（`message`）不进渠道链、不依赖 push。运维告警自身失败只记日志与指标（防递归）。设计决策与边界 → [push-system](docs/push-system.md)
 
 - **事件埋点**：`track_event` + 元事件/元属性三表；客户端 SDK `src/services/track/track.ts` 自动采集 PageView，交互上报走 `track.taxonomy.ts` 的 `trackClick` / `trackInteract`（分类原则：不改变状态的点击走 `Click`+`target`，改变状态的互动走 `Interact`+`result`，只有需独立统计口径的才单独成事件）；名称与目标取值统一在 `track.constants.ts` 声明，不得手写字符串；服务端校验链：per-session 频控（60 条/分）→ 时间钳制 → 事件/属性名校验（不通过即丢弃整条事件，由 `track-guard.test.ts` 机械守门）→ 值类型校验；BatchWriter 5 秒/100 条/上限 1000；预置元事件与元属性清单以 `src/services/track/track.meta.ts` 为准 → 详见 [event-tracking](docs/event-tracking.md)
-- **操作日志审计**：`logOperation()` fire-and-forget；SFn 写 CRUD 审计**必须**用同模块 `logCrud()` 一行式封装（自动装配操作人 + targetType 默认值）；审计表只留用户操作，`logOperation` 经独立 BatchWriter（上限 1000）落库；外部系统调用不落审计表，改由 `#/shared-services/external-observability` 的 `logExternalRequest()` 记 pino 日志 + Prometheus 指标（成功日志为 debug，默认 info 下成功仅入指标，排障需 `LOG_LEVEL=debug`）；操作者身份经 request-context（AsyncLocalStorage）注入，requestId 自动从 ALS 捕获落库，进程退出自动刷新
+- **操作日志审计**：`logOperation()` fire-and-forget；SFn 写 CRUD 审计**必须**用同模块 `logCrud()` 一行式封装（自动装配操作人 + targetType 默认值）；审计表只留用户操作，`logOperation` 经独立 BatchWriter（上限 1000）落库；外部系统调用不落审计表，改由「外部调用可观测服务」记录（见下条）；操作者身份经 request-context（AsyncLocalStorage）注入，requestId 自动从 ALS 捕获落库，进程退出自动刷新
 - **系统初始化**：首次部署自动跳转 `/admin/init`，以 `admin_user.is_root`（数据库部分唯一索引）判断是否已初始化；事务内完成角色 → root 用户 → 系统配置，已初始化后禁止重复操作
 - **环境变量**：位于 `app/.env` / `app/.env.example`，Vite 以 app 为 root 加载并注入 `process.env`；邮件 / 短信凭据已迁「推送 → 渠道管理」（`push_channel` 表），不再通过环境变量或系统配置管理
 - **上传图片压缩（可选，默认关闭）**：`#/components/admin` 的 `FileUpload` / `ImageUpload` 可在上传前用客户端 wasm 引擎压成 WebP，传 `compress` 开启（非图片 / GIF / 动图 WebP · APNG / SVG / < 100KB / 超 5000 万像素 / 转码反而更大时原样上传，长边 > 2560 等比缩小，不剥离元数据）；开启后原字节不留存，且秒传以转码结果 hash 为键（同一原图跨压缩开关 / 引擎版本会重复存储，故未默认开启）。压缩方法 `compressImageForUpload` 可单独复用（引擎动态 import，失败回退原文件）；`/admin/file-explorer` 上传与富文本媒体库不走压缩
@@ -228,7 +228,7 @@ packages/
   - `debug`：**过程性/遍历性**细节，仅排障需要——每次外部系统调用成功、每次查询、每次翻页、每次批量写、中间计算结果
   - `warn`：异常/降级，需关注但未失败；`error`：失败/阻断，需人工介入
 - **判据（一票否决）**：写入前先问「这条日志是否每次请求/调用/翻页都会出现？」——是 → 必用 `debug`；否则再看是否属低频里程碑 → 才用 `info`。高频路径（per-request / per-call / per-page / 循环内）一律禁 `info`
-- **外部系统调用统一**：成功与失败统一走 `shared-services/external-observability` 的 `logExternalRequest()`（成功 `debug`、失败 `warn`，含 Prometheus 指标与 requestId / 操作者身份），调用方**不得**再额外打 `info` / `error`（重复且级别虚高）
+- **外部调用可观测**：全站出站调用统一走 `shared-services/external-observability`，落 `external_trace` / `external_call` / `external_call_attempt` 三层记录（链路 → 步骤 → 每次尝试），并按 `external_target` 档案执行超时 / 重试 / 采集级别 / 失败告警。采集三入口：`externalFetch()`（自带观测的 HTTP 客户端，**新调用优先用它**）、`runExternalCall()`（包裹任意异步体）、`startTrace()` + `scope.call/skip/run/finish`（一次业务动作 = 一条链，多步场景用；链上下文经 ALS 隐式携带，`recordExternalCall` 也会自动挂进当前链）。**禁止**绕过它直接 `fetch` 外部系统、禁止调用方再额外打成功日志（成功 `debug`、可重试失败 `warn`、转终态 `error`）。重试双模：`handler`（业务重放器，bootstrap 用 `registerReplayHandler` 注册，默认）与 `http`（脱敏快照原样重放，仅幂等只读），AI 生成类声明 `none` 不可重试；退避带 full jitter 并采信上游 `Retry-After`，`running` 带租约由回收任务清理。管理端侧边栏独立分组「外部调用」（调用记录 / 调用链 / 调用分析 / 外部系统；含详情抽屉与瀑布图），Demo 调试台 `/admin/demo/external-call`。详情与决策记录 → [external-call-observability](docs/external-call-observability.md)
 
 ## 命令
 

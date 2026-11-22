@@ -3,9 +3,10 @@
  */
 
 import { runMigrations } from "#/db/migrate";
+import { registerDemoReplayHandler } from "#/services/external-call/external-call-demo.server";
 import { notifyOps } from "#/services/notify/notify-ops.server";
 import { PUSH_DELIVERY } from "#/services/push/push.constants";
-import { setPushHooks } from "#/services/push/push.server";
+import { resendDelivery, setPushHooks } from "#/services/push/push.server";
 import {
 	checkPushHealth,
 	ensurePushPresets,
@@ -22,6 +23,12 @@ import {
 	ensurePresetDicts,
 	ensureSeedDicts,
 } from "#/shared-services/dict/dict.server";
+import {
+	ensureExternalTargetPresets,
+	registerReplayHandler,
+	setExternalCallHooks,
+	shutdownExternalCallWriter,
+} from "#/shared-services/external-observability";
 import { ensurePresetTranslations } from "#/shared-services/i18n/i18n.seed";
 import { logger } from "#/shared-services/logger";
 import { flushOperationLogs } from "#/shared-services/operation-log/operation-log.server";
@@ -29,6 +36,18 @@ import { setTaskErrorHandler } from "#/shared-services/scheduler";
 
 /** 优雅关闭超时时间（毫秒），防止缓冲刷入挂起导致进程无法退出 */
 const GRACEFUL_SHUTDOWN_TIMEOUT = 10_000;
+
+/**
+ * 推送渠道重放器：把观测层的重试转发到既有投递重发
+ * 投递记录是幂等单元（重发会把状态复位后立即再投），因此观测层无需重复实现
+ */
+async function replayPushDelivery(ctx: { key?: string }): Promise<void> {
+	if (!ctx.key) return;
+	const result = await resendDelivery(ctx.key);
+	if (!result.ok) {
+		throw new Error(result.error ?? "推送投递重发失败");
+	}
+}
 
 export async function bootstrap() {
 	logger.info("服务启动初始化开始");
@@ -43,6 +62,7 @@ export async function bootstrap() {
 			ensureSeedDicts(),
 			ensurePresetConfigs(),
 			ensurePushPresets(),
+			ensureExternalTargetPresets(),
 		]);
 	} catch (err) {
 		logger.error({ err }, "预置字典 / 业务字典播种 / 系统配置初始化失败");
@@ -77,6 +97,27 @@ export async function bootstrap() {
 		},
 	});
 
+	// 外部调用观测：转终态时外流运维告警（档案上可关闭；push / demo 预置档案已关闭，避免与自身告警重复）
+	setExternalCallHooks({
+		onCallDead: (info) => {
+			void notifyOps({
+				eventKey: `external-call.dead:${info.system}`,
+				title: "外部调用失败已终结",
+				content: `系统：${info.system}\n操作：${info.operation}\n归因：${info.errorKind ?? "unknown"}\n尝试：${info.attemptCount} 次\n错误：${info.error ?? "—"}`,
+			});
+		},
+	});
+
+	// 重放器注册：把「观测层的重试」接回业务动作，重试因此可复用各模块的幂等语义
+	// push 的重试 = 重新执行一次投递（投递记录本身保证幂等与状态流转）
+	registerReplayHandler("push.email", replayPushDelivery);
+	registerReplayHandler("push.sms", replayPushDelivery);
+	registerReplayHandler("push.dingtalk", replayPushDelivery);
+	registerReplayHandler("push.wecom", replayPushDelivery);
+	registerReplayHandler("push.feishu", replayPushDelivery);
+	registerReplayHandler("push.http", replayPushDelivery);
+	registerDemoReplayHandler();
+
 	// 定时任务失败外流运维告警（scheduler 属 shared-services，不能反向引用 services，故在此接线）
 	setTaskErrorHandler((info) => {
 		void notifyOps({
@@ -102,7 +143,11 @@ export async function bootstrap() {
 		logger.info({ exitCode }, "开始优雅关闭，刷入缓冲...");
 		try {
 			await Promise.race([
-				Promise.all([flushTrackEvents(), flushOperationLogs()]),
+				Promise.all([
+					flushTrackEvents(),
+					flushOperationLogs(),
+					shutdownExternalCallWriter(),
+				]),
 				new Promise<void>((_, reject) =>
 					setTimeout(
 						() => reject(new Error("缓冲刷入超时，强制退出")),

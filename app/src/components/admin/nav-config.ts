@@ -4,6 +4,7 @@
  */
 
 import {
+	ApartmentOutlined,
 	ApiOutlined,
 	AppstoreOutlined,
 	AuditOutlined,
@@ -141,6 +142,28 @@ export const NAV_GROUPS: NavGroup[] = [
 		],
 	},
 	{
+		// 出站集成与观测独立成组：与「推送管理」同属对外能力，但面向第三方集成而非通知
+		label: "外部调用",
+		items: [
+			{ key: "/admin/external-calls", label: "调用记录", icon: ApiOutlined },
+			{
+				key: "/admin/external-calls/traces",
+				label: "调用链",
+				icon: ApartmentOutlined,
+			},
+			{
+				key: "/admin/external-calls/analytics",
+				label: "调用分析",
+				icon: LineChartOutlined,
+			},
+			{
+				key: "/admin/external-calls/targets",
+				label: "外部系统",
+				icon: SettingOutlined,
+			},
+		],
+	},
+	{
 		label: "日志审计",
 		items: [
 			{
@@ -207,6 +230,11 @@ export const NAV_GROUPS: NavGroup[] = [
 				key: "/admin/demo/error-handling",
 				label: "SFn 错误处理示例",
 				icon: ExclamationCircleOutlined,
+			},
+			{
+				key: "/admin/demo/external-call",
+				label: "外部调用观测调试台",
+				icon: ExperimentOutlined,
 			},
 		],
 	},

@@ -26,6 +26,40 @@ vi.mock("#/shared-services/logger", () => ({
 vi.mock("#/shared-services/metrics", () => ({
 	externalCallsTotal: { inc: mockInc },
 	externalCallDurationSeconds: { observe: mockObserve },
+	externalCallAttemptsTotal: { inc: vi.fn() },
+	externalCallFailuresTotal: { inc: vi.fn() },
+	externalTracesTotal: { inc: vi.fn() },
+	externalCallWriteFailuresTotal: { inc: vi.fn() },
+	externalCallRetryQueueDepth: { set: vi.fn() },
+}));
+// 采集层的落库与策略读取在单测里由桩替代：只验证「AI 调用确实产生记录与指标」
+vi.mock("#/db", () => ({
+	db: {
+		insert: vi.fn(() => ({ values: vi.fn().mockResolvedValue(undefined) })),
+	},
+}));
+vi.mock("#/shared-services/external-observability/external-call.batch", () => ({
+	enqueueExternalCallWrite: vi.fn(),
+	flushExternalCalls: vi.fn().mockResolvedValue(undefined),
+	shutdownExternalCallWriter: vi.fn(),
+}));
+vi.mock("#/shared-services/external-observability/external-call.cache", () => ({
+	getExternalTargetPolicy: vi.fn(async (code: string) => ({
+		code,
+		registered: false,
+		timeoutMs: 10_000,
+		maxAttempts: 1,
+		capture: "meta",
+		alertOnFailure: true,
+		silenceWindowSeconds: 0,
+		injectTraceparent: false,
+		injectIdempotencyKey: false,
+		retryableKinds: ["timeout", "network", "http_5xx", "rate_limit"],
+		baseSeconds: 60,
+		maxSeconds: 1800,
+	})),
+	invalidateExternalTargetPolicy: vi.fn(),
+	listEnabledTargetCodes: vi.fn().mockResolvedValue([]),
 }));
 
 import {
@@ -146,7 +180,12 @@ describe("proxyOpenAiChat", () => {
 		expect(await res.json()).toEqual({
 			error: { message: "401 Unauthorized" },
 		});
-		expect(mockInc).toHaveBeenCalledWith({ system: "ai", outcome: "error" });
+		expect(mockInc).toHaveBeenCalledWith(
+			expect.objectContaining({
+				system: "ai",
+				outcome: expect.stringMatching(/failed|dead/),
+			}),
+		);
 	});
 
 	it("流结束后记一次成功的外部调用（duration 覆盖整段流）", async () => {
@@ -163,7 +202,9 @@ describe("proxyOpenAiChat", () => {
 		// 消费完整流后观测器才计入结果
 		await res.text();
 
-		expect(mockInc).toHaveBeenCalledWith({ system: "ai", outcome: "success" });
+		expect(mockInc).toHaveBeenCalledWith(
+			expect.objectContaining({ system: "ai", outcome: "success" }),
+		);
 		expect(mockObserve).toHaveBeenCalled();
 	});
 

@@ -18,6 +18,7 @@ export const MODULE_COLORS: Record<string, string> = {
 	message: "purple",
 	"ai-provider": "geekblue",
 	push: "gold",
+	"external-call": "cyan",
 };
 
 /** 动作对应 Tag 颜色 */
@@ -41,6 +42,11 @@ export const ACTION_COLORS: Record<string, string> = {
 	request: "geekblue",
 	test_send: "cyan",
 	resend: "gold",
+	retry: "orange",
+	"retry-trace": "orange",
+	"create-target": "green",
+	"update-target": "blue",
+	"delete-target": "red",
 };
 
 /** 模块中文名映射 */
@@ -58,6 +64,7 @@ export const MODULE_LABELS: Record<string, string> = {
 	message: "消息",
 	"ai-provider": "AI 厂商",
 	push: "推送",
+	"external-call": "外部调用",
 };
 
 /** 动作中文名映射 */
@@ -81,4 +88,9 @@ export const ACTION_LABELS: Record<string, string> = {
 	request: "外部请求",
 	test_send: "测试发送",
 	resend: "重发",
+	retry: "重试调用",
+	"retry-trace": "重试链路",
+	"create-target": "新建外部系统",
+	"update-target": "编辑外部系统",
+	"delete-target": "删除外部系统",
 };

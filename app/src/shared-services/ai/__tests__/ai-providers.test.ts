@@ -3,9 +3,9 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockFetch, mockLogExternalRequest } = vi.hoisted(() => ({
+const { mockFetch, mockRecordExternalCall } = vi.hoisted(() => ({
 	mockFetch: vi.fn(),
-	mockLogExternalRequest: vi.fn(),
+	mockRecordExternalCall: vi.fn(),
 }));
 
 vi.mock("#/shared-services/config/config.server", () => ({
@@ -15,7 +15,7 @@ vi.mock("#/shared-services/logger", () => ({
 	logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() },
 }));
 vi.mock("#/shared-services/external-observability", () => ({
-	logExternalRequest: mockLogExternalRequest,
+	recordExternalCall: mockRecordExternalCall,
 }));
 
 import { fetchProviderModels } from "../ai-providers.server";
@@ -36,7 +36,7 @@ function errResponse(status: number): Response {
 
 beforeEach(() => {
 	mockFetch.mockReset();
-	mockLogExternalRequest.mockClear();
+	mockRecordExternalCall.mockClear();
 	vi.stubGlobal("fetch", mockFetch);
 });
 
@@ -88,13 +88,13 @@ describe("fetchProviderModels", () => {
 		).rejects.toThrow("连接 AI 服务失败");
 	});
 
-	it("成功与失败都经 logExternalRequest 记外部调用", async () => {
+	it("成功与失败都经 recordExternalCall 记外部调用", async () => {
 		mockFetch.mockResolvedValue(okResponse({ data: [{ id: "m1" }] }));
 		await fetchProviderModels("https://api.deepseek.com/v1", "sk");
-		expect(mockLogExternalRequest).toHaveBeenLastCalledWith(
+		expect(mockRecordExternalCall).toHaveBeenLastCalledWith(
 			expect.objectContaining({
 				system: "ai",
-				path: "/models",
+				operation: "ai.models",
 				success: true,
 				status: 200,
 			}),
@@ -104,10 +104,10 @@ describe("fetchProviderModels", () => {
 		await expect(
 			fetchProviderModels("https://api.deepseek.com/v1", "sk"),
 		).rejects.toThrow("HTTP 401");
-		expect(mockLogExternalRequest).toHaveBeenLastCalledWith(
+		expect(mockRecordExternalCall).toHaveBeenLastCalledWith(
 			expect.objectContaining({
 				system: "ai",
-				path: "/models",
+				operation: "ai.models",
 				success: false,
 				status: 401,
 			}),
@@ -119,7 +119,7 @@ describe("fetchProviderModels", () => {
 		await expect(
 			fetchProviderModels("https://api.deepseek.com/v1", "sk"),
 		).rejects.toThrow("响应格式异常");
-		expect(mockLogExternalRequest).toHaveBeenLastCalledWith(
+		expect(mockRecordExternalCall).toHaveBeenLastCalledWith(
 			expect.objectContaining({
 				system: "ai",
 				success: false,
@@ -134,7 +134,7 @@ describe("fetchProviderModels", () => {
 		await expect(
 			fetchProviderModels("https://api.deepseek.com/v1", "sk"),
 		).rejects.toThrow("未获取到可用模型");
-		expect(mockLogExternalRequest).toHaveBeenLastCalledWith(
+		expect(mockRecordExternalCall).toHaveBeenLastCalledWith(
 			expect.objectContaining({ success: false, error: "未获取到可用模型" }),
 		);
 	});
@@ -149,7 +149,7 @@ describe("fetchProviderModels", () => {
 		await expect(
 			fetchProviderModels("https://api.deepseek.com/v1", "sk"),
 		).rejects.toThrow("模型列表响应格式异常");
-		expect(mockLogExternalRequest).toHaveBeenLastCalledWith(
+		expect(mockRecordExternalCall).toHaveBeenLastCalledWith(
 			expect.objectContaining({ success: false, status: 200 }),
 		);
 	});

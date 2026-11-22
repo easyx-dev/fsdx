@@ -158,7 +158,7 @@ export async function translateWithAi(opts: {
 		if (msg.includes("未配置")) {
 			throw new Error("AI 客户端未配置，请先在系统配置中配置 AI 厂商");
 		}
-		// 调用失败已由 completeText 的 logExternalRequest 记录（warn + 指标），此处只转译为用户可读文案
+		// 调用失败已由 completeText 的 recordExternalCall 记录（warn + 指标），此处只转译为用户可读文案
 		throw new Error("AI 翻译服务调用失败，请稍后重试");
 	}
 }

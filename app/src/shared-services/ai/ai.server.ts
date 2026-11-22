@@ -10,9 +10,10 @@ import {
 	type ModelMessage,
 	type UIMessage,
 } from "@tanstack/ai";
+import type { ExternalCallOptions } from "#/shared-services/external-observability";
 import {
-	logExternalRequest,
 	observeExternalStream,
+	recordExternalCall,
 } from "#/shared-services/external-observability";
 import { getAiAdapter } from "./ai.provider";
 
@@ -55,20 +56,28 @@ async function getReadyAdapter(providerId?: string) {
 	return adapter;
 }
 
-/** 外部调用观测的公共字段：path 取 OpenAI 兼容 Chat Completions 路径，厂商与流式与否入 extra */
-function aiChatLogBase(providerId: string | undefined, stream: boolean) {
+/**
+ * 外部调用观测的公共字段：AI 生成类调用会产生副作用与费用，故声明为不可重试；
+ * 厂商凭据由 adapter 内部持有，快照重放也无法还原，不提供快照重放
+ */
+function aiChatLogBase(
+	providerId: string | undefined,
+	stream: boolean,
+): ExternalCallOptions {
 	return {
 		system: "ai",
-		requestType: "business" as const,
-		path: "chat/completions",
+		operation: "ai.chat",
+		kind: stream ? "stream" : "sdk",
 		method: "POST",
-		extra: { providerId, stream },
+		url: `ai://${providerId ?? "default"}/chat/completions`,
+		replay: { mode: "none" },
+		metadata: { providerId, stream },
 	};
 }
 
 /**
  * 发起通用 AI 流式对话，返回 TanStack AI 流（含 text/thinking/tool 事件，由 Server Route 透传为 SSE）
- * 外发调用经流观测器收口：流内失败与整段耗时都计入外部调用指标
+ * 外发调用经 observeExternalStream 收口：流内失败与整段耗时都计入外部调用记录
  * @returns ChatStream：AsyncIterable<StreamChunk>
  */
 export async function streamAiChat(
@@ -88,7 +97,7 @@ export async function streamAiChat(
 			abortController: params.abortController,
 		});
 	} catch (err) {
-		logExternalRequest({
+		recordExternalCall({
 			...aiChatLogBase(params.providerId, true),
 			duration: Date.now() - startedAt,
 			success: false,
@@ -102,7 +111,7 @@ export async function streamAiChat(
 /**
  * 非流式一次性文本生成（供 AI 翻译等「点一次出一次结果」的业务复用）
  * 借助 chat({ stream: false }) 直接拿到完整文本（ChatResult.text），无需手动消费流。
- * 外发调用经 logExternalRequest 收口（成功 debug / 失败 warn + 指标），调用方不再另打日志
+ * 外发调用经 recordExternalCall 收口（成功 debug / 失败 warn + 指标），调用方不再另打日志
  * @returns 模型回复的完整文本
  */
 export async function completeText(params: AiCompleteParams): Promise<string> {
@@ -118,14 +127,14 @@ export async function completeText(params: AiCompleteParams): Promise<string> {
 			abortController: params.abortController,
 			stream: false,
 		});
-		logExternalRequest({
+		recordExternalCall({
 			...aiChatLogBase(params.providerId, false),
 			duration: Date.now() - startedAt,
 			success: true,
 		});
 		return text;
 	} catch (err) {
-		logExternalRequest({
+		recordExternalCall({
 			...aiChatLogBase(params.providerId, false),
 			duration: Date.now() - startedAt,
 			success: false,

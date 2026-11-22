@@ -147,18 +147,84 @@ export class Histogram {
 	}
 }
 
+/**
+ * 仪表盘：可增可减的瞬时值，输出 gauge
+ * 用于队列长度这类「当前有几个待处理」的量（计数器只能单调递增，表达不了）
+ */
+export class Gauge {
+	private values = new Map<string, number>();
+
+	constructor(
+		private readonly name: string,
+		private readonly help: string,
+		private readonly labelNames: string[] = [],
+	) {}
+
+	/** 设为指定值 */
+	set(value: number, labels: Labels = {}): void {
+		this.values.set(this.serialize(labels), value);
+	}
+
+	/** 在当前值上累加（可为负） */
+	add(delta: number, labels: Labels = {}): void {
+		const key = this.serialize(labels);
+		this.values.set(key, (this.values.get(key) ?? 0) + delta);
+	}
+
+	/** 读取指定标签维度的当前值 */
+	value(labels: Labels = {}): number {
+		return this.values.get(this.serialize(labels)) ?? 0;
+	}
+
+	private serialize(labels: Labels): string {
+		return this.labelNames.map((n) => labels[n] ?? "").join("\u0000");
+	}
+
+	private deserialize(key: string): Labels {
+		const parts = key.split("\u0000");
+		return Object.fromEntries(
+			this.labelNames.map((n, i) => [n, parts[i] ?? ""]),
+		);
+	}
+
+	/** 输出 Prometheus 文本 */
+	render(): string {
+		const lines = [
+			`# HELP ${this.name} ${this.help}`,
+			`# TYPE ${this.name} gauge`,
+		];
+		for (const [key, value] of this.values) {
+			lines.push(`${this.name}${formatLabels(this.deserialize(key))} ${value}`);
+		}
+		return lines.join("\n");
+	}
+}
+
 /** 全局注册表键：跨 bundle（Nitro 入口 / SSR 渲染器）共享同一注册表 */
 const REGISTRY_KEY = "__APP_METRICS_REGISTRY__";
+
+/** 已解析的注册表（进程内缓存，`renderMetrics` 每次抓取都会走这里） */
+let resolvedRegistry: MetricsRegistry | undefined;
 
 /** 指标注册表：预置指标实例 */
 interface MetricsRegistry {
 	httpRequestsTotal: Counter;
 	serverFunctionRequestsTotal: Counter;
 	serverFunctionDurationSeconds: Histogram;
-	/** 外部系统调用计数（system + outcome） */
+	/** 外部系统调用计数（system + operation + outcome） */
 	externalCallsTotal: Counter;
-	/** 外部系统调用耗时（秒）直方图（system） */
+	/** 外部系统调用耗时（秒）直方图（system + operation） */
 	externalCallDurationSeconds: Histogram;
+	/** 外部调用尝试次数（system + outcome + trigger） */
+	externalCallAttemptsTotal: Counter;
+	/** 外部调用失败归因（system + error_kind） */
+	externalCallFailuresTotal: Counter;
+	/** 外部调用待重试队列长度（瞬时值） */
+	externalCallRetryQueueDepth: Gauge;
+	/** 调用链计数（source + status） */
+	externalTracesTotal: Counter;
+	/** 调用记录写入失败次数（缓冲落库故障） */
+	externalCallWriteFailuresTotal: Counter;
 	/** 推送投递次数（channel + scene + status） */
 	pushDeliveryTotal: Counter;
 	/** 推送投递耗时（channel） */
@@ -171,12 +237,19 @@ interface MetricsRegistry {
 	notifyOpsTotal: Counter;
 }
 
-/** 惰性获取全局指标注册表（首次加载时创建，之后跨 bundle 复用） */
+/**
+ * 惰性获取全局指标注册表（首次加载时创建，之后跨 bundle 复用）
+ *
+ * 已有实例一律保留（指标连续性），只把**新版代码新增但全局对象里还没有**的指标补进去：
+ * 长驻进程热更新时，旧注册表是上一版代码建的，直接返回会让新指标是 undefined，
+ * 埋点处一句 `.inc()` 就会抛进业务路径。
+ */
 function getRegistry(): MetricsRegistry {
+	if (resolvedRegistry) return resolvedRegistry;
 	const global = globalThis as typeof globalThis & {
 		[REGISTRY_KEY]?: MetricsRegistry;
 	};
-	global[REGISTRY_KEY] ??= {
+	const defaults: MetricsRegistry = {
 		httpRequestsTotal: new Counter("http_requests_total", "HTTP 请求总数", [
 			"method",
 		]),
@@ -193,13 +266,36 @@ function getRegistry(): MetricsRegistry {
 		externalCallsTotal: new Counter(
 			"external_calls_total",
 			"外部系统调用总数",
-			["system", "outcome"],
+			["system", "operation", "outcome"],
 		),
 		externalCallDurationSeconds: new Histogram(
 			"external_call_duration_seconds",
 			"外部系统调用耗时分布",
-			[0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300],
-			["system"],
+			[0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120],
+			["system", "operation"],
+		),
+		externalCallAttemptsTotal: new Counter(
+			"external_call_attempts_total",
+			"外部调用尝试次数",
+			["system", "outcome", "trigger"],
+		),
+		externalCallFailuresTotal: new Counter(
+			"external_call_failures_total",
+			"外部调用失败归因",
+			["system", "error_kind"],
+		),
+		externalCallRetryQueueDepth: new Gauge(
+			"external_call_retry_queue_depth",
+			"外部调用待重试队列长度",
+		),
+		externalTracesTotal: new Counter(
+			"external_traces_total",
+			"外部调用链总数",
+			["source", "status"],
+		),
+		externalCallWriteFailuresTotal: new Counter(
+			"external_call_write_failures_total",
+			"外部调用记录写入失败次数",
 		),
 		pushDeliveryTotal: new Counter("push_delivery_total", "推送投递次数", [
 			"channel",
@@ -228,7 +324,10 @@ function getRegistry(): MetricsRegistry {
 			"result",
 		]),
 	};
-	return global[REGISTRY_KEY]!;
+	// 保留已存在的实例，仅补齐缺失字段
+	global[REGISTRY_KEY] = Object.assign(defaults, global[REGISTRY_KEY]);
+	resolvedRegistry = global[REGISTRY_KEY]!;
+	return resolvedRegistry;
 }
 
 /** HTTP 请求总数（按方法分标签） */
@@ -242,8 +341,22 @@ export const serverFunctionRequestsTotal =
 export const serverFunctionDurationSeconds =
 	getRegistry().serverFunctionDurationSeconds;
 
-/** 外部系统调用总数（system + outcome） */
+/** 外部系统调用总数（system + operation + outcome） */
 export const externalCallsTotal = getRegistry().externalCallsTotal;
+/** 外部调用尝试次数（system + outcome + trigger） */
+export const externalCallAttemptsTotal =
+	getRegistry().externalCallAttemptsTotal;
+/** 外部调用失败归因（system + error_kind） */
+export const externalCallFailuresTotal =
+	getRegistry().externalCallFailuresTotal;
+/** 外部调用待重试队列长度（瞬时值） */
+export const externalCallRetryQueueDepth =
+	getRegistry().externalCallRetryQueueDepth;
+/** 调用链计数（source + status） */
+export const externalTracesTotal = getRegistry().externalTracesTotal;
+/** 调用记录写入失败次数 */
+export const externalCallWriteFailuresTotal =
+	getRegistry().externalCallWriteFailuresTotal;
 /** 推送投递次数（channel + scene + status） */
 export const pushDeliveryTotal = getRegistry().pushDeliveryTotal;
 /** 推送投递耗时（channel） */
@@ -256,17 +369,16 @@ export const pushQueueWaitSeconds = getRegistry().pushQueueWaitSeconds;
 /** 运维通知结果（event_key + result） */
 export const notifyOpsTotal = getRegistry().notifyOpsTotal;
 
-/** 外部系统调用耗时（秒）直方图（system） */
+/** 外部系统调用耗时（秒）直方图（system + operation） */
 export const externalCallDurationSeconds =
 	getRegistry().externalCallDurationSeconds;
 
-/** 汇总所有指标为 Prometheus text 格式 */
+/**
+ * 汇总所有指标为 Prometheus text 格式
+ * 遍历注册表全量输出——手写清单会漏（push / notify 系列曾因此只存在于进程内存、抓不到）
+ */
 export function renderMetrics(): string {
-	return [
-		httpRequestsTotal.render(),
-		serverFunctionRequestsTotal.render(),
-		serverFunctionDurationSeconds.render(),
-		externalCallsTotal.render(),
-		externalCallDurationSeconds.render(),
-	].join("\n");
+	return Object.values(getRegistry())
+		.map((metric) => metric.render())
+		.join("\n");
 }

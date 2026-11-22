@@ -9,8 +9,8 @@ import type OpenAI from "openai";
 import { z } from "zod";
 import {
 	isAbortError,
-	logExternalRequest,
 	observeExternalStream,
+	recordExternalCall,
 } from "#/shared-services/external-observability";
 import { getAiRawClient } from "./ai.provider";
 
@@ -128,15 +128,17 @@ export async function proxyOpenAiChat(
 		const message = err instanceof Error ? err.message : "上游 AI 请求失败";
 		// 建立流失败：客户端主动中止不算上游故障（口径与流内失败一致）
 		if (!isAbortError(err)) {
-			logExternalRequest({
+			recordExternalCall({
 				system: "ai",
-				requestType: "business",
-				path: "chat/completions",
+				operation: "ai.chat",
+				kind: "stream",
 				method: "POST",
+				url: `ai://${params.providerId ?? "default"}/chat/completions`,
+				replay: { mode: "none" },
 				duration: Date.now() - startedAt,
 				success: false,
 				error: message,
-				extra: { providerId: params.providerId, model: ready.model },
+				metadata: { providerId: params.providerId, model: ready.model },
 			});
 		}
 		return openAiErrorResponse(502, message);
@@ -146,10 +148,12 @@ export async function proxyOpenAiChat(
 		encodeOpenAiSseStream(
 			observeExternalStream(stream, {
 				system: "ai",
-				requestType: "business",
-				path: "chat/completions",
+				operation: "ai.chat",
+				kind: "stream",
 				method: "POST",
-				extra: { providerId: params.providerId, model: ready.model },
+				url: `ai://${params.providerId ?? "default"}/chat/completions`,
+				replay: { mode: "none" },
+				metadata: { providerId: params.providerId, model: ready.model },
 			}),
 		),
 		{

@@ -50,6 +50,17 @@ vi.mock("#/services/system-metric/system-metric.server", () => ({
 	cleanupSystemMetrics: mockCleanupSystemMetrics,
 }));
 
+const { mockRetryDueExternalCalls, mockCleanupExternalCalls } = vi.hoisted(
+	() => ({
+		mockRetryDueExternalCalls: vi.fn(),
+		mockCleanupExternalCalls: vi.fn(),
+	}),
+);
+vi.mock("#/shared-services/external-observability", () => ({
+	retryDueExternalCalls: mockRetryDueExternalCalls,
+	cleanupExternalCalls: mockCleanupExternalCalls,
+}));
+
 const { mockLoggerInfo } = vi.hoisted(() => ({ mockLoggerInfo: vi.fn() }));
 vi.mock("#/shared-services/logger", () => ({
 	logger: {
@@ -69,7 +80,7 @@ describe("registerAllTasks", () => {
 
 	it("注册全部定时任务且配置正确", () => {
 		registerAllTasks();
-		expect(mockRegisterTask).toHaveBeenCalledTimes(7);
+		expect(mockRegisterTask).toHaveBeenCalledTimes(9);
 		const calls = mockRegisterTask.mock.calls;
 		expect(calls[0][0].name).toBe("系统监控指标采样");
 		expect(calls[0][0].cronExpression).toBe("* * * * *");
@@ -84,8 +95,12 @@ describe("registerAllTasks", () => {
 		expect(calls[4][0].cronExpression).toBe("0 4 * * *");
 		expect(calls[5][0].name).toBe("重试到期推送投递");
 		expect(calls[5][0].cronExpression).toBe("*/2 * * * *");
-		expect(calls[6][0].name).toBe("清理过期推送投递记录");
-		expect(calls[6][0].cronExpression).toBe("30 4 * * *");
+		expect(calls[6][0].name).toBe("重试到期外部调用");
+		expect(calls[6][0].cronExpression).toBe("*/2 * * * *");
+		expect(calls[7][0].name).toBe("清理过期外部调用记录");
+		expect(calls[7][0].cronExpression).toBe("45 4 * * *");
+		expect(calls[8][0].name).toBe("清理过期推送投递记录");
+		expect(calls[8][0].cronExpression).toBe("30 4 * * *");
 	});
 
 	it("系统监控采样任务 handler 调用采样函数", async () => {
@@ -170,11 +185,33 @@ describe("registerAllTasks", () => {
 	it("推送投递清理任务清理终态记录", async () => {
 		mockCleanupDeliveries.mockResolvedValue(3);
 		registerAllTasks();
-		await mockRegisterTask.mock.calls[6][0].handler();
+		await mockRegisterTask.mock.calls[8][0].handler();
 		expect(mockCleanupDeliveries).toHaveBeenCalledTimes(1);
 		expect(mockLoggerInfo).toHaveBeenCalledWith(
 			{ count: 3 },
 			"已清理过期推送投递记录",
+		);
+	});
+
+	it("外部调用重试任务按批量上限重试", async () => {
+		mockRetryDueExternalCalls.mockResolvedValue({
+			processed: 2,
+			succeeded: 1,
+			failed: 1,
+		});
+		registerAllTasks();
+		await mockRegisterTask.mock.calls[6][0].handler();
+		expect(mockRetryDueExternalCalls).toHaveBeenCalledWith(50);
+	});
+
+	it("外部调用清理任务按保留期清理并记录日志", async () => {
+		mockCleanupExternalCalls.mockResolvedValue({ calls: 8, traces: 3 });
+		registerAllTasks();
+		await mockRegisterTask.mock.calls[7][0].handler();
+		expect(mockCleanupExternalCalls).toHaveBeenCalledTimes(1);
+		expect(mockLoggerInfo).toHaveBeenCalledWith(
+			{ calls: 8, traces: 3, retentionDays: 90 },
+			"已清理过期外部调用记录",
 		);
 	});
 });

@@ -46,7 +46,7 @@ vi.mock("#/shared-services/logger", () => ({
 	logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("#/shared-services/external-observability", () => ({
-	logExternalRequest: vi.fn(),
+	recordExternalCall: vi.fn(),
 }));
 vi.mock("#/shared-services/metrics", () => ({
 	pushDeliveryTotal: { inc: vi.fn() },

@@ -36,9 +36,14 @@ import { Route as AdminAdminDemoAiRouteImport } from './routes/admin/_admin/demo
 import { Route as AdminAdminDemoAiRichEditorRouteImport } from './routes/admin/_admin/demo/ai-rich-editor'
 import { Route as AdminAdminDemoEditorRouteImport } from './routes/admin/_admin/demo/editor'
 import { Route as AdminAdminDemoErrorHandlingRouteImport } from './routes/admin/_admin/demo/error-handling'
+import { Route as AdminAdminDemoExternalCallRouteImport } from './routes/admin/_admin/demo/external-call'
 import { Route as AdminAdminDemoProTableRouteImport } from './routes/admin/_admin/demo/pro-table'
 import { Route as AdminAdminDemoUploadRouteImport } from './routes/admin/_admin/demo/upload'
 import { Route as AdminAdminDictsIndexRouteImport } from './routes/admin/_admin/dicts/index'
+import { Route as AdminAdminExternalCallsIndexRouteImport } from './routes/admin/_admin/external-calls/index'
+import { Route as AdminAdminExternalCallsAnalyticsRouteImport } from './routes/admin/_admin/external-calls/analytics'
+import { Route as AdminAdminExternalCallsExportRouteImport } from './routes/admin/_admin/external-calls/export'
+import { Route as AdminAdminExternalCallsTargetsRouteImport } from './routes/admin/_admin/external-calls/targets'
 import { Route as AdminAdminFileExplorerIndexRouteImport } from './routes/admin/_admin/file-explorer/index'
 import { Route as AdminAdminFilesIndexRouteImport } from './routes/admin/_admin/files/index'
 import { Route as AdminAdminLogsIndexRouteImport } from './routes/admin/_admin/logs/index'
@@ -56,6 +61,8 @@ import { Route as AdminAdminSystemMonitorRouteImport } from './routes/admin/_adm
 import { Route as AdminAdminTrackQueryRouteImport } from './routes/admin/_admin/track/query'
 import { Route as AdminAdminTranslationsContentRouteImport } from './routes/admin/_admin/translations/content'
 import { Route as AdminAdminTranslationsUiRouteImport } from './routes/admin/_admin/translations/ui'
+import { Route as AdminAdminExternalCallsTracesIndexRouteImport } from './routes/admin/_admin/external-calls/traces/index'
+import { Route as AdminAdminExternalCallsTracesIdRouteImport } from './routes/admin/_admin/external-calls/traces.$id'
 import { Route as AdminAdminFileExplorerDownloadSplatRouteImport } from './routes/admin/_admin/file-explorer/download.$'
 import { Route as AdminAdminLogsDownloadIdRouteImport } from './routes/admin/_admin/logs/download.$id'
 import { Route as AdminAdminTrackAnalyticsIndexRouteImport } from './routes/admin/_admin/track/analytics/index'
@@ -204,6 +211,12 @@ const AdminAdminDemoErrorHandlingRoute =
     path: '/demo/error-handling',
     getParentRoute: () => AdminAdminRoute,
   } as any)
+const AdminAdminDemoExternalCallRoute =
+  AdminAdminDemoExternalCallRouteImport.update({
+    id: '/demo/external-call',
+    path: '/demo/external-call',
+    getParentRoute: () => AdminAdminRoute,
+  } as any)
 const AdminAdminDemoProTableRoute = AdminAdminDemoProTableRouteImport.update({
   id: '/demo/pro-table',
   path: '/demo/pro-table',
@@ -219,6 +232,30 @@ const AdminAdminDictsIndexRoute = AdminAdminDictsIndexRouteImport.update({
   path: '/dicts/',
   getParentRoute: () => AdminAdminRoute,
 } as any)
+const AdminAdminExternalCallsIndexRoute =
+  AdminAdminExternalCallsIndexRouteImport.update({
+    id: '/external-calls/',
+    path: '/external-calls/',
+    getParentRoute: () => AdminAdminRoute,
+  } as any)
+const AdminAdminExternalCallsAnalyticsRoute =
+  AdminAdminExternalCallsAnalyticsRouteImport.update({
+    id: '/external-calls/analytics',
+    path: '/external-calls/analytics',
+    getParentRoute: () => AdminAdminRoute,
+  } as any)
+const AdminAdminExternalCallsExportRoute =
+  AdminAdminExternalCallsExportRouteImport.update({
+    id: '/external-calls/export',
+    path: '/external-calls/export',
+    getParentRoute: () => AdminAdminRoute,
+  } as any)
+const AdminAdminExternalCallsTargetsRoute =
+  AdminAdminExternalCallsTargetsRouteImport.update({
+    id: '/external-calls/targets',
+    path: '/external-calls/targets',
+    getParentRoute: () => AdminAdminRoute,
+  } as any)
 const AdminAdminFileExplorerIndexRoute =
   AdminAdminFileExplorerIndexRouteImport.update({
     id: '/file-explorer/',
@@ -311,6 +348,18 @@ const AdminAdminTranslationsUiRoute =
     path: '/translations/ui',
     getParentRoute: () => AdminAdminRoute,
   } as any)
+const AdminAdminExternalCallsTracesIndexRoute =
+  AdminAdminExternalCallsTracesIndexRouteImport.update({
+    id: '/external-calls/traces/',
+    path: '/external-calls/traces/',
+    getParentRoute: () => AdminAdminRoute,
+  } as any)
+const AdminAdminExternalCallsTracesIdRoute =
+  AdminAdminExternalCallsTracesIdRouteImport.update({
+    id: '/external-calls/traces/$id',
+    path: '/external-calls/traces/$id',
+    getParentRoute: () => AdminAdminRoute,
+  } as any)
 const AdminAdminFileExplorerDownloadSplatRoute =
   AdminAdminFileExplorerDownloadSplatRouteImport.update({
     id: '/file-explorer/download/$',
@@ -377,8 +426,12 @@ export interface FileRoutesByFullPath {
   '/admin/demo/ai-rich-editor': typeof AdminAdminDemoAiRichEditorRoute
   '/admin/demo/editor': typeof AdminAdminDemoEditorRoute
   '/admin/demo/error-handling': typeof AdminAdminDemoErrorHandlingRoute
+  '/admin/demo/external-call': typeof AdminAdminDemoExternalCallRoute
   '/admin/demo/pro-table': typeof AdminAdminDemoProTableRoute
   '/admin/demo/upload': typeof AdminAdminDemoUploadRoute
+  '/admin/external-calls/analytics': typeof AdminAdminExternalCallsAnalyticsRoute
+  '/admin/external-calls/export': typeof AdminAdminExternalCallsExportRoute
+  '/admin/external-calls/targets': typeof AdminAdminExternalCallsTargetsRoute
   '/admin/logs/analytics': typeof AdminAdminLogsAnalyticsRoute
   '/admin/messages/manage': typeof AdminAdminMessagesManageRoute
   '/admin/operation-logs/analytics': typeof AdminAdminOperationLogsAnalyticsRoute
@@ -395,14 +448,17 @@ export interface FileRoutesByFullPath {
   '/admin/client-roles/': typeof AdminAdminClientRolesIndexRoute
   '/admin/config/': typeof AdminAdminConfigIndexRoute
   '/admin/dicts/': typeof AdminAdminDictsIndexRoute
+  '/admin/external-calls/': typeof AdminAdminExternalCallsIndexRoute
   '/admin/file-explorer/': typeof AdminAdminFileExplorerIndexRoute
   '/admin/files/': typeof AdminAdminFilesIndexRoute
   '/admin/logs/': typeof AdminAdminLogsIndexRoute
   '/admin/messages/': typeof AdminAdminMessagesIndexRoute
   '/admin/news/': typeof AdminAdminNewsIndexRoute
   '/admin/operation-logs/': typeof AdminAdminOperationLogsIndexRoute
+  '/admin/external-calls/traces/$id': typeof AdminAdminExternalCallsTracesIdRoute
   '/admin/file-explorer/download/$': typeof AdminAdminFileExplorerDownloadSplatRoute
   '/admin/logs/download/$id': typeof AdminAdminLogsDownloadIdRoute
+  '/admin/external-calls/traces/': typeof AdminAdminExternalCallsTracesIndexRoute
   '/admin/track/analytics/': typeof AdminAdminTrackAnalyticsIndexRoute
   '/admin/track/event-meta/': typeof AdminAdminTrackEventMetaIndexRoute
   '/admin/track/property-meta/': typeof AdminAdminTrackPropertyMetaIndexRoute
@@ -431,8 +487,12 @@ export interface FileRoutesByTo {
   '/admin/demo/ai-rich-editor': typeof AdminAdminDemoAiRichEditorRoute
   '/admin/demo/editor': typeof AdminAdminDemoEditorRoute
   '/admin/demo/error-handling': typeof AdminAdminDemoErrorHandlingRoute
+  '/admin/demo/external-call': typeof AdminAdminDemoExternalCallRoute
   '/admin/demo/pro-table': typeof AdminAdminDemoProTableRoute
   '/admin/demo/upload': typeof AdminAdminDemoUploadRoute
+  '/admin/external-calls/analytics': typeof AdminAdminExternalCallsAnalyticsRoute
+  '/admin/external-calls/export': typeof AdminAdminExternalCallsExportRoute
+  '/admin/external-calls/targets': typeof AdminAdminExternalCallsTargetsRoute
   '/admin/logs/analytics': typeof AdminAdminLogsAnalyticsRoute
   '/admin/messages/manage': typeof AdminAdminMessagesManageRoute
   '/admin/operation-logs/analytics': typeof AdminAdminOperationLogsAnalyticsRoute
@@ -449,14 +509,17 @@ export interface FileRoutesByTo {
   '/admin/client-roles': typeof AdminAdminClientRolesIndexRoute
   '/admin/config': typeof AdminAdminConfigIndexRoute
   '/admin/dicts': typeof AdminAdminDictsIndexRoute
+  '/admin/external-calls': typeof AdminAdminExternalCallsIndexRoute
   '/admin/file-explorer': typeof AdminAdminFileExplorerIndexRoute
   '/admin/files': typeof AdminAdminFilesIndexRoute
   '/admin/logs': typeof AdminAdminLogsIndexRoute
   '/admin/messages': typeof AdminAdminMessagesIndexRoute
   '/admin/news': typeof AdminAdminNewsIndexRoute
   '/admin/operation-logs': typeof AdminAdminOperationLogsIndexRoute
+  '/admin/external-calls/traces/$id': typeof AdminAdminExternalCallsTracesIdRoute
   '/admin/file-explorer/download/$': typeof AdminAdminFileExplorerDownloadSplatRoute
   '/admin/logs/download/$id': typeof AdminAdminLogsDownloadIdRoute
+  '/admin/external-calls/traces': typeof AdminAdminExternalCallsTracesIndexRoute
   '/admin/track/analytics': typeof AdminAdminTrackAnalyticsIndexRoute
   '/admin/track/event-meta': typeof AdminAdminTrackEventMetaIndexRoute
   '/admin/track/property-meta': typeof AdminAdminTrackPropertyMetaIndexRoute
@@ -488,8 +551,12 @@ export interface FileRoutesById {
   '/admin/_admin/demo/ai-rich-editor': typeof AdminAdminDemoAiRichEditorRoute
   '/admin/_admin/demo/editor': typeof AdminAdminDemoEditorRoute
   '/admin/_admin/demo/error-handling': typeof AdminAdminDemoErrorHandlingRoute
+  '/admin/_admin/demo/external-call': typeof AdminAdminDemoExternalCallRoute
   '/admin/_admin/demo/pro-table': typeof AdminAdminDemoProTableRoute
   '/admin/_admin/demo/upload': typeof AdminAdminDemoUploadRoute
+  '/admin/_admin/external-calls/analytics': typeof AdminAdminExternalCallsAnalyticsRoute
+  '/admin/_admin/external-calls/export': typeof AdminAdminExternalCallsExportRoute
+  '/admin/_admin/external-calls/targets': typeof AdminAdminExternalCallsTargetsRoute
   '/admin/_admin/logs/analytics': typeof AdminAdminLogsAnalyticsRoute
   '/admin/_admin/messages/manage': typeof AdminAdminMessagesManageRoute
   '/admin/_admin/operation-logs/analytics': typeof AdminAdminOperationLogsAnalyticsRoute
@@ -506,14 +573,17 @@ export interface FileRoutesById {
   '/admin/_admin/client-roles/': typeof AdminAdminClientRolesIndexRoute
   '/admin/_admin/config/': typeof AdminAdminConfigIndexRoute
   '/admin/_admin/dicts/': typeof AdminAdminDictsIndexRoute
+  '/admin/_admin/external-calls/': typeof AdminAdminExternalCallsIndexRoute
   '/admin/_admin/file-explorer/': typeof AdminAdminFileExplorerIndexRoute
   '/admin/_admin/files/': typeof AdminAdminFilesIndexRoute
   '/admin/_admin/logs/': typeof AdminAdminLogsIndexRoute
   '/admin/_admin/messages/': typeof AdminAdminMessagesIndexRoute
   '/admin/_admin/news/': typeof AdminAdminNewsIndexRoute
   '/admin/_admin/operation-logs/': typeof AdminAdminOperationLogsIndexRoute
+  '/admin/_admin/external-calls/traces/$id': typeof AdminAdminExternalCallsTracesIdRoute
   '/admin/_admin/file-explorer/download/$': typeof AdminAdminFileExplorerDownloadSplatRoute
   '/admin/_admin/logs/download/$id': typeof AdminAdminLogsDownloadIdRoute
+  '/admin/_admin/external-calls/traces/': typeof AdminAdminExternalCallsTracesIndexRoute
   '/admin/_admin/track/analytics/': typeof AdminAdminTrackAnalyticsIndexRoute
   '/admin/_admin/track/event-meta/': typeof AdminAdminTrackEventMetaIndexRoute
   '/admin/_admin/track/property-meta/': typeof AdminAdminTrackPropertyMetaIndexRoute
@@ -545,8 +615,12 @@ export interface FileRouteTypes {
     | '/admin/demo/ai-rich-editor'
     | '/admin/demo/editor'
     | '/admin/demo/error-handling'
+    | '/admin/demo/external-call'
     | '/admin/demo/pro-table'
     | '/admin/demo/upload'
+    | '/admin/external-calls/analytics'
+    | '/admin/external-calls/export'
+    | '/admin/external-calls/targets'
     | '/admin/logs/analytics'
     | '/admin/messages/manage'
     | '/admin/operation-logs/analytics'
@@ -563,14 +637,17 @@ export interface FileRouteTypes {
     | '/admin/client-roles/'
     | '/admin/config/'
     | '/admin/dicts/'
+    | '/admin/external-calls/'
     | '/admin/file-explorer/'
     | '/admin/files/'
     | '/admin/logs/'
     | '/admin/messages/'
     | '/admin/news/'
     | '/admin/operation-logs/'
+    | '/admin/external-calls/traces/$id'
     | '/admin/file-explorer/download/$'
     | '/admin/logs/download/$id'
+    | '/admin/external-calls/traces/'
     | '/admin/track/analytics/'
     | '/admin/track/event-meta/'
     | '/admin/track/property-meta/'
@@ -599,8 +676,12 @@ export interface FileRouteTypes {
     | '/admin/demo/ai-rich-editor'
     | '/admin/demo/editor'
     | '/admin/demo/error-handling'
+    | '/admin/demo/external-call'
     | '/admin/demo/pro-table'
     | '/admin/demo/upload'
+    | '/admin/external-calls/analytics'
+    | '/admin/external-calls/export'
+    | '/admin/external-calls/targets'
     | '/admin/logs/analytics'
     | '/admin/messages/manage'
     | '/admin/operation-logs/analytics'
@@ -617,14 +698,17 @@ export interface FileRouteTypes {
     | '/admin/client-roles'
     | '/admin/config'
     | '/admin/dicts'
+    | '/admin/external-calls'
     | '/admin/file-explorer'
     | '/admin/files'
     | '/admin/logs'
     | '/admin/messages'
     | '/admin/news'
     | '/admin/operation-logs'
+    | '/admin/external-calls/traces/$id'
     | '/admin/file-explorer/download/$'
     | '/admin/logs/download/$id'
+    | '/admin/external-calls/traces'
     | '/admin/track/analytics'
     | '/admin/track/event-meta'
     | '/admin/track/property-meta'
@@ -655,8 +739,12 @@ export interface FileRouteTypes {
     | '/admin/_admin/demo/ai-rich-editor'
     | '/admin/_admin/demo/editor'
     | '/admin/_admin/demo/error-handling'
+    | '/admin/_admin/demo/external-call'
     | '/admin/_admin/demo/pro-table'
     | '/admin/_admin/demo/upload'
+    | '/admin/_admin/external-calls/analytics'
+    | '/admin/_admin/external-calls/export'
+    | '/admin/_admin/external-calls/targets'
     | '/admin/_admin/logs/analytics'
     | '/admin/_admin/messages/manage'
     | '/admin/_admin/operation-logs/analytics'
@@ -673,14 +761,17 @@ export interface FileRouteTypes {
     | '/admin/_admin/client-roles/'
     | '/admin/_admin/config/'
     | '/admin/_admin/dicts/'
+    | '/admin/_admin/external-calls/'
     | '/admin/_admin/file-explorer/'
     | '/admin/_admin/files/'
     | '/admin/_admin/logs/'
     | '/admin/_admin/messages/'
     | '/admin/_admin/news/'
     | '/admin/_admin/operation-logs/'
+    | '/admin/_admin/external-calls/traces/$id'
     | '/admin/_admin/file-explorer/download/$'
     | '/admin/_admin/logs/download/$id'
+    | '/admin/_admin/external-calls/traces/'
     | '/admin/_admin/track/analytics/'
     | '/admin/_admin/track/event-meta/'
     | '/admin/_admin/track/property-meta/'
@@ -896,6 +987,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminDemoErrorHandlingRouteImport
       parentRoute: typeof AdminAdminRoute
     }
+    '/admin/_admin/demo/external-call': {
+      id: '/admin/_admin/demo/external-call'
+      path: '/demo/external-call'
+      fullPath: '/admin/demo/external-call'
+      preLoaderRoute: typeof AdminAdminDemoExternalCallRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
     '/admin/_admin/demo/pro-table': {
       id: '/admin/_admin/demo/pro-table'
       path: '/demo/pro-table'
@@ -915,6 +1013,34 @@ declare module '@tanstack/react-router' {
       path: '/dicts'
       fullPath: '/admin/dicts/'
       preLoaderRoute: typeof AdminAdminDictsIndexRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
+    '/admin/_admin/external-calls/': {
+      id: '/admin/_admin/external-calls/'
+      path: '/external-calls'
+      fullPath: '/admin/external-calls/'
+      preLoaderRoute: typeof AdminAdminExternalCallsIndexRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
+    '/admin/_admin/external-calls/analytics': {
+      id: '/admin/_admin/external-calls/analytics'
+      path: '/external-calls/analytics'
+      fullPath: '/admin/external-calls/analytics'
+      preLoaderRoute: typeof AdminAdminExternalCallsAnalyticsRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
+    '/admin/_admin/external-calls/export': {
+      id: '/admin/_admin/external-calls/export'
+      path: '/external-calls/export'
+      fullPath: '/admin/external-calls/export'
+      preLoaderRoute: typeof AdminAdminExternalCallsExportRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
+    '/admin/_admin/external-calls/targets': {
+      id: '/admin/_admin/external-calls/targets'
+      path: '/external-calls/targets'
+      fullPath: '/admin/external-calls/targets'
+      preLoaderRoute: typeof AdminAdminExternalCallsTargetsRouteImport
       parentRoute: typeof AdminAdminRoute
     }
     '/admin/_admin/file-explorer/': {
@@ -1036,6 +1162,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminTranslationsUiRouteImport
       parentRoute: typeof AdminAdminRoute
     }
+    '/admin/_admin/external-calls/traces/': {
+      id: '/admin/_admin/external-calls/traces/'
+      path: '/external-calls/traces'
+      fullPath: '/admin/external-calls/traces/'
+      preLoaderRoute: typeof AdminAdminExternalCallsTracesIndexRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
+    '/admin/_admin/external-calls/traces/$id': {
+      id: '/admin/_admin/external-calls/traces/$id'
+      path: '/external-calls/traces/$id'
+      fullPath: '/admin/external-calls/traces/$id'
+      preLoaderRoute: typeof AdminAdminExternalCallsTracesIdRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
     '/admin/_admin/file-explorer/download/$': {
       id: '/admin/_admin/file-explorer/download/$'
       path: '/file-explorer/download/$'
@@ -1094,8 +1234,12 @@ interface AdminAdminRouteChildren {
   AdminAdminDemoAiRichEditorRoute: typeof AdminAdminDemoAiRichEditorRoute
   AdminAdminDemoEditorRoute: typeof AdminAdminDemoEditorRoute
   AdminAdminDemoErrorHandlingRoute: typeof AdminAdminDemoErrorHandlingRoute
+  AdminAdminDemoExternalCallRoute: typeof AdminAdminDemoExternalCallRoute
   AdminAdminDemoProTableRoute: typeof AdminAdminDemoProTableRoute
   AdminAdminDemoUploadRoute: typeof AdminAdminDemoUploadRoute
+  AdminAdminExternalCallsAnalyticsRoute: typeof AdminAdminExternalCallsAnalyticsRoute
+  AdminAdminExternalCallsExportRoute: typeof AdminAdminExternalCallsExportRoute
+  AdminAdminExternalCallsTargetsRoute: typeof AdminAdminExternalCallsTargetsRoute
   AdminAdminLogsAnalyticsRoute: typeof AdminAdminLogsAnalyticsRoute
   AdminAdminMessagesManageRoute: typeof AdminAdminMessagesManageRoute
   AdminAdminOperationLogsAnalyticsRoute: typeof AdminAdminOperationLogsAnalyticsRoute
@@ -1112,14 +1256,17 @@ interface AdminAdminRouteChildren {
   AdminAdminClientRolesIndexRoute: typeof AdminAdminClientRolesIndexRoute
   AdminAdminConfigIndexRoute: typeof AdminAdminConfigIndexRoute
   AdminAdminDictsIndexRoute: typeof AdminAdminDictsIndexRoute
+  AdminAdminExternalCallsIndexRoute: typeof AdminAdminExternalCallsIndexRoute
   AdminAdminFileExplorerIndexRoute: typeof AdminAdminFileExplorerIndexRoute
   AdminAdminFilesIndexRoute: typeof AdminAdminFilesIndexRoute
   AdminAdminLogsIndexRoute: typeof AdminAdminLogsIndexRoute
   AdminAdminMessagesIndexRoute: typeof AdminAdminMessagesIndexRoute
   AdminAdminNewsIndexRoute: typeof AdminAdminNewsIndexRoute
   AdminAdminOperationLogsIndexRoute: typeof AdminAdminOperationLogsIndexRoute
+  AdminAdminExternalCallsTracesIdRoute: typeof AdminAdminExternalCallsTracesIdRoute
   AdminAdminFileExplorerDownloadSplatRoute: typeof AdminAdminFileExplorerDownloadSplatRoute
   AdminAdminLogsDownloadIdRoute: typeof AdminAdminLogsDownloadIdRoute
+  AdminAdminExternalCallsTracesIndexRoute: typeof AdminAdminExternalCallsTracesIndexRoute
   AdminAdminTrackAnalyticsIndexRoute: typeof AdminAdminTrackAnalyticsIndexRoute
   AdminAdminTrackEventMetaIndexRoute: typeof AdminAdminTrackEventMetaIndexRoute
   AdminAdminTrackPropertyMetaIndexRoute: typeof AdminAdminTrackPropertyMetaIndexRoute
@@ -1133,8 +1280,12 @@ const AdminAdminRouteChildren: AdminAdminRouteChildren = {
   AdminAdminDemoAiRichEditorRoute: AdminAdminDemoAiRichEditorRoute,
   AdminAdminDemoEditorRoute: AdminAdminDemoEditorRoute,
   AdminAdminDemoErrorHandlingRoute: AdminAdminDemoErrorHandlingRoute,
+  AdminAdminDemoExternalCallRoute: AdminAdminDemoExternalCallRoute,
   AdminAdminDemoProTableRoute: AdminAdminDemoProTableRoute,
   AdminAdminDemoUploadRoute: AdminAdminDemoUploadRoute,
+  AdminAdminExternalCallsAnalyticsRoute: AdminAdminExternalCallsAnalyticsRoute,
+  AdminAdminExternalCallsExportRoute: AdminAdminExternalCallsExportRoute,
+  AdminAdminExternalCallsTargetsRoute: AdminAdminExternalCallsTargetsRoute,
   AdminAdminLogsAnalyticsRoute: AdminAdminLogsAnalyticsRoute,
   AdminAdminMessagesManageRoute: AdminAdminMessagesManageRoute,
   AdminAdminOperationLogsAnalyticsRoute: AdminAdminOperationLogsAnalyticsRoute,
@@ -1151,15 +1302,19 @@ const AdminAdminRouteChildren: AdminAdminRouteChildren = {
   AdminAdminClientRolesIndexRoute: AdminAdminClientRolesIndexRoute,
   AdminAdminConfigIndexRoute: AdminAdminConfigIndexRoute,
   AdminAdminDictsIndexRoute: AdminAdminDictsIndexRoute,
+  AdminAdminExternalCallsIndexRoute: AdminAdminExternalCallsIndexRoute,
   AdminAdminFileExplorerIndexRoute: AdminAdminFileExplorerIndexRoute,
   AdminAdminFilesIndexRoute: AdminAdminFilesIndexRoute,
   AdminAdminLogsIndexRoute: AdminAdminLogsIndexRoute,
   AdminAdminMessagesIndexRoute: AdminAdminMessagesIndexRoute,
   AdminAdminNewsIndexRoute: AdminAdminNewsIndexRoute,
   AdminAdminOperationLogsIndexRoute: AdminAdminOperationLogsIndexRoute,
+  AdminAdminExternalCallsTracesIdRoute: AdminAdminExternalCallsTracesIdRoute,
   AdminAdminFileExplorerDownloadSplatRoute:
     AdminAdminFileExplorerDownloadSplatRoute,
   AdminAdminLogsDownloadIdRoute: AdminAdminLogsDownloadIdRoute,
+  AdminAdminExternalCallsTracesIndexRoute:
+    AdminAdminExternalCallsTracesIndexRoute,
   AdminAdminTrackAnalyticsIndexRoute: AdminAdminTrackAnalyticsIndexRoute,
   AdminAdminTrackEventMetaIndexRoute: AdminAdminTrackEventMetaIndexRoute,
   AdminAdminTrackPropertyMetaIndexRoute: AdminAdminTrackPropertyMetaIndexRoute,

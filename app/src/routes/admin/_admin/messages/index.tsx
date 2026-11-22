@@ -110,16 +110,14 @@ function AdminInboxPage() {
 			title="我的消息"
 			description="查看系统推送给你的通知消息"
 			extra={
-				<>
-					{unreadCount > 0 && (
-						<Button
-							icon={<CheckOutlined />}
-							onClick={() => void handleMarkAllRead()}
-						>
-							全部已读
-						</Button>
-					)}
-				</>
+				unreadCount > 0 && (
+					<Button
+						icon={<CheckOutlined />}
+						onClick={() => void handleMarkAllRead()}
+					>
+						全部已读
+					</Button>
+				)
 			}
 		>
 			<ProTable
