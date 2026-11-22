@@ -25,9 +25,9 @@ app/                          # @fsdx/web —— 应用 package（业务代码 +
     ├── db/                   # Drizzle 客户端 + schema（表定义以 src/db/schema/ 为准）
     ├── permissions/          # RBAC 权限码常量与匹配（admin + client 双端）
     ├── theme/                # 主题注册表（themes.ts：各端亮暗主题预设，单一事实来源）
-    ├── shared-services/      # 高共享的 service（app 绑定单例/DI + 系统级共享域：logger/jwt/metrics/storage/scheduler/mail·sms/request-context/config/dict/i18n/ai/query-utils/operation-log）
+    ├── shared-services/      # 高共享的 service（app 绑定单例/DI + 系统级共享域：logger/jwt/metrics/storage/scheduler/request-context/config/dict/i18n/ai/query-utils/operation-log）
     ├── middleware/           # admin-auth / client-auth / locale / request-id / sf-error-logger
-    ├── services/             # 业务服务（admin-auth/client-auth/admin-user/file/news/track/tasks/...）
+    ├── services/             # 业务服务（admin-auth/client-auth/admin-user/file/news/track/push/notify/tasks/...）
     ├── routes/               # 前台 + /admin 全部路由页面与 SFn
     └── styles/ test-utils/ types/ validators/ utils/
 
@@ -116,10 +116,12 @@ packages/
 - **CSRF**：`src/start.ts` 注册 `createCsrfMiddleware`，仅对 ServerFn 生效，校验 Origin / Referer / Sec-Fetch-Site
 - **SF 错误日志**：`sfErrorLogger` 注册于 `functionMiddleware` 自动覆盖所有 SF；鉴权失败（`AdminAuthError`/`ClientAuthError`）与预期内拒绝（`RejectionError`，限流/频控/配额）记 warn、系统异常记 error（`sanitizeError()` 脱敏），并埋入耗时/结果指标；错误经 `toClientError()` 归一化后重新抛出。可被无限重放的公开接口（如验证码获取）**必须**用 `RejectionError` 表达拒绝，否则每次拒绝都落一条带堆栈的 error 日志
 - **Import Protection**：客户端构建禁止导入 `*.server.*` 与服务端专属依赖（清单见 `app/vite.config.ts` 的 `importProtection.client.specifiers`）；服务端禁止 `*.client.*`；type-only import 不触发
+- **推送与通知**：全站唯一出站通道 = `services/push`（渠道 / 策略 / 模板 / 投递记录四表，适配器 email·sms(阿里云)·钉钉/企微/飞书机器人·HTTP）+ `services/notify`（编排：用户通知写站内信后按档案邮箱外发；运维通知带静默窗口与站内信兜底）。策略是**渠道阶梯**（组内并行、组间降级），失败按 `errorKind` 决定是否指数退避重试，指标集中埋点、投递记录留存 30 天；站内信（`message`）不进渠道链、不依赖 push。运维告警自身失败只记日志与指标（防递归）。设计决策与边界 → [push-system](docs/push-system.md)
+
 - **事件埋点**：`track_event` + 元事件/元属性三表；客户端 SDK `src/services/track/track.ts` 自动采集 PageView，交互上报走 `track.taxonomy.ts` 的 `trackClick` / `trackInteract`（分类原则：不改变状态的点击走 `Click`+`target`，改变状态的互动走 `Interact`+`result`，只有需独立统计口径的才单独成事件）；名称与目标取值统一在 `track.constants.ts` 声明，不得手写字符串；服务端校验链：per-session 频控（60 条/分）→ 时间钳制 → 事件/属性名校验（不通过即丢弃整条事件，由 `track-guard.test.ts` 机械守门）→ 值类型校验；BatchWriter 5 秒/100 条/上限 1000；预置元事件与元属性清单以 `src/services/track/track.meta.ts` 为准 → 详见 [event-tracking](docs/event-tracking.md)
 - **操作日志审计**：`logOperation()` fire-and-forget；SFn 写 CRUD 审计**必须**用同模块 `logCrud()` 一行式封装（自动装配操作人 + targetType 默认值）；审计表只留用户操作，`logOperation` 经独立 BatchWriter（上限 1000）落库；外部系统调用不落审计表，改由 `#/shared-services/external-observability` 的 `logExternalRequest()` 记 pino 日志 + Prometheus 指标（成功日志为 debug，默认 info 下成功仅入指标，排障需 `LOG_LEVEL=debug`）；操作者身份经 request-context（AsyncLocalStorage）注入，requestId 自动从 ALS 捕获落库，进程退出自动刷新
 - **系统初始化**：首次部署自动跳转 `/admin/init`，以 `admin_user.is_root`（数据库部分唯一索引）判断是否已初始化；事务内完成角色 → root 用户 → 系统配置，已初始化后禁止重复操作
-- **环境变量**：位于 `app/.env` / `app/.env.example`，Vite 以 app 为 root 加载并注入 `process.env`；SMTP 邮件配置已迁系统配置表，不再通过环境变量管理
+- **环境变量**：位于 `app/.env` / `app/.env.example`，Vite 以 app 为 root 加载并注入 `process.env`；邮件 / 短信凭据已迁「推送 → 渠道管理」（`push_channel` 表），不再通过环境变量或系统配置管理
 - **上传图片压缩（可选，默认关闭）**：`#/components/admin` 的 `FileUpload` / `ImageUpload` 可在上传前用客户端 wasm 引擎压成 WebP，传 `compress` 开启（非图片 / GIF / 动图 WebP · APNG / SVG / < 100KB / 超 5000 万像素 / 转码反而更大时原样上传，长边 > 2560 等比缩小，不剥离元数据）；开启后原字节不留存，且秒传以转码结果 hash 为键（同一原图跨压缩开关 / 引擎版本会重复存储，故未默认开启）。压缩方法 `compressImageForUpload` 可单独复用（引擎动态 import，失败回退原文件）；`/admin/file-explorer` 上传与富文本媒体库不走压缩
 
 ### 路由

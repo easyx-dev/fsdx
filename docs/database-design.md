@@ -29,11 +29,19 @@
 | 表名 | 主键 | 软删除 | 核心职责 |
 |------|------|--------|----------|
 | `file` | UUID | `deleted_at` | 文件元数据，`sha256` 索引支持秒传 |
-| `system_config` | UUID | `deleted_at` | 键值配置（`key` 唯一），含 SMTP/AI/站点设置 |
+| `system_config` | UUID | `deleted_at` | 键值配置（`key` 唯一），含 AI / 站点 / 推送运维收件人等设置；邮件与短信凭据在推送渠道表 |
 | `ui_translation` | UUID | — | UI 固定文案翻译，唯一约束 `(locale, key)` |
 | `content_translation` | UUID | — | 实体字段翻译，唯一约束 `(entity_type, entity_id, field_name, locale)` |
 | `captcha_code` | UUID | — | 验证码记录（邮箱/SMS/图形） |
-| `user_config` | UUID | `deleted_at` | 通用用户配置（通知渠道等，jsonb `config`），`user_type` + `user_id` 定位用户，唯一约束 `(user_type, user_id)` |
+
+### 推送表
+
+| 表名 | 主键 | 软删除 | 核心职责 |
+|------|------|--------|----------|
+| `push_channel` | UUID | `deleted_at` | 传输通道（邮件/短信/机器人/HTTP），`code` 未删除行内唯一，凭据在 `secret`，配置在 `config` |
+| `push_policy` | UUID | `deleted_at` | 场景 → 渠道阶梯（`stages`：组内并行、组间降级）+ 失败告警与静默窗口 |
+| `push_template` | UUID | `deleted_at` | 本地内容模板，`{{变量}}` 占位符，`is_system` 预置可编辑不可删 |
+| `push_delivery` | UUID | —（日志性质） | 单条「渠道 × 接收人」投递尝试，`batch_id` 串链路，终态保留 30 天后硬删 |
 
 ### 埋点与审计表
 
@@ -268,15 +276,6 @@ erDiagram
         timestamp created_at
     }
 
-    user_config {
-        uuid id PK
-        uuid user_id "无外键"
-        varchar user_type "admin/client"
-        jsonb config "用户配置，如 notify_channels"
-        timestamp created_at
-        timestamp updated_at
-        timestamp deleted_at
-    }
 
     admin_role ||..o{ admin_user : "admin_role_ids (jsonb 数组，无外键)"
     client_role ||..o{ client_user : "client_role_ids (jsonb 数组，无外键)"
@@ -326,12 +325,11 @@ erDiagram
 | `system_config` | `key` | 普通唯一 |
 | `ui_translation` | `(locale, key)` | 复合唯一 |
 | `content_translation` | `(entity_type, entity_id, field_name, locale)` | 复合唯一 |
-| `user_config` | `(user_type, user_id)` | 复合唯一 |
 
 ### 软删除策略
 
 以下表使用 `deleted_at` 软删除：
-`admin_user`、`client_user`、`admin_role`、`client_role`、`user_config`、`message`、`news`、`dict`、`dict_item`、`file`、`system_config`
+`admin_user`、`client_user`、`admin_role`、`client_role`、`message`、`news`、`dict`、`dict_item`、`file`、`system_config`
 
 查询时通过 `notDeleted(col)` 工具函数过滤（`isNull(deleted_at)`）。
 
@@ -347,7 +345,7 @@ erDiagram
 | `news` | `updated_by_id` | `admin_user.id` | 否 |
 | `dict_item` | `dict_slug` | `dict.slug` | 仅 UPDATE |
 
-> 用户与角色的关联**无外键**：`admin_user.admin_role_ids` / `client_user.client_role_ids` 为 JSONB 角色 id 数组（多角色，角色被删时数组遗留失效 id，查询时按 id 过滤）。`message`、`user_config` 与 `operation_log` 的接收者/操作者列同样无外键（`userId`、`operatorId`、`user_id` 指向不同类型用户），避免跨表约束。
+> 用户与角色的关联**无外键**：`admin_user.admin_role_ids` / `client_user.client_role_ids` 为 JSONB 角色 id 数组（多角色，角色被删时数组遗留失效 id，查询时按 id 过滤）。`message` 与 `operation_log` 的接收者/操作者列同样无外键（`userId`、`operatorId`、`user_id` 指向不同类型用户），避免跨表约束。
 
 ---
 

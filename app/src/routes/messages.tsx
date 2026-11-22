@@ -14,9 +14,8 @@ import {
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
-import { NotifyChannelSettings } from "#/components/client/NotifyChannelSettings";
 import { useTranslation } from "#/components/providers";
-import { MESSAGE_TYPE_LABELS } from "#/constants/message-types";
+import { MESSAGE_CATEGORY_LABELS } from "#/constants/message-categories";
 import { getCurrentClientSFn } from "#/services/client-auth/client-auth.functions";
 import {
 	deleteMyMessageSFn,
@@ -48,8 +47,10 @@ export const Route = createFileRoute("/messages")({
 const PAGE_SIZE = 10;
 
 /** 消息类型点颜色映射 */
-const TYPE_DOT_COLORS: Record<string, string> = {
+const CATEGORY_DOT_COLORS: Record<string, string> = {
 	system: "bg-neutral-400",
+	notification: "bg-primary",
+	ops: "bg-destructive",
 };
 
 function MessagesPage() {
@@ -140,9 +141,7 @@ function MessagesPage() {
 					<h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
 						{t("消息中心")}
 					</h1>
-					<div className="mt-2">
-						<NotifyChannelSettings />
-					</div>
+					<div className="mt-2"></div>
 				</div>
 				{unread > 0 && (
 					<Button variant="outline" size="sm" onClick={handleMarkAllRead}>
@@ -184,13 +183,13 @@ function MessagesPage() {
 									<CardTitle className="flex items-center gap-2 text-base">
 										{msg.status === "unread" && (
 											<span
-												className={`h-2 w-2 shrink-0 rounded-full ${TYPE_DOT_COLORS[msg.type] ?? "bg-neutral-400"}`}
+												className={`h-2 w-2 shrink-0 rounded-full ${CATEGORY_DOT_COLORS[msg.category] ?? "bg-neutral-400"}`}
 											/>
 										)}
 										<span className="truncate">{msg.title}</span>
 									</CardTitle>
 									<Badge variant="secondary" className="shrink-0 text-xs">
-										{MESSAGE_TYPE_LABELS[msg.type] ?? msg.type}
+										{MESSAGE_CATEGORY_LABELS[msg.category] ?? msg.category}
 									</Badge>
 								</div>
 							</CardHeader>

@@ -1,22 +1,10 @@
 /**
- * 通用消息服务层测试：创建、查询、已读、删除、管理端全量列表/发送/收件人搜索
+ * 站内信服务层测试：写入、查询、已读、删除、管理端全量列表、收件人搜索
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("#/shared-services/logger", () => ({
 	logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
-}));
-
-// 全局总闸默认关闭（notify_enabled 为空即 false），使外发渠道分发被跳过
-vi.mock("#/shared-services/config/config.server", () => ({
-	getConfig: vi.fn().mockResolvedValue(""),
-}));
-
-// 用户配置批量读取默认返回空 Map
-vi.mock("#/services/user-config/user-config.server", () => ({
-	getNotifyChannelsMap: vi.fn().mockResolvedValue(new Map()),
-	getUserConfig: vi.fn().mockResolvedValue({}),
-	setUserConfig: vi.fn().mockResolvedValue(undefined),
 }));
 
 const { mockDb } = vi.hoisted(() => {
@@ -49,7 +37,6 @@ const { mockDb } = vi.hoisted(() => {
 vi.mock("#/db", () => ({ db: mockDb }));
 
 import {
-	createMessage,
 	deleteMessage,
 	deleteMessageById,
 	getMessages,
@@ -58,7 +45,8 @@ import {
 	markAllRead,
 	markAsRead,
 	searchRecipients,
-	sendMessages,
+	writeInbox,
+	writeInboxBatch,
 } from "#/services/message/message.server";
 
 /** 用户：客户端用户（测试默认） */
@@ -123,7 +111,7 @@ beforeEach(() => {
 	vi.clearAllMocks();
 });
 
-describe("createMessage", () => {
+describe("writeInbox", () => {
 	it("创建消息成功返回 ID", async () => {
 		mockDb.insert.mockReturnValue({
 			values: vi.fn(() => ({
@@ -131,11 +119,11 @@ describe("createMessage", () => {
 			})),
 		});
 
-		const id = await createMessage({
+		const id = await writeInbox({
 			user: clientUser,
 			title: "测试消息",
 			content: "内容",
-			type: "system",
+			category: "system",
 		});
 
 		expect(id).toBe("msg-001");
@@ -149,7 +137,7 @@ describe("createMessage", () => {
 			})),
 		});
 
-		const id = await createMessage({
+		const id = await writeInbox({
 			user: adminUser,
 			title: "无内容消息",
 		});
@@ -164,10 +152,10 @@ describe("createMessage", () => {
 			})),
 		});
 
-		const id = await createMessage({
+		const id = await writeInbox({
 			user: clientUser,
 			title: "带链接消息",
-			relatedLink: "/api/download/ppt-output/t1/html",
+			link: "/api/download/ppt-output/t1/html",
 		});
 
 		expect(id).toBe("msg-003");
@@ -340,19 +328,25 @@ describe("listMessages", () => {
 	});
 });
 
-describe("sendMessages", () => {
-	it("批量发送成功返回条数", async () => {
+describe("writeInboxBatch", () => {
+	it("批量写入成功返回条数", async () => {
 		mockDb.insert.mockReturnValue({
 			values: vi.fn().mockResolvedValue({ rowCount: 2 }),
 		});
 
-		const count = await sendMessages({
-			userType: "client",
-			userIds: ["u1", "u2"],
-			title: "通知",
-		});
+		const count = await writeInboxBatch([
+			{ user: clientUser, title: "通知" },
+			{ user: adminUser, title: "通知" },
+		]);
 
 		expect(count).toBe(2);
+	});
+
+	it("空数组不落库，返回 0", async () => {
+		mockDb.insert.mockClear();
+		const count = await writeInboxBatch([]);
+		expect(count).toBe(0);
+		expect(mockDb.insert).not.toHaveBeenCalled();
 	});
 
 	it("未返回 rowCount 时按输入数量兜底", async () => {
@@ -360,11 +354,7 @@ describe("sendMessages", () => {
 			values: vi.fn().mockResolvedValue({ rowCount: null }),
 		});
 
-		const count = await sendMessages({
-			userType: "admin",
-			userIds: ["u1"],
-			title: "通知",
-		});
+		const count = await writeInboxBatch([{ user: adminUser, title: "通知" }]);
 
 		expect(count).toBe(1);
 	});

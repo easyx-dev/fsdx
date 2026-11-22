@@ -20,6 +20,12 @@ import { createFilesColumns } from "#/routes/admin/_admin/files/-mods/filesColum
 import { messageInboxColumns } from "#/routes/admin/_admin/messages/-mods/messageInboxColumns";
 import { messageManageColumns } from "#/routes/admin/_admin/messages/-mods/messageManageColumns";
 import { newsColumns } from "#/routes/admin/_admin/news/-mods/newsColumns";
+import {
+	channelColumns,
+	deliveryColumns,
+	policyColumns,
+	templateColumns,
+} from "#/routes/admin/_admin/push/-mods/push.columns";
 import { adminUserColumns } from "#/routes/admin/_admin/users/admins/-mods/adminUserColumns";
 import { clientUserColumns } from "#/routes/admin/_admin/users/clients/-mods/clientUserColumns";
 
@@ -85,6 +91,26 @@ const CASES: {
 		name: "资源管理器",
 		budget: TABLE_BUDGET.full,
 		create: () => fileExplorerColumns(stubOptions()),
+	},
+	{
+		name: "推送渠道",
+		budget: TABLE_BUDGET.full,
+		create: () => channelColumns(stubOptions()),
+	},
+	{
+		name: "推送策略",
+		budget: TABLE_BUDGET.full,
+		create: () => policyColumns(stubOptions()),
+	},
+	{
+		name: "推送模板",
+		budget: TABLE_BUDGET.full,
+		create: () => templateColumns(stubOptions()),
+	},
+	{
+		name: "投递记录",
+		budget: TABLE_BUDGET.full,
+		create: () => deliveryColumns(stubOptions()),
 	},
 	{
 		name: "系统配置",

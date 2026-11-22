@@ -299,6 +299,37 @@ export const ADMIN_PERMISSIONS = {
 		"删除消息",
 		"允许删除任意用户消息",
 	),
+	// 推送管理
+	PUSH_VIEW: definePermission(
+		"push:view",
+		"查看推送配置",
+		"允许查看渠道、策略、模板与投递记录",
+	),
+	PUSH_CHANNEL: definePermission(
+		"push:channel",
+		"管理推送渠道",
+		"允许新增、编辑、删除渠道，以及测试发送",
+	),
+	PUSH_POLICY: definePermission(
+		"push:policy",
+		"管理推送策略",
+		"允许新增、编辑、删除场景策略与渠道阶梯",
+	),
+	PUSH_TEMPLATE: definePermission(
+		"push:template",
+		"管理推送模板",
+		"允许新增、编辑、删除内容模板",
+	),
+	PUSH_DELIVERY: definePermission(
+		"push:delivery",
+		"重发推送投递",
+		"允许对失败投递记录手动重发",
+	),
+	PUSH_OPS: definePermission(
+		"push:ops",
+		"接收运维告警",
+		"允许接收运维告警站内信",
+	),
 	// 翻译管理
 	TRANSLATION_VIEW: definePermission(
 		"translation:view",

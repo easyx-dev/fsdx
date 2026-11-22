@@ -1,5 +1,5 @@
 /**
- * 消息模块 zod 校验 schema：收件箱查询、管理列表、发送、收件人搜索、用户通知渠道配置
+ * 消息模块 zod 校验 schema：收件箱查询、管理列表、发送、收件人搜索
  */
 import { z } from "zod";
 import { listSchema } from "#/validators/common.schemas";
@@ -9,6 +9,9 @@ const userTypeSchema = z.enum(["admin", "client"]);
 
 /** 消息状态 */
 const statusSchema = z.enum(["unread", "read"]);
+
+/** 消息类别 */
+const categorySchema = z.enum(["system", "notification", "ops"]);
 
 /** 收件箱消息列表查询（客户端 / 管理端自助共用）：通用分页参数 + 状态筛选 */
 export const messageListSchema = listSchema.extend({
@@ -24,7 +27,7 @@ export const messageIdSchema = z.object({
 export const adminMessageListSchema = listSchema.extend({
 	userType: userTypeSchema.optional(),
 	status: statusSchema.optional(),
-	type: z.string().max(50).optional(),
+	category: categorySchema.optional(),
 	keyword: z.string().max(100).optional(),
 });
 
@@ -34,7 +37,7 @@ export const sendMessageSchema = z.object({
 	userIds: z.array(z.string().uuid()).min(1).max(100),
 	title: z.string().min(1).max(200),
 	content: z.string().max(2000).optional(),
-	type: z.string().max(50).optional(),
+	category: categorySchema.optional(),
 	relatedLink: z.string().max(500).optional(),
 });
 
@@ -42,21 +45,4 @@ export const sendMessageSchema = z.object({
 export const searchRecipientsSchema = z.object({
 	userType: userTypeSchema,
 	keyword: z.string().max(50).optional(),
-});
-
-/** 单渠道配置：enabled 允许缺省（缺失视为停用，由调用方兜底） */
-const notifyChannelConfigSchema = z.object({
-	enabled: z.boolean().optional(),
-	value: z.string().max(500).optional(),
-	secret: z.string().max(500).optional(),
-});
-
-/** 用户通知渠道配置（外发渠道段） */
-export const notifyChannelsSchema = z.object({
-	email: notifyChannelConfigSchema.optional(),
-	feishu: notifyChannelConfigSchema.optional(),
-	wecom: notifyChannelConfigSchema.optional(),
-	dingtalk: notifyChannelConfigSchema.optional(),
-	webhook: notifyChannelConfigSchema.optional(),
-	sms: notifyChannelConfigSchema.optional(),
 });

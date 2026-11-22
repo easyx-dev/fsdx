@@ -4,6 +4,7 @@
  */
 
 import {
+	ApiOutlined,
 	AppstoreOutlined,
 	AuditOutlined,
 	BarChartOutlined,
@@ -21,8 +22,10 @@ import {
 	LineChartOutlined,
 	MessageOutlined,
 	MonitorOutlined,
+	PartitionOutlined,
 	ReadOutlined,
 	RobotOutlined,
+	SendOutlined,
 	SettingOutlined,
 	StockOutlined,
 	TableOutlined,
@@ -113,6 +116,27 @@ export const NAV_GROUPS: NavGroup[] = [
 				key: "/admin/translations/content",
 				label: "实体翻译",
 				icon: TranslationOutlined,
+			},
+		],
+	},
+	{
+		label: "推送管理",
+		items: [
+			{ key: "/admin/push/channels", label: "推送渠道", icon: ApiOutlined },
+			{
+				key: "/admin/push/policies",
+				label: "推送策略",
+				icon: PartitionOutlined,
+			},
+			{
+				key: "/admin/push/templates",
+				label: "推送模板",
+				icon: FileTextOutlined,
+			},
+			{
+				key: "/admin/push/deliveries",
+				label: "投递记录",
+				icon: SendOutlined,
 			},
 		],
 	},

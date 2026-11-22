@@ -48,6 +48,10 @@ import { Route as AdminAdminMessagesManageRouteImport } from './routes/admin/_ad
 import { Route as AdminAdminNewsIndexRouteImport } from './routes/admin/_admin/news/index'
 import { Route as AdminAdminOperationLogsIndexRouteImport } from './routes/admin/_admin/operation-logs/index'
 import { Route as AdminAdminOperationLogsAnalyticsRouteImport } from './routes/admin/_admin/operation-logs/analytics'
+import { Route as AdminAdminPushChannelsRouteImport } from './routes/admin/_admin/push/channels'
+import { Route as AdminAdminPushDeliveriesRouteImport } from './routes/admin/_admin/push/deliveries'
+import { Route as AdminAdminPushPoliciesRouteImport } from './routes/admin/_admin/push/policies'
+import { Route as AdminAdminPushTemplatesRouteImport } from './routes/admin/_admin/push/templates'
 import { Route as AdminAdminSystemMonitorRouteImport } from './routes/admin/_admin/system/monitor'
 import { Route as AdminAdminTrackQueryRouteImport } from './routes/admin/_admin/track/query'
 import { Route as AdminAdminTranslationsContentRouteImport } from './routes/admin/_admin/translations/content'
@@ -264,6 +268,27 @@ const AdminAdminOperationLogsAnalyticsRoute =
     path: '/operation-logs/analytics',
     getParentRoute: () => AdminAdminRoute,
   } as any)
+const AdminAdminPushChannelsRoute = AdminAdminPushChannelsRouteImport.update({
+  id: '/push/channels',
+  path: '/push/channels',
+  getParentRoute: () => AdminAdminRoute,
+} as any)
+const AdminAdminPushDeliveriesRoute =
+  AdminAdminPushDeliveriesRouteImport.update({
+    id: '/push/deliveries',
+    path: '/push/deliveries',
+    getParentRoute: () => AdminAdminRoute,
+  } as any)
+const AdminAdminPushPoliciesRoute = AdminAdminPushPoliciesRouteImport.update({
+  id: '/push/policies',
+  path: '/push/policies',
+  getParentRoute: () => AdminAdminRoute,
+} as any)
+const AdminAdminPushTemplatesRoute = AdminAdminPushTemplatesRouteImport.update({
+  id: '/push/templates',
+  path: '/push/templates',
+  getParentRoute: () => AdminAdminRoute,
+} as any)
 const AdminAdminSystemMonitorRoute = AdminAdminSystemMonitorRouteImport.update({
   id: '/system/monitor',
   path: '/system/monitor',
@@ -357,6 +382,10 @@ export interface FileRoutesByFullPath {
   '/admin/logs/analytics': typeof AdminAdminLogsAnalyticsRoute
   '/admin/messages/manage': typeof AdminAdminMessagesManageRoute
   '/admin/operation-logs/analytics': typeof AdminAdminOperationLogsAnalyticsRoute
+  '/admin/push/channels': typeof AdminAdminPushChannelsRoute
+  '/admin/push/deliveries': typeof AdminAdminPushDeliveriesRoute
+  '/admin/push/policies': typeof AdminAdminPushPoliciesRoute
+  '/admin/push/templates': typeof AdminAdminPushTemplatesRoute
   '/admin/system/monitor': typeof AdminAdminSystemMonitorRoute
   '/admin/track/query': typeof AdminAdminTrackQueryRoute
   '/admin/translations/content': typeof AdminAdminTranslationsContentRoute
@@ -407,6 +436,10 @@ export interface FileRoutesByTo {
   '/admin/logs/analytics': typeof AdminAdminLogsAnalyticsRoute
   '/admin/messages/manage': typeof AdminAdminMessagesManageRoute
   '/admin/operation-logs/analytics': typeof AdminAdminOperationLogsAnalyticsRoute
+  '/admin/push/channels': typeof AdminAdminPushChannelsRoute
+  '/admin/push/deliveries': typeof AdminAdminPushDeliveriesRoute
+  '/admin/push/policies': typeof AdminAdminPushPoliciesRoute
+  '/admin/push/templates': typeof AdminAdminPushTemplatesRoute
   '/admin/system/monitor': typeof AdminAdminSystemMonitorRoute
   '/admin/track/query': typeof AdminAdminTrackQueryRoute
   '/admin/translations/content': typeof AdminAdminTranslationsContentRoute
@@ -460,6 +493,10 @@ export interface FileRoutesById {
   '/admin/_admin/logs/analytics': typeof AdminAdminLogsAnalyticsRoute
   '/admin/_admin/messages/manage': typeof AdminAdminMessagesManageRoute
   '/admin/_admin/operation-logs/analytics': typeof AdminAdminOperationLogsAnalyticsRoute
+  '/admin/_admin/push/channels': typeof AdminAdminPushChannelsRoute
+  '/admin/_admin/push/deliveries': typeof AdminAdminPushDeliveriesRoute
+  '/admin/_admin/push/policies': typeof AdminAdminPushPoliciesRoute
+  '/admin/_admin/push/templates': typeof AdminAdminPushTemplatesRoute
   '/admin/_admin/system/monitor': typeof AdminAdminSystemMonitorRoute
   '/admin/_admin/track/query': typeof AdminAdminTrackQueryRoute
   '/admin/_admin/translations/content': typeof AdminAdminTranslationsContentRoute
@@ -513,6 +550,10 @@ export interface FileRouteTypes {
     | '/admin/logs/analytics'
     | '/admin/messages/manage'
     | '/admin/operation-logs/analytics'
+    | '/admin/push/channels'
+    | '/admin/push/deliveries'
+    | '/admin/push/policies'
+    | '/admin/push/templates'
     | '/admin/system/monitor'
     | '/admin/track/query'
     | '/admin/translations/content'
@@ -563,6 +604,10 @@ export interface FileRouteTypes {
     | '/admin/logs/analytics'
     | '/admin/messages/manage'
     | '/admin/operation-logs/analytics'
+    | '/admin/push/channels'
+    | '/admin/push/deliveries'
+    | '/admin/push/policies'
+    | '/admin/push/templates'
     | '/admin/system/monitor'
     | '/admin/track/query'
     | '/admin/translations/content'
@@ -615,6 +660,10 @@ export interface FileRouteTypes {
     | '/admin/_admin/logs/analytics'
     | '/admin/_admin/messages/manage'
     | '/admin/_admin/operation-logs/analytics'
+    | '/admin/_admin/push/channels'
+    | '/admin/_admin/push/deliveries'
+    | '/admin/_admin/push/policies'
+    | '/admin/_admin/push/templates'
     | '/admin/_admin/system/monitor'
     | '/admin/_admin/track/query'
     | '/admin/_admin/translations/content'
@@ -931,6 +980,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminOperationLogsAnalyticsRouteImport
       parentRoute: typeof AdminAdminRoute
     }
+    '/admin/_admin/push/channels': {
+      id: '/admin/_admin/push/channels'
+      path: '/push/channels'
+      fullPath: '/admin/push/channels'
+      preLoaderRoute: typeof AdminAdminPushChannelsRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
+    '/admin/_admin/push/deliveries': {
+      id: '/admin/_admin/push/deliveries'
+      path: '/push/deliveries'
+      fullPath: '/admin/push/deliveries'
+      preLoaderRoute: typeof AdminAdminPushDeliveriesRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
+    '/admin/_admin/push/policies': {
+      id: '/admin/_admin/push/policies'
+      path: '/push/policies'
+      fullPath: '/admin/push/policies'
+      preLoaderRoute: typeof AdminAdminPushPoliciesRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
+    '/admin/_admin/push/templates': {
+      id: '/admin/_admin/push/templates'
+      path: '/push/templates'
+      fullPath: '/admin/push/templates'
+      preLoaderRoute: typeof AdminAdminPushTemplatesRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
     '/admin/_admin/system/monitor': {
       id: '/admin/_admin/system/monitor'
       path: '/system/monitor'
@@ -1022,6 +1099,10 @@ interface AdminAdminRouteChildren {
   AdminAdminLogsAnalyticsRoute: typeof AdminAdminLogsAnalyticsRoute
   AdminAdminMessagesManageRoute: typeof AdminAdminMessagesManageRoute
   AdminAdminOperationLogsAnalyticsRoute: typeof AdminAdminOperationLogsAnalyticsRoute
+  AdminAdminPushChannelsRoute: typeof AdminAdminPushChannelsRoute
+  AdminAdminPushDeliveriesRoute: typeof AdminAdminPushDeliveriesRoute
+  AdminAdminPushPoliciesRoute: typeof AdminAdminPushPoliciesRoute
+  AdminAdminPushTemplatesRoute: typeof AdminAdminPushTemplatesRoute
   AdminAdminSystemMonitorRoute: typeof AdminAdminSystemMonitorRoute
   AdminAdminTrackQueryRoute: typeof AdminAdminTrackQueryRoute
   AdminAdminTranslationsContentRoute: typeof AdminAdminTranslationsContentRoute
@@ -1057,6 +1138,10 @@ const AdminAdminRouteChildren: AdminAdminRouteChildren = {
   AdminAdminLogsAnalyticsRoute: AdminAdminLogsAnalyticsRoute,
   AdminAdminMessagesManageRoute: AdminAdminMessagesManageRoute,
   AdminAdminOperationLogsAnalyticsRoute: AdminAdminOperationLogsAnalyticsRoute,
+  AdminAdminPushChannelsRoute: AdminAdminPushChannelsRoute,
+  AdminAdminPushDeliveriesRoute: AdminAdminPushDeliveriesRoute,
+  AdminAdminPushPoliciesRoute: AdminAdminPushPoliciesRoute,
+  AdminAdminPushTemplatesRoute: AdminAdminPushTemplatesRoute,
   AdminAdminSystemMonitorRoute: AdminAdminSystemMonitorRoute,
   AdminAdminTrackQueryRoute: AdminAdminTrackQueryRoute,
   AdminAdminTranslationsContentRoute: AdminAdminTranslationsContentRoute,

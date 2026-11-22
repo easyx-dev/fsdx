@@ -465,7 +465,7 @@ sequenceDiagram
         InitServer->>DB: 再次检查 is_root = true 是否存在
         InitServer->>DB: INSERT INTO admin_role (name="超级管理员", slug="super-admin", permissions=["**"])
         InitServer->>DB: INSERT INTO admin_user (is_root=true, admin_role_ids=[新角色ID], ...)
-        InitServer->>DB: INSERT INTO system_config (site_name, smtp_*, ai_*)
+        InitServer->>DB: INSERT INTO system_config (site_name, ai_*) + UPDATE push_channel（SMTP/短信凭据）
         InitServer->>DB: COMMIT
     end
 

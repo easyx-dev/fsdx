@@ -5,6 +5,11 @@ import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { db, withTransaction } from "#/db/index";
 import { adminRole, adminUser, clientRole } from "#/db/schema";
+import { SYSTEM_CHANNEL_CODES } from "#/services/push/push.constants";
+import {
+	getChannelByCode,
+	updateChannel,
+} from "#/services/push/push-config.server";
 import {
 	loadConfigCache,
 	upsertConfig,
@@ -55,7 +60,7 @@ export async function checkInitStatus(): Promise<boolean> {
 }
 
 /**
- * 系统初始化：创建超级管理员角色、root 用户、写入系统配置
+ * 系统初始化：创建超级管理员角色、root 用户、写入系统配置与默认推送渠道凭据
  * 已初始化时直接返回失败，通过事务保证并发安全
  */
 export async function initSystem(data: InitData): Promise<{
@@ -167,56 +172,8 @@ export async function initSystem(data: InitData): Promise<{
 			);
 		}
 
-		// 4. 写入 SMTP 配置（用户可选填写）
-		if (smtp) {
-			if (smtp.host)
-				await upsertConfig(
-					"smtp_host",
-					smtp.host,
-					"SMTP 服务器地址",
-					"input",
-					"邮件设置",
-				);
-			if (smtp.port !== undefined)
-				await upsertConfig(
-					"smtp_port",
-					String(smtp.port),
-					"SMTP 端口",
-					"number",
-					"邮件设置",
-				);
-			await upsertConfig(
-				"smtp_secure",
-				smtp.secure ? "true" : "false",
-				"是否使用 SSL/TLS",
-				"boolean",
-				"邮件设置",
-			);
-			if (smtp.user)
-				await upsertConfig(
-					"smtp_user",
-					smtp.user,
-					"SMTP 用户名",
-					"input",
-					"邮件设置",
-				);
-			if (smtp.pass)
-				await upsertConfig(
-					"smtp_pass",
-					smtp.pass,
-					"SMTP 密码",
-					"input",
-					"邮件设置",
-				);
-			if (smtp.from)
-				await upsertConfig(
-					"smtp_from",
-					smtp.from,
-					"发件人邮箱地址",
-					"input",
-					"邮件设置",
-				);
-		}
+		// 4. 写入默认推送渠道凭据（可选填写）：邮件与短信的传输配置已从系统配置迁到推送渠道
+		await seedPushChannels(smtp, sms);
 
 		// 5. 写入 AI 配置（用户可选填写：单个厂商）
 		if (ai?.baseUrl && ai.apiKey && ai.model) {
@@ -237,55 +194,73 @@ export async function initSystem(data: InitData): Promise<{
 			);
 		}
 
-		// 6. 写入短信配置（用户可选填写）
-		if (sms) {
-			if (sms.provider) {
-				await upsertConfig(
-					"sms_provider",
-					sms.provider,
-					"短信服务商（aliyun = 阿里云）",
-					"input",
-					"短信设置",
-				);
-			}
-			if (sms.accessKeyId)
-				await upsertConfig(
-					"sms_aliyun_access_key_id",
-					sms.accessKeyId,
-					"阿里云 AccessKey ID",
-					"input",
-					"短信设置",
-				);
-			if (sms.accessKeySecret)
-				await upsertConfig(
-					"sms_aliyun_access_key_secret",
-					sms.accessKeySecret,
-					"阿里云 AccessKey Secret",
-					"input",
-					"短信设置",
-				);
-			if (sms.signName)
-				await upsertConfig(
-					"sms_aliyun_sign_name",
-					sms.signName,
-					"阿里云短信签名",
-					"input",
-					"短信设置",
-				);
-			if (sms.templateCode)
-				await upsertConfig(
-					"sms_aliyun_template_code",
-					sms.templateCode,
-					"阿里云短信模板码",
-					"input",
-					"短信设置",
-				);
-		}
-
 		// 7. 重新加载配置缓存，确保 getConfig 能读取到最新值
 		await loadConfigCache();
 
 		logger.info("系统初始化完成");
 		return { success: true, message: "系统初始化完成，请使用创建的账号登录" };
 	});
+}
+
+/**
+ * 把首次部署表单里的 SMTP / 短信信息写入预置推送渠道
+ *
+ * 渠道凭据已从「系统配置」迁到「推送渠道」（见 docs/push-system.md）。初始化时若填写了凭据，
+ * 直接写入预置渠道并启用——否则用户首次部署后还要去渠道管理页再填一遍。
+ */
+async function seedPushChannels(
+	smtp: InitData["smtp"],
+	sms: InitData["sms"],
+): Promise<void> {
+	if (smtp?.host || smtp?.from) {
+		const channel = await getChannelByCode(SYSTEM_CHANNEL_CODES.email);
+		if (channel) {
+			await updateChannel(channel.id, {
+				name: channel.name,
+				type: "email",
+				enabled: Boolean(smtp.host && smtp.from),
+				config: {
+					type: "email",
+					host: smtp.host ?? "",
+					port: smtp.port ?? 587,
+					secure: smtp.secure ?? false,
+					user: smtp.user ?? "",
+					from: smtp.from ?? "",
+				},
+				secret: smtp.pass ? { password: smtp.pass } : undefined,
+			});
+		}
+	}
+
+	if (sms?.accessKeyId && sms.accessKeySecret) {
+		const channel = await getChannelByCode(SYSTEM_CHANNEL_CODES.sms);
+		if (channel) {
+			const existingTemplates =
+				"templates" in channel.config ? channel.config.templates : [];
+			await updateChannel(channel.id, {
+				name: channel.name,
+				type: "sms",
+				enabled: Boolean(sms.signName && sms.templateCode),
+				config: {
+					type: "sms",
+					signName: sms.signName ?? "",
+					templates: sms.templateCode
+						? [
+								{
+									code: "verify-code",
+									templateId: sms.templateCode,
+									variableKeys: ["code"],
+									signName: sms.signName,
+									description: "验证码短信模板",
+								},
+							]
+						: existingTemplates,
+				},
+				secret: {
+					accessKeyId: sms.accessKeyId,
+					accessKeySecret: sms.accessKeySecret,
+				},
+			});
+		}
+	}
 }

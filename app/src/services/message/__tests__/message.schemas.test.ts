@@ -6,7 +6,6 @@ import {
 	adminMessageListSchema,
 	messageIdSchema,
 	messageListSchema,
-	notifyChannelsSchema,
 	searchRecipientsSchema,
 	sendMessageSchema,
 } from "../message.schemas";
@@ -107,26 +106,5 @@ describe("searchRecipientsSchema", () => {
 
 	it("缺少 userType 校验失败", () => {
 		expect(searchRecipientsSchema.safeParse({}).success).toBe(false);
-	});
-});
-
-describe("notifyChannelsSchema", () => {
-	it("空配置通过校验", () => {
-		expect(notifyChannelsSchema.safeParse({}).success).toBe(true);
-	});
-
-	it("合法渠道配置通过校验", () => {
-		expect(
-			notifyChannelsSchema.safeParse({
-				email: { enabled: true, value: "a@b.com" },
-				feishu: { enabled: true, value: "https://open.feishu.cn/hook/x" },
-			}).success,
-		).toBe(true);
-	});
-
-	it("渠道缺少 enabled 时按停用兜底通过校验", () => {
-		expect(
-			notifyChannelsSchema.safeParse({ email: { value: "a@b.com" } }).success,
-		).toBe(true);
 	});
 });

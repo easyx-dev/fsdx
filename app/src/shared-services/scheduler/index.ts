@@ -8,6 +8,33 @@ import { CronJob, CronTime } from "cron";
 import { logger } from "#/shared-services/logger";
 
 /** 任务定义 */
+/** 任务失败回调：由宿主注入（shared-services 不反向引用 services，接线在 bootstrap） */
+export type TaskErrorHandler = (info: {
+	taskName: string;
+	error: string;
+	durationMs: number;
+}) => void;
+
+let taskErrorHandler: TaskErrorHandler | undefined;
+
+/** 注入任务失败回调（幂等覆盖） */
+export function setTaskErrorHandler(handler: TaskErrorHandler): void {
+	taskErrorHandler = handler;
+}
+
+/** 触发任务失败回调（内部使用） */
+function notifyTaskError(info: {
+	taskName: string;
+	error: string;
+	durationMs: number;
+}): void {
+	try {
+		taskErrorHandler?.(info);
+	} catch {
+		// 回调自身出错不得影响调度器
+	}
+}
+
 export interface ScheduledTask {
 	/** 任务名称 */
 	name: string;
@@ -62,10 +89,16 @@ export function registerTask(task: ScheduledTask): void {
 					);
 				})
 				.catch((err) => {
+					const durationMs = Date.now() - startedAt;
 					logger.error(
-						{ name: task.name, err, durationMs: Date.now() - startedAt },
+						{ name: task.name, err, durationMs },
 						"定时任务执行失败",
 					);
+					notifyTaskError({
+						taskName: task.name,
+						error: err instanceof Error ? err.message : String(err),
+						durationMs,
+					});
 				});
 		},
 		start: true,

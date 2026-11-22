@@ -58,6 +58,16 @@
   - **运行日志分析**：新增 `services/logs/log-analytics.server.ts` 流式扫描日志文件聚合级别分布、错误率趋势与错误消息聚类 TopN；受扫描行数上限（20 万行）与时间跨度（31 天）双重约束，超限截断并提示；pino 级别与消息归一化抽至 `services/logs/log-parse.ts` 纯函数（`normalizeLogLevel` / `normalizeMessage` / `iterateLogLines`），供日志查询与分析共用。
   - **管理端共享分析组件**：抽 `components/admin/analytics`（懒加载图表 `AnalyticsChart`、KPI 卡 `AnalyticsKpiCards`、排行表 `AnalyticsRanking`、系列调色板），埋点分析页同步复用并删除其局部重复实现。可被衍生项目吸收
 
+- **推送与通知系统：出站通道统一为「渠道 + 策略阶梯 + 投递记录」（[infra]）**：此前邮件、短信、站内信附带外发散落在 `shared-services/{mail,sms,notify}` 三处，配置在系统配置表、外发目标由每个用户自填、失败只落一行日志且无记录可查。改造为三段式：`services/push`（投递引擎）+ `services/notify`（编排）+ `services/message`（站内信，不依赖 push）。可被衍生项目吸收
+  - **四张表**：`push_channel`（邮件 / 短信 / 钉钉·企微·飞书机器人 / 自定义 HTTP，含凭据与协议配置）、`push_policy`（场景 → **渠道阶梯**：组内并行、组间降级）、`push_template`（本地 `{{变量}}` 模板）、`push_delivery`（单条「渠道 × 接收人」投递尝试，`batch_id` 串链路、`error_kind` 归因、终态保留 30 天）
+  - **失败处置**：可重试归因（`timeout` / `network` / `http_5xx`）按 `min(60s × 2^(n-1), 30min)` 退避、默认 5 次后转 `dead`；不可重试归因（`auth` / `config` / `http_4xx`）直接终态，避免拿错凭据反复重试。抢占用带条件的 `UPDATE ... RETURNING`，并发重试不会重复发送
+  - **适配器契约**：只返回结构化结果 `{ ok, errorKind, httpStatus, responseBody }`，不写库、不打指标；指标（投递数 / 耗时 / 失败归因 / 排队时长 / 运维通知结果）集中在 `push-dispatch.server.ts` 一处埋点，新增渠道不会漏埋
+  - **编排与兜底**：`notify()` 先写站内信（必达）再按用户档案邮箱外发；`alertOnFailure` / `silenceWindowSeconds` / `stages` 三个策略字段都有运行时消费方（失败告警在投递转终态时按策略决定，测试发送恒不告警，静默窗口读策略配置）；短信验证码走独立的 `sms-verify-code` 场景；`notifyOps()` 带静默窗口聚合、站内信兜底（发给持有 `push:ops` 的管理员）、恒带一条端点接收人（策略里配了群机器人即收到），**永不抛错且防递归**（`ops-default` 的失败告警强制关闭）；`sf-error-logger` 的系统异常与 `scheduler` 的任务失败（新增 `setTaskErrorHandler` 注入点，接线在 bootstrap）均外流运维告警
+  - **管理端四页**：`/admin/push/{channels,policies,templates,deliveries}`（权限码 `push:view` / `push:channel` / `push:policy` / `push:template` / `push:delivery` / `push:ops`）：渠道含短信多模板子表与测试发送、策略按「组」编辑阶梯并标注停用渠道、投递页带 24h 成功率与积压统计 + 批次链路详情 + 手动重发
+  - **预置数据**：`default-email` / `default-sms` 渠道（凭据为空、默认停用）、`email-verify-code` / `notification-default` / `ops-default` 三条策略、验证码与运维两套邮件模板；`bootstrap` 幂等播种（不覆盖运维改动），启动时对「验证码场景无可用渠道」显式告警
+  - **暴露面收口**：渠道凭据明文入库且在管理端回显原文（核对与修正凭据不必删渠道重建），暴露面靠鉴权收口——推送模块 SFn 全量经 `adminPermGuard`/`adminAuthGuard`，新增 `__tests__/push-guard.test.ts` 机械守门（不允许未加 guard 的接口、SFn 与 middleware 数量必须对齐）；接收地址在管理端按原值展示、日志与客户端侧脱敏
+  - **观测边界**：投递记录存原始接收地址（重试与重发需要），**管理端界面按原值展示**（运维核对收件人）；pino 日志与客户端侧输出按新增 `utils/mask.ts` 脱敏；端点接收人记 `channel:{code}` 不落 URL
+
 - **通知多渠道下发 + 每用户渠道配置（[infra]）**：站内信（`message` 表）为恒定义必达的主渠道，外发渠道 email / 飞书 / 企微 / 钉钉 / 通用 webhook 作为可插拔切面，由**单个全局总闸** `notify_enabled`（系统配置，默认关闭）与**每用户配置** `user_config.notify_channels`（启用 + 目标地址）双重驱动；短信渠道仅预留适配器接口（`sendChannelSms` 占位）。新增 `shared-services/notify`（webhook 按 variant 生成 payload/签名、邮件复用 mail）、`services/user-config`（通用 jsonb 配置存取）与 `user_config` 表；通知域多态引用统一命名 `user_type/user_id`，消息类型收敛至 `constants/message-types.ts`（清理死类型 `ppt`）。管理端与客户端各提供「通知渠道设置」UI。
 
 - **事件分析升级为交互式分析工作台（[infra]）**：管理端 `/admin/track/analytics` 由静态趋势/饼图升级为交互式分析工作台——筛选区支持事件多选对比、指标切换（次数/用户数）、维度拆解（元属性白名单）、周期对比（环比/同比）、周粒度；新增事件明细排行表（次数/用户数/占比，点击下钻趋势）、用户属性与来源分布（设备类型/来源/操作系统/浏览器）、KPI 卡带周期涨跌。服务端 `getTrackAnalytics` 收敛趋势/排行/维度/KPI 聚合（空桶补零对齐、维度白名单防注入、按业务时区口径对齐），事件查询拆至 `track.events.ts`；图表经 `analytics-chart` 懒加载拆分 chunk；新增 `buildTrendConfig` 纯函数与单测。可被衍生项目吸收
@@ -438,6 +448,12 @@
   - 均为既存传递依赖问题，非本轮依赖升级引入；后续如需处置，可用 `pnpm-workspace.yaml` 的 `overrides` 统一提升（其中 `postcss-selector-parser` 跨 major 6→7，需单独评估）。
 
 ### Breaking Changes
+
+- **⚠️ 通知外发链路的破坏性替换（[infra]）**：升级后必须重新配置渠道，否则验证码与找回密码不可用
+  - **删除 12 个系统配置项**：`smtp_host` / `smtp_port` / `smtp_secure` / `smtp_user` / `smtp_pass` / `smtp_from` / `sms_provider` / `sms_aliyun_access_key_id` / `sms_aliyun_access_key_secret` / `sms_aliyun_sign_name` / `sms_aliyun_template_code` / `notify_enabled`（迁移内附带一次性 `DELETE`）；新增 `ops_notify_recipients`
+  - **删除表与模块**：`user_config` 表（唯一内容 `notify_channels` 随之消失）、`services/user-config`、`shared-services/{mail,sms,notify}`、前台「通知渠道设置」组件与管理端同名弹窗；用户级自填 webhook / 机器人端点**能力一并取消**（端点属渠道，须由管理员在渠道管理配置，避免服务端主动请求用户可控 URL 的 SSRF 面）
+  - **`message.type` → `message.category`**：迁移按 rename 处理，取值收敛为 `system` / `notification` / `ops`；`constants/message-types.ts` 更名 `constants/message-categories.ts`
+  - **升级动作**：登录后到「推送 → 渠道管理」填写 SMTP（与短信，如需要）并启用渠道；`user_config` 里的历史外发端点配置不迁移
 
 - ⚠️ **`/api/ai-chat` 协议变更与两个外部包大版本升级（[infra]）**：`/api/ai-chat` 由 TanStack AI AG-UI SSE 改为 OpenAI Chat Completions 兼容（入参 `{ messages, stream }`，出参厂商原始 SSE + `[DONE]`；厂商经 `?providerId=` 透传），下游若有自定义消费方需同步改造；`@easyx/ai-rich-editor` 升至 2.x（`endpointUrl` / `requestMeta` / `config.notify` → `chat` / 顶层 `onNotify`）、`@easyx/image-toolkit` 升至 1.x（`ImageEditorModal` 移除，改为宿主弹窗 + `ImageEditor`）。
 

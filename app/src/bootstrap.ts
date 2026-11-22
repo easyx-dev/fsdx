@@ -3,6 +3,13 @@
  */
 
 import { runMigrations } from "#/db/migrate";
+import { notifyOps } from "#/services/notify/notify-ops.server";
+import { PUSH_DELIVERY } from "#/services/push/push.constants";
+import { setPushHooks } from "#/services/push/push.server";
+import {
+	checkPushHealth,
+	ensurePushPresets,
+} from "#/services/push/push-config.server";
 import { registerAllTasks } from "#/services/tasks/tasks.server";
 import {
 	ensurePresetEvents,
@@ -18,6 +25,7 @@ import {
 import { ensurePresetTranslations } from "#/shared-services/i18n/i18n.seed";
 import { logger } from "#/shared-services/logger";
 import { flushOperationLogs } from "#/shared-services/operation-log/operation-log.server";
+import { setTaskErrorHandler } from "#/shared-services/scheduler";
 
 /** 优雅关闭超时时间（毫秒），防止缓冲刷入挂起导致进程无法退出 */
 const GRACEFUL_SHUTDOWN_TIMEOUT = 10_000;
@@ -34,6 +42,7 @@ export async function bootstrap() {
 			ensurePresetDicts(),
 			ensureSeedDicts(),
 			ensurePresetConfigs(),
+			ensurePushPresets(),
 		]);
 	} catch (err) {
 		logger.error({ err }, "预置字典 / 业务字典播种 / 系统配置初始化失败");
@@ -49,6 +58,38 @@ export async function bootstrap() {
 		.catch((err) => {
 			logger.error({ err }, "预置元事件/元属性或缓存加载失败");
 		});
+
+	// 推送：失败外流运维告警（运维策略自身失败不再递归告警，见 docs/push-system.md）
+	setPushHooks({
+		onDeliveryDead: (info) => {
+			void notifyOps({
+				eventKey: PUSH_DELIVERY.CHANNEL_FAILED_EVENT,
+				title: "推送渠道投递失败",
+				content: `渠道：${info.channelCode}（${info.channelType}）\n场景：${info.scene}\n归因：${info.errorKind ?? "unknown"}\n错误：${info.error ?? "—"}`,
+			});
+		},
+		onSceneExhausted: (info) => {
+			void notifyOps({
+				eventKey: `${PUSH_DELIVERY.SCENE_EXHAUSTED_EVENT_PREFIX}:${info.scene}`,
+				title: "推送场景全部渠道失败",
+				content: `场景：${info.scene}\n接收人：${info.recipient}\n该接收人在整条渠道阶梯上都未投递成功`,
+			});
+		},
+	});
+
+	// 定时任务失败外流运维告警（scheduler 属 shared-services，不能反向引用 services，故在此接线）
+	setTaskErrorHandler((info) => {
+		void notifyOps({
+			eventKey: "task.failed",
+			title: "定时任务执行失败",
+			content: `任务：${info.taskName}\n耗时：${info.durationMs}ms\n错误：${info.error}`,
+		});
+	});
+
+	// 关键场景健康检查：没有可用渠道时会在用户点「获取验证码」时静默失败，必须让它显形
+	void checkPushHealth().catch((err) => {
+		logger.error({ err }, "推送健康检查失败");
+	});
 
 	// 注册定时任务
 	registerAllTasks();

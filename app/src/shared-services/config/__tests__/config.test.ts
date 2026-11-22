@@ -315,34 +315,6 @@ describe("敏感配置", () => {
 		expect(mockDb.update).not.toHaveBeenCalled();
 	});
 
-	it("已存在且值为空的敏感预置项补上 isSecret 标记", async () => {
-		const setMock = vi.fn((_data: Record<string, unknown>) => ({
-			where: vi.fn(),
-		}));
-		mockDb.update.mockReturnValue({ set: setMock } as any);
-		mockRows.mockReset().mockResolvedValue([
-			{
-				id: "c-1",
-				key: "smtp_pass",
-				value: "",
-				deletedAt: null,
-				clientVisible: false,
-				isSecret: false,
-				valueType: "input",
-				groupName: "邮件设置",
-				description: "SMTP 密码",
-			},
-		]);
-
-		await ensurePresetConfigs();
-
-		expect(
-			setMock.mock.calls.some(
-				([payload]) => (payload as { isSecret?: boolean }).isSecret === true,
-			),
-		).toBe(true);
-	});
-
 	it("已存在且值为明文的预置项不自动转敏感", async () => {
 		const setMock = vi.fn((_data: Record<string, unknown>) => ({
 			where: vi.fn(),

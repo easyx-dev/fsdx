@@ -8,17 +8,15 @@ vi.mock("#/shared-services/logger", () => ({
 	logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 
-const { mockSendCaptchaMail } = vi.hoisted(() => ({
-	mockSendCaptchaMail: vi.fn(),
-}));
-vi.mock("#/shared-services/mail", () => ({
-	sendCaptchaMail: mockSendCaptchaMail,
-}));
+const { mockPushSend } = vi.hoisted(() => ({ mockPushSend: vi.fn() }));
+vi.mock("#/services/push/push.server", () => ({ send: mockPushSend }));
 
-const { mockSendSms } = vi.hoisted(() => ({
-	mockSendSms: vi.fn(),
+const { mockGetConfig } = vi.hoisted(() => ({
+	mockGetConfig: vi.fn().mockResolvedValue(""),
 }));
-vi.mock("#/shared-services/sms", () => ({ sendSms: mockSendSms }));
+vi.mock("#/shared-services/config/config.server", () => ({
+	getConfig: mockGetConfig,
+}));
 
 const { mockCreateCaptcha } = vi.hoisted(() => ({
 	mockCreateCaptcha: vi.fn(),
@@ -73,17 +71,34 @@ beforeEach(() => {
 	clearRateLimits();
 });
 
-describe("sendCaptcha", () => {
-	beforeEach(() => vi.clearAllMocks());
+describe("sendCaptcha（邮箱）", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockGetConfig.mockResolvedValue("测试站点");
+	});
 
-	it("首次发送成功", async () => {
+	it("首次发送成功：走 email-verify-code 场景并带验证码模板变量", async () => {
 		mockRows.mockResolvedValue([]);
-		mockSendCaptchaMail.mockResolvedValue(true);
+		mockPushSend.mockResolvedValue({ delivered: 1, failed: 0, skipped: 0 });
 
 		const result = await sendCaptcha("email", "user@test.com");
+
 		expect(result.success).toBe(true);
 		expect(result.message).toBe("验证码已发送");
 		expect(mockDb.insert).toHaveBeenCalled();
+		const sent = mockPushSend.mock.calls[0][0] as {
+			scene: string;
+			recipients: { kind: string; address: string }[];
+			variables: Record<string, string>;
+			templateCode: string;
+		};
+		expect(sent.scene).toBe("email-verify-code");
+		expect(sent.recipients).toEqual([
+			{ kind: "email", address: "user@test.com" },
+		]);
+		expect(sent.templateCode).toBe("verify-code-email");
+		expect(sent.variables.code).toMatch(/^\d{6}$/);
+		expect(sent.variables.site_name).toBe("测试站点");
 	});
 
 	it("60 秒内重复发送被拦截", async () => {
@@ -94,13 +109,78 @@ describe("sendCaptcha", () => {
 		expect(result.message).toBe("发送过于频繁，请稍后再试");
 	});
 
-	it("邮件发送失败返回 false", async () => {
+	it("投递未成功时返回失败文案（含渠道配置提示）", async () => {
 		mockRows.mockResolvedValue([]);
-		mockSendCaptchaMail.mockResolvedValue(false);
+		mockPushSend.mockResolvedValue({ delivered: 0, failed: 0, skipped: 1 });
 
 		const result = await sendCaptcha("email", "user@test.com");
+
 		expect(result.success).toBe(false);
-		expect(result.message).toBe("邮件发送失败");
+		expect(result.message).toContain("邮件发送失败");
+	});
+
+	it("同一 IP 超出每小时配额后被拦截，且不再落库与发信", async () => {
+		mockRows.mockResolvedValue([]);
+		mockPushSend.mockResolvedValue({ delivered: 1, failed: 0, skipped: 0 });
+		const ip = "203.0.113.9";
+
+		for (let i = 0; i < CAPTCHA_SEND_IP_LIMIT.PER_HOUR; i++) {
+			const ok = await sendCaptcha("email", `u${i}@test.com`, { ip });
+			expect(ok.success).toBe(true);
+		}
+		mockDb.insert.mockClear();
+		mockPushSend.mockClear();
+
+		const denied = await sendCaptcha("email", "last@test.com", { ip });
+
+		expect(denied.success).toBe(false);
+		expect(denied.message).toBe("请求过于频繁，请稍后再试");
+		expect(mockDb.insert).not.toHaveBeenCalled();
+		expect(mockPushSend).not.toHaveBeenCalled();
+	});
+
+	it("目标维度已拦截时不占用 IP 配额", async () => {
+		mockRows.mockResolvedValue([{ id: "recent" }]);
+		const ip = "203.0.113.10";
+
+		for (let i = 0; i < CAPTCHA_SEND_IP_LIMIT.PER_HOUR; i++) {
+			await sendCaptcha("email", "same@test.com", { ip });
+		}
+
+		mockRows.mockResolvedValue([]);
+		mockPushSend.mockResolvedValue({ delivered: 1, failed: 0, skipped: 0 });
+		const result = await sendCaptcha("email", "fresh@test.com", { ip });
+		expect(result.success).toBe(true);
+	});
+});
+
+describe("sendCaptcha（短信路径）", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	it("短信发送成功返回成功", async () => {
+		mockRows.mockResolvedValue([]);
+		mockPushSend.mockResolvedValue({ delivered: 1, failed: 0, skipped: 0 });
+
+		const result = await sendCaptcha("sms", "13800138000");
+
+		expect(result.success).toBe(true);
+		expect(mockDb.insert).toHaveBeenCalled();
+		const sent = mockPushSend.mock.calls[0][0] as {
+			recipients: { kind: string; address: string }[];
+		};
+		expect(sent.recipients).toEqual([{ kind: "sms", address: "13800138000" }]);
+	});
+
+	it("投递失败时返回失败文案", async () => {
+		mockRows.mockResolvedValue([]);
+		mockPushSend.mockResolvedValue({ delivered: 0, failed: 1, skipped: 0 });
+
+		const result = await sendCaptcha("sms", "13800138000");
+
+		expect(result.success).toBe(false);
+		expect(result.message).toContain("短信发送失败");
 	});
 });
 
@@ -192,69 +272,6 @@ describe("verifyCaptchaForUser", () => {
 
 		expect(result).toEqual({ ok: false, message: CAPTCHA_LOCKED_MESSAGE });
 		expect(mockDb.select).not.toHaveBeenCalled();
-	});
-});
-
-describe("sendCaptcha 的 IP 配额", () => {
-	beforeEach(() => vi.clearAllMocks());
-
-	it("同一 IP 超出每小时配额后被拦截，且不再落库与发信", async () => {
-		mockRows.mockResolvedValue([]);
-		mockSendCaptchaMail.mockResolvedValue(true);
-		const ip = "203.0.113.9";
-
-		for (let i = 0; i < CAPTCHA_SEND_IP_LIMIT.PER_HOUR; i++) {
-			const ok = await sendCaptcha("email", `u${i}@test.com`, { ip });
-			expect(ok.success).toBe(true);
-		}
-		mockDb.insert.mockClear();
-		mockSendCaptchaMail.mockClear();
-
-		const denied = await sendCaptcha("email", "last@test.com", { ip });
-
-		expect(denied.success).toBe(false);
-		expect(denied.message).toBe("请求过于频繁，请稍后再试");
-		expect(mockDb.insert).not.toHaveBeenCalled();
-		expect(mockSendCaptchaMail).not.toHaveBeenCalled();
-	});
-
-	it("目标维度已拦截时不占用 IP 配额", async () => {
-		// 库里已有 60 秒内的记录 → 直接回「发送过于频繁」，不进配额判定
-		mockRows.mockResolvedValue([{ id: "recent" }]);
-		const ip = "203.0.113.10";
-
-		for (let i = 0; i < CAPTCHA_SEND_IP_LIMIT.PER_HOUR; i++) {
-			await sendCaptcha("email", "same@test.com", { ip });
-		}
-
-		mockRows.mockResolvedValue([]);
-		const result = await sendCaptcha("email", "fresh@test.com", { ip });
-		expect(result.success).toBe(true);
-	});
-});
-
-describe("sendCaptcha（短信路径）", () => {
-	beforeEach(() => vi.clearAllMocks());
-
-	it("短信发送成功返回成功", async () => {
-		mockRows.mockResolvedValue([]);
-		mockSendSms.mockResolvedValue(undefined);
-
-		const result = await sendCaptcha("sms", "13800138000");
-
-		expect(result.success).toBe(true);
-		expect(mockSendSms).toHaveBeenCalledTimes(1);
-		expect(mockDb.insert).toHaveBeenCalled();
-	});
-
-	it("短信发送抛错时返回失败并带出错误信息", async () => {
-		mockRows.mockResolvedValue([]);
-		mockSendSms.mockRejectedValue(new Error("短信通道异常"));
-
-		const result = await sendCaptcha("sms", "13800138000");
-
-		expect(result.success).toBe(false);
-		expect(result.message).toBe("短信通道异常");
 	});
 });
 

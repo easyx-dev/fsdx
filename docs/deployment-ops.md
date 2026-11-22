@@ -87,7 +87,7 @@ TanStack Start SSR / Server Functions
 
 > 连接池参数在 `src/db/index.ts` 中读取，postgres 驱动默认值见 [node-postgres 文档](https://node-postgres.com/features/pool)。
 
-SMTP 邮件配置存储于系统配置表，通过 `/admin/config` 页面管理。
+邮件 / 短信的传输配置**不在系统配置表**，而在「推送 → 渠道管理」（`push_channel`），凭据明文入库（见 [push-system](push-system.md) DR-1）——部署后必须先在渠道管理填写 SMTP（与短信，如需要）并启用渠道，否则注册验证码与找回密码不可用；启动日志有健康检查告警。运维告警收件邮箱在 `/admin/config` 的 `ops_notify_recipients`。
 
 > **敏感系统配置加密**：`system_config` 的敏感项（`is_secret`）以 AES-256-GCM 密文入库，读取时解密、管理端列表脱敏、不参与客户端可见配置下发，导出备份也不携带原文。主密钥由 `CONFIG_ENCRYPTION_KEY` 提供，**密钥丢失后已加密的敏感配置无法解密恢复，须妥善备份**；未配置主密钥时读取敏感项会报错（不影响进程启动）。生产 compose 透传需在部署子仓库（fsdx-deploy）同步。
 
@@ -231,7 +231,8 @@ process.on("SIGQUIT", gracefulShutdown);
 
 - **架构假设单实例**：内存缓存、埋点频控、`BatchWriter` 缓冲、本地文件存储、cron 定时任务均为进程内/本机实现，多实例部署会导致缓存不一致、定时任务重复执行、埋点缓冲各实例分散。
 - **崩溃丢数据窗口**：埋点事件与操作日志的 `BatchWriter` 缓冲（5 秒 / 100 条窗口）在进程被 kill -9 或崩溃时丢失；优雅关闭（SIGTERM/SIGINT/SIGQUIT）会强制刷新。
-- **fire-and-forget 通知不持久**：邮件 / 短信 / AI 翻译为触发即忘，无持久队列，进程退出即丢失未完成的发送任务。
+- **推送重试与静默窗口在进程内**：推送投递的退避重试与运维告警的静默窗口都跑在本进程里（`push_delivery` 记录让重试可跨重启续跑，静默窗口不可）；AI 翻译等 fire-and-forget 调用进程退出即丢失。
+- **推送凭据明文**：`push_channel.secret` 为明文（内部系统运维需核对），**库文件与备份按机密对待**。
 - **限流计数与 IP 获取**：验证码的 IP 维度限流计在进程内存（重启归零），且取 IP 依赖上游头——反代必须显式覆写 `X-Real-IP`（nginx：`proxy_set_header X-Real-IP $remote_addr;`），否则客户端可自带该头绕过限流；取不到 IP 时应用按小时节流告警一次，不静默放行。
 - **扩容路径**：真正横向扩容前需先外部化状态——Redis 承载缓存与分布式限流、消息队列承载埋点/任务投递、对象存储承载文件、集中式日志。
 
@@ -254,7 +255,7 @@ initSystem() 在事务中执行:
     ├── 再次校验 is_root (防并发)
     ├── INSERT role (超级管理员, permissions: ["**"])
     ├── INSERT admin_user (is_root=true)
-    └── INSERT system_config (站点名、SMTP、AI)
+    └── INSERT system_config (站点名、AI) + UPDATE push_channel (SMTP/短信凭据)
     ↓
 刷新配置缓存 → 跳转 /admin/login
 ```

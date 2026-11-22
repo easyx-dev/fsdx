@@ -8,6 +8,15 @@ vi.mock("#/shared-services/logger", () => ({
 	logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
 
+const { mockGetChannelByCode, mockUpdateChannel } = vi.hoisted(() => ({
+	mockGetChannelByCode: vi.fn(),
+	mockUpdateChannel: vi.fn(),
+}));
+vi.mock("#/services/push/push-config.server", () => ({
+	getChannelByCode: mockGetChannelByCode,
+	updateChannel: mockUpdateChannel,
+}));
+
 vi.mock("#/shared-services/config/config.server", () => ({
 	upsertConfig: vi.fn(),
 	loadConfigCache: vi.fn(),
@@ -177,182 +186,6 @@ describe("initSystem", () => {
 		expect(siteNameCalls).toHaveLength(0);
 	});
 
-	it("传入 SMTP 配置时写入对应配置项", async () => {
-		const { upsertConfig } = await import(
-			"#/shared-services/config/config.server"
-		);
-
-		mockDb.transaction.mockImplementation(async (cb: CallableFunction) => {
-			const { tx, txRows } = mockTx();
-			txRows.mockReset().mockResolvedValue([]);
-			tx.insert = mockInsertReturning({
-				id: "role-1",
-				name: "超级管理员",
-				slug: "super-admin",
-			});
-			return cb(tx);
-		});
-
-		const inputWithSmtp = {
-			admin: {
-				username: "admin",
-				password: "test123",
-				email: "admin@test.com",
-			},
-			smtp: {
-				host: "smtp.example.com",
-				port: 587,
-				secure: true,
-				user: "user@example.com",
-				pass: "secret",
-				from: "noreply@example.com",
-			},
-		};
-		await initSystem(inputWithSmtp);
-
-		expect(upsertConfig).toHaveBeenCalledWith(
-			"smtp_host",
-			"smtp.example.com",
-			expect.any(String),
-			"input",
-			"邮件设置",
-		);
-		expect(upsertConfig).toHaveBeenCalledWith(
-			"smtp_port",
-			"587",
-			expect.any(String),
-			"number",
-			"邮件设置",
-		);
-		expect(upsertConfig).toHaveBeenCalledWith(
-			"smtp_secure",
-			"true",
-			expect.any(String),
-			"boolean",
-			"邮件设置",
-		);
-		expect(upsertConfig).toHaveBeenCalledWith(
-			"smtp_user",
-			"user@example.com",
-			expect.any(String),
-			"input",
-			"邮件设置",
-		);
-		expect(upsertConfig).toHaveBeenCalledWith(
-			"smtp_pass",
-			"secret",
-			expect.any(String),
-			"input",
-			"邮件设置",
-		);
-		expect(upsertConfig).toHaveBeenCalledWith(
-			"smtp_from",
-			"noreply@example.com",
-			expect.any(String),
-			"input",
-			"邮件设置",
-		);
-	});
-
-	it("SMTP 配置中 secure 为 false 时写入 'false' 字符串", async () => {
-		const { upsertConfig } = await import(
-			"#/shared-services/config/config.server"
-		);
-
-		mockDb.transaction.mockImplementation(async (cb: CallableFunction) => {
-			const { tx, txRows } = mockTx();
-			txRows.mockReset().mockResolvedValue([]);
-			tx.insert = mockInsertReturning({
-				id: "role-1",
-				name: "超级管理员",
-				slug: "super-admin",
-			});
-			return cb(tx);
-		});
-
-		const inputWithSmtp = {
-			admin: {
-				username: "admin",
-				password: "test123",
-				email: "admin@test.com",
-			},
-			smtp: { host: "smtp.example.com", secure: false },
-		};
-		await initSystem(inputWithSmtp);
-
-		expect(upsertConfig).toHaveBeenCalledWith(
-			"smtp_secure",
-			"false",
-			expect.any(String),
-			"boolean",
-			"邮件设置",
-		);
-	});
-
-	it("SMTP 配置中的可选字段为空时不写入对应配置", async () => {
-		const { upsertConfig } = await import(
-			"#/shared-services/config/config.server"
-		);
-
-		mockDb.transaction.mockImplementation(async (cb: CallableFunction) => {
-			const { tx, txRows } = mockTx();
-			txRows.mockReset().mockResolvedValue([]);
-			tx.insert = mockInsertReturning({
-				id: "role-1",
-				name: "超级管理员",
-				slug: "super-admin",
-			});
-			return cb(tx);
-		});
-
-		const inputWithSmtp = {
-			admin: {
-				username: "admin",
-				password: "test123",
-				email: "admin@test.com",
-			},
-			smtp: { host: "smtp.example.com" },
-		};
-		await initSystem(inputWithSmtp);
-
-		expect(upsertConfig).toHaveBeenCalledWith(
-			"smtp_host",
-			"smtp.example.com",
-			expect.any(String),
-			"input",
-			"邮件设置",
-		);
-		// secure 始终会写入（因为 smtp 对象存在就会走 smtp.secure 分支）
-		expect(upsertConfig).toHaveBeenCalledWith(
-			"smtp_secure",
-			"false",
-			expect.any(String),
-			"boolean",
-			"邮件设置",
-		);
-		// 未传入的字段不应被调用
-		expect(upsertConfig).not.toHaveBeenCalledWith(
-			"smtp_port",
-			expect.any(String),
-			expect.any(String),
-		);
-		expect(upsertConfig).not.toHaveBeenCalledWith(
-			"smtp_user",
-			expect.any(String),
-			expect.any(String),
-		);
-		expect(upsertConfig).not.toHaveBeenCalledWith(
-			"smtp_pass",
-			expect.any(String),
-			expect.any(String),
-		);
-		expect(upsertConfig).not.toHaveBeenCalledWith(
-			"smtp_from",
-			expect.any(String),
-			expect.any(String),
-		);
-	});
-
 	it("初始化成功后重新加载配置缓存", async () => {
 		const { loadConfigCache } = await import(
 			"#/shared-services/config/config.server"
@@ -371,5 +204,147 @@ describe("initSystem", () => {
 
 		await initSystem(validInput);
 		expect(loadConfigCache).toHaveBeenCalled();
+	});
+	it("传入 SMTP 配置时写入默认邮件渠道并启用", async () => {
+		mockGetChannelByCode.mockResolvedValue({
+			id: "ch-email",
+			name: "默认邮件通道",
+			config: { type: "email" },
+		});
+		mockUpdateChannel.mockResolvedValue(undefined);
+
+		mockDb.transaction.mockImplementation(async (cb: CallableFunction) => {
+			const { tx, txRows } = mockTx();
+			txRows.mockReset().mockResolvedValue([]);
+			tx.insert = mockInsertReturning({
+				id: "role-1",
+				name: "超级管理员",
+				slug: "super-admin",
+			});
+			return cb(tx);
+		});
+
+		await initSystem({
+			admin: {
+				username: "admin",
+				password: "test123",
+				email: "admin@test.com",
+			},
+			smtp: {
+				host: "smtp.example.com",
+				port: 587,
+				secure: true,
+				user: "user@example.com",
+				pass: "secret",
+				from: "noreply@example.com",
+			},
+		});
+
+		expect(mockGetChannelByCode).toHaveBeenCalledWith("default-email");
+		const [channelId, payload] = mockUpdateChannel.mock.calls[0] as [
+			string,
+			Record<string, unknown>,
+		];
+		expect(channelId).toBe("ch-email");
+		expect(payload.enabled).toBe(true);
+		expect(payload.config).toMatchObject({
+			type: "email",
+			host: "smtp.example.com",
+			port: 587,
+			secure: true,
+			from: "noreply@example.com",
+		});
+		expect(payload.secret).toEqual({ password: "secret" });
+	});
+
+	it("SMTP 配置不全时渠道保持停用（没有发件人就不该启用）", async () => {
+		mockGetChannelByCode.mockResolvedValue({
+			id: "ch-email",
+			name: "默认邮件通道",
+			config: { type: "email" },
+		});
+		mockUpdateChannel.mockResolvedValue(undefined);
+
+		mockDb.transaction.mockImplementation(async (cb: CallableFunction) => {
+			const { tx, txRows } = mockTx();
+			txRows.mockReset().mockResolvedValue([]);
+			tx.insert = mockInsertReturning({
+				id: "role-1",
+				name: "超级管理员",
+				slug: "super-admin",
+			});
+			return cb(tx);
+		});
+
+		await initSystem({
+			admin: {
+				username: "admin",
+				password: "test123",
+				email: "admin@test.com",
+			},
+			smtp: { host: "smtp.example.com" },
+		});
+
+		const [, payload] = mockUpdateChannel.mock.calls[0] as [
+			string,
+			Record<string, unknown>,
+		];
+		expect(payload.enabled).toBe(false);
+	});
+
+	it("传入短信配置时写入默认短信渠道并登记验证码模板", async () => {
+		mockGetChannelByCode.mockResolvedValue({
+			id: "ch-sms",
+			name: "默认短信通道",
+			config: { type: "sms", templates: [] },
+		});
+		mockUpdateChannel.mockResolvedValue(undefined);
+
+		mockDb.transaction.mockImplementation(async (cb: CallableFunction) => {
+			const { tx, txRows } = mockTx();
+			txRows.mockReset().mockResolvedValue([]);
+			tx.insert = mockInsertReturning({
+				id: "role-1",
+				name: "超级管理员",
+				slug: "super-admin",
+			});
+			return cb(tx);
+		});
+
+		await initSystem({
+			admin: {
+				username: "admin",
+				password: "test123",
+				email: "admin@test.com",
+			},
+			sms: {
+				provider: "aliyun",
+				accessKeyId: "LTAI",
+				accessKeySecret: "secret",
+				signName: "签名",
+				templateCode: "SMS_1",
+			},
+		});
+
+		const [channelId, payload] = mockUpdateChannel.mock.calls[0] as [
+			string,
+			Record<string, unknown>,
+		];
+		expect(channelId).toBe("ch-sms");
+		expect(payload.enabled).toBe(true);
+		expect(payload.config).toMatchObject({
+			type: "sms",
+			signName: "签名",
+			templates: [
+				expect.objectContaining({
+					templateId: "SMS_1",
+					variableKeys: ["code"],
+				}),
+			],
+		});
+		expect(payload.secret).toEqual({
+			accessKeyId: "LTAI",
+			accessKeySecret: "secret",
+		});
 	});
 });

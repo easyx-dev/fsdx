@@ -1,7 +1,7 @@
 /**
  * 管理端个人收件箱页面：查看、已读、删除自己的消息
  */
-import { CheckOutlined, SettingOutlined } from "@ant-design/icons";
+import { CheckOutlined } from "@ant-design/icons";
 import { message } from "@fsdx/ui-spa/antd-static";
 import { ProTable } from "@fsdx/ui-spa/table";
 import { createFileRoute } from "@tanstack/react-router";
@@ -19,7 +19,6 @@ import type { MessageRecord } from "#/services/message/message.server";
 import { sfnUnwrap } from "#/utils/sfn-error";
 import { useListQuery } from "#/utils/use-list-query";
 import { messageInboxColumns } from "./-mods/messageInboxColumns";
-import { NotifyChannelSettingsModal } from "./-mods/NotifyChannelSettingsModal";
 
 export const Route = createFileRoute("/admin/_admin/messages/")({
 	component: AdminInboxPage,
@@ -37,7 +36,6 @@ interface InboxFilters {
 function AdminInboxPage() {
 	const initialData = Route.useLoaderData();
 	const [unreadCount, setUnreadCount] = useState(0);
-	const [notifyOpen, setNotifyOpen] = useState(false);
 
 	const list = useListQuery<MessageRecord, InboxFilters>({
 		initial: initialData,
@@ -113,12 +111,6 @@ function AdminInboxPage() {
 			description="查看系统推送给你的通知消息"
 			extra={
 				<>
-					<Button
-						icon={<SettingOutlined />}
-						onClick={() => setNotifyOpen(true)}
-					>
-						通知设置
-					</Button>
 					{unreadCount > 0 && (
 						<Button
 							icon={<CheckOutlined />}
@@ -138,10 +130,6 @@ function AdminInboxPage() {
 				locale={{ emptyText: "暂无消息" }}
 				onChange={list.onTableChange}
 				pagination={list.pagination}
-			/>
-			<NotifyChannelSettingsModal
-				open={notifyOpen}
-				onClose={() => setNotifyOpen(false)}
 			/>
 		</AdminListPage>
 	);

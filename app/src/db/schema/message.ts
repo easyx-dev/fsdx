@@ -9,6 +9,14 @@ import { pk, softDelete, timestamps } from "./columns";
 /** 消息状态 */
 export type MessageStatus = "unread" | "read";
 
+/**
+ * 消息类别：站内信筛选与运维隔离的依据
+ * - system：系统提示（账号、初始化等）
+ * - notification：业务通知（由 notify 编排写入）
+ * - ops：运维告警兜底（持有 push:ops 权限的管理员可见）
+ */
+export type MessageCategory = "system" | "notification" | "ops";
+
 export const message = pgTable(
 	"message",
 	{
@@ -17,7 +25,10 @@ export const message = pgTable(
 		userType: varchar("user_type", { length: 20 }).$type<UserType>().notNull(),
 		title: varchar({ length: 200 }).notNull(),
 		content: text(),
-		type: varchar({ length: 50 }).default("system").notNull(),
+		category: varchar({ length: 20 })
+			.$type<MessageCategory>()
+			.default("system")
+			.notNull(),
 		status: varchar({ length: 20 })
 			.$type<MessageStatus>()
 			.default("unread")

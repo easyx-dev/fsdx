@@ -17,6 +17,7 @@ export const MODULE_COLORS: Record<string, string> = {
 	translation: "magenta",
 	message: "purple",
 	"ai-provider": "geekblue",
+	push: "gold",
 };
 
 /** 动作对应 Tag 颜色 */
@@ -38,6 +39,8 @@ export const ACTION_COLORS: Record<string, string> = {
 	backup_image: "orange",
 	login: "cyan",
 	request: "geekblue",
+	test_send: "cyan",
+	resend: "gold",
 };
 
 /** 模块中文名映射 */
@@ -54,6 +57,7 @@ export const MODULE_LABELS: Record<string, string> = {
 	translation: "翻译",
 	message: "消息",
 	"ai-provider": "AI 厂商",
+	push: "推送",
 };
 
 /** 动作中文名映射 */
@@ -75,4 +79,6 @@ export const ACTION_LABELS: Record<string, string> = {
 	backup_image: "备份原图",
 	login: "登录",
 	request: "外部请求",
+	test_send: "测试发送",
+	resend: "重发",
 };

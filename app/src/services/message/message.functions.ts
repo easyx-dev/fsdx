@@ -1,17 +1,16 @@
 /**
- * 消息 Server Functions：客户端自助 + 管理端个人收件箱 + 管理端消息管理 + 用户通知渠道配置
+ * 消息 Server Functions：客户端自助 + 管理端个人收件箱 + 管理端消息管理
  */
 import { createServerFn } from "@tanstack/react-start";
-import type { UserNotifyChannels } from "#/db/schema";
 import { adminAuthGuard, adminPermGuard } from "#/middleware/admin-auth";
 import { clientAuthGuard } from "#/middleware/client-auth";
 import { ADMIN_PERMISSIONS } from "#/permissions/admin-permissions";
+import { notifyMany } from "#/services/notify/notify.server";
 import { logCrud } from "#/shared-services/operation-log/operation-log.server";
 import {
 	adminMessageListSchema,
 	messageIdSchema,
 	messageListSchema,
-	notifyChannelsSchema,
 	searchRecipientsSchema,
 	sendMessageSchema,
 } from "./message.schemas";
@@ -19,31 +18,12 @@ import {
 	deleteMessage,
 	deleteMessageById,
 	getMessages,
-	getNotifyChannels,
 	getUnreadCount,
 	listMessages,
 	markAllRead,
 	markAsRead,
-	saveNotifyChannels,
 	searchRecipients,
-	sendMessages,
 } from "./message.server";
-
-/** 邮件渠道回填注册邮箱默认值（value 未设置时） */
-function normalizeChannels(
-	channels: UserNotifyChannels,
-	defaultEmail: string,
-): UserNotifyChannels {
-	if (channels.email?.value) return channels;
-	return {
-		...channels,
-		email: {
-			enabled: channels.email?.enabled ?? false,
-			value: defaultEmail,
-			secret: channels.email?.secret,
-		},
-	};
-}
 
 /** 分页查询自己的消息 */
 export const getMyMessagesSFn = createServerFn({ method: "GET" })
@@ -95,25 +75,6 @@ export const deleteMyMessageSFn = createServerFn({ method: "POST" })
 			id: context.userId,
 		});
 		return { success: ok };
-	});
-
-/** 查询自己的通知渠道配置（邮件 value 回填注册邮箱） */
-export const getMyNotifyChannelsSFn = createServerFn({ method: "GET" })
-	.middleware([clientAuthGuard])
-	.handler(async ({ context }) =>
-		normalizeChannels(
-			await getNotifyChannels({ type: "client", id: context.userId }),
-			context.email,
-		),
-	);
-
-/** 保存自己的通知渠道配置 */
-export const saveMyNotifyChannelsSFn = createServerFn({ method: "POST" })
-	.middleware([clientAuthGuard])
-	.validator(notifyChannelsSchema)
-	.handler(async ({ data, context }) => {
-		await saveNotifyChannels({ type: "client", id: context.userId }, data);
-		return { success: true };
 	});
 
 /** 分页查询自己的消息 */
@@ -168,25 +129,6 @@ export const deleteAdminMessageSFn = createServerFn({ method: "POST" })
 		return { success: ok };
 	});
 
-/** 查询管理端自己的通知渠道配置（邮件 value 回填注册邮箱） */
-export const getAdminNotifyChannelsSFn = createServerFn({ method: "GET" })
-	.middleware([adminAuthGuard])
-	.handler(async ({ context }) =>
-		normalizeChannels(
-			await getNotifyChannels({ type: "admin", id: context.user.id }),
-			context.user.email,
-		),
-	);
-
-/** 保存管理端自己的通知渠道配置 */
-export const saveAdminNotifyChannelsSFn = createServerFn({ method: "POST" })
-	.middleware([adminAuthGuard])
-	.validator(notifyChannelsSchema)
-	.handler(async ({ data, context }) => {
-		await saveNotifyChannels({ type: "admin", id: context.user.id }, data);
-		return { success: true };
-	});
-
 /** 全量分页查询所有用户消息 */
 export const listAllMessagesSFn = createServerFn({ method: "GET" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.MESSAGE_VIEW)])
@@ -195,7 +137,7 @@ export const listAllMessagesSFn = createServerFn({ method: "GET" })
 		listMessages({
 			userType: data.userType,
 			status: data.status,
-			type: data.type,
+			category: data.category,
 			keyword: data.keyword,
 			page: data.page,
 			pageSize: data.pageSize,
@@ -207,7 +149,14 @@ export const sendMessageSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.MESSAGE_SEND)])
 	.validator(sendMessageSchema)
 	.handler(async ({ data, context }) => {
-		const count = await sendMessages({ ...data });
+		// 站内信必达 + 按通知策略外发；外发失败不影响站内信，故只回传条数
+		const result = await notifyMany({
+			users: data.userIds.map((id) => ({ type: data.userType, id })),
+			title: data.title,
+			content: data.content,
+			link: data.relatedLink,
+			category: data.category ?? "notification",
+		});
 		logCrud(
 			context.user,
 			"message",
@@ -216,11 +165,13 @@ export const sendMessageSFn = createServerFn({ method: "POST" })
 			{
 				detail: {
 					userType: data.userType,
-					recipientCount: count,
+					recipientCount: result.inbox,
+					delivered: result.delivered,
+					failed: result.failed,
 				},
 			},
 		);
-		return { count };
+		return { count: result.inbox };
 	});
 
 /** 强制删除任意消息 */

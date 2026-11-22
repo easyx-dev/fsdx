@@ -6,6 +6,10 @@ import { and, eq, ilike, inArray, isNull, or } from "drizzle-orm";
 import type { z } from "zod";
 import { db } from "#/db/index";
 import { adminRole, adminUser } from "#/db/schema";
+import {
+	type AdminPermissionDef,
+	hasAdminPermission,
+} from "#/permissions/admin-permissions";
 import { clearAdminUserCache } from "#/services/admin-auth/admin-auth.server";
 import { verifyCaptchaForUser } from "#/services/captcha/captcha.server";
 import { logger } from "#/shared-services/logger";
@@ -158,6 +162,51 @@ export async function getAdminUser(id: string) {
 		.where(and(eq(adminUser.id, id), notDeleted(adminUser.deletedAt)))
 		.limit(1);
 	return record;
+}
+
+/**
+ * 按权限解析管理员收件人（未删除且启用）
+ *
+ * root 管理员视为拥有全部权限（与鉴权路径同语义：其 rolePermissions 恒为 `**`）；
+ * 角色软删除同样过滤，避免已删角色的权限残留继续收告警。
+ */
+export async function listAdminRecipientsByPermission(
+	permission: AdminPermissionDef,
+): Promise<{ id: string; email: string }[]> {
+	const admins = await db
+		.select({
+			id: adminUser.id,
+			email: adminUser.email,
+			isRoot: adminUser.isRoot,
+			adminRoleIds: adminUser.adminRoleIds,
+		})
+		.from(adminUser)
+		.where(and(isNull(adminUser.deletedAt), eq(adminUser.status, "active")));
+
+	const roleIds = [...new Set(admins.flatMap((a) => a.adminRoleIds))];
+	const roles =
+		roleIds.length === 0
+			? []
+			: await db
+					.select({ id: adminRole.id, permissions: adminRole.permissions })
+					.from(adminRole)
+					.where(
+						and(inArray(adminRole.id, roleIds), isNull(adminRole.deletedAt)),
+					);
+
+	const permissionsByRole = new Map(
+		roles.map((role) => [role.id, (role.permissions as string[]) ?? []]),
+	);
+
+	return admins
+		.filter((admin) => {
+			if (admin.isRoot) return true;
+			const permissions = admin.adminRoleIds.flatMap(
+				(id) => permissionsByRole.get(id) ?? [],
+			);
+			return hasAdminPermission(permissions, permission);
+		})
+		.map((admin) => ({ id: admin.id, email: admin.email }));
 }
 
 export async function createAdminUser(input: CreateAdminUserInput) {

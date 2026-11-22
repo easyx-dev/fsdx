@@ -6,9 +6,13 @@ import { randomInt, randomUUID } from "node:crypto";
 import { and, desc, eq, gt, lt } from "drizzle-orm";
 import { db } from "#/db/index";
 import { captchaCode } from "#/db/schema";
+import {
+	PUSH_SCENES,
+	SYSTEM_TEMPLATE_CODES,
+} from "#/services/push/push.constants";
+import { send } from "#/services/push/push.server";
+import { getConfig } from "#/shared-services/config/config.server";
 import { logger } from "#/shared-services/logger";
-import { sendCaptchaMail } from "#/shared-services/mail";
-import { sendSms } from "#/shared-services/sms";
 import { create } from "./captcha";
 import {
 	clearVerifyFailures,
@@ -113,20 +117,47 @@ export async function sendCaptcha(
 		expiredAt,
 	});
 
-	// 发送验证码
+	// 发送验证码：邮箱走 email-verify-code 场景（关键链路，失败即告知用户）
 	if (type === "email") {
-		const sent = await sendCaptchaMail(target, code);
-		if (!sent) {
-			return { success: false, message: "邮件发送失败" };
+		const siteName = (await getConfig("site_name")) || "系统";
+		const result = await send({
+			scene: PUSH_SCENES.emailVerifyCode,
+			recipients: [{ kind: "email", address: target }],
+			templateCode: SYSTEM_TEMPLATE_CODES.verifyCodeEmail,
+			variables: {
+				site_name: siteName,
+				code,
+				expire_minutes: String(CAPTCHA_EXPIRE_MINUTES),
+			},
+			content: code,
+		});
+		if (result.delivered === 0) {
+			// target 为邮箱（PII），只记类型与跳过数
+			logger.warn(
+				{ type, skipped: result.skipped, failed: result.failed },
+				"验证码邮件投递失败",
+			);
+			return {
+				success: false,
+				message: "邮件发送失败，请联系管理员检查邮件渠道配置",
+			};
 		}
 	} else {
-		try {
-			await sendSms(target, code);
-		} catch (err) {
-			const message = err instanceof Error ? err.message : "短信发送失败";
-			// target 为邮箱/手机号（PII），只记类型
-			logger.warn({ type, error: message }, "短信发送失败");
-			return { success: false, message };
+		const result = await send({
+			scene: PUSH_SCENES.smsVerifyCode,
+			recipients: [{ kind: "sms", address: target }],
+			variables: { code },
+			content: code,
+		});
+		if (result.delivered === 0) {
+			logger.warn(
+				{ type, skipped: result.skipped, failed: result.failed },
+				"验证码短信投递失败",
+			);
+			return {
+				success: false,
+				message: "短信发送失败，请联系管理员检查短信渠道配置",
+			};
 		}
 	}
 

@@ -5,6 +5,10 @@
 import type { FormInstance } from "antd";
 import { Form, Input, Radio, Select } from "antd";
 import { AdminFormModal, FORM_MODAL_WIDTH } from "#/components/admin";
+import {
+	MESSAGE_CATEGORIES,
+	MESSAGE_CATEGORY_LABELS,
+} from "#/constants/message-categories";
 import type { RecipientOption } from "#/services/message/message.server";
 
 interface SendMessageModalProps {
@@ -93,8 +97,18 @@ export function SendMessageModal({
 					/>
 				</Form.Item>
 
-				<Form.Item name="type" label="消息类型" initialValue="system">
-					<Input placeholder="消息类型（默认 system）" />
+				<Form.Item
+					name="category"
+					label="消息类别"
+					initialValue="notification"
+					rules={[{ required: true, message: "请选择消息类别" }]}
+				>
+					<Select
+						options={MESSAGE_CATEGORIES.map((value) => ({
+							value,
+							label: MESSAGE_CATEGORY_LABELS[value] ?? value,
+						}))}
+					/>
 				</Form.Item>
 
 				<Form.Item name="relatedLink" label="相关链接">

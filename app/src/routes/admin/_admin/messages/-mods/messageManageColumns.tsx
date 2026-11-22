@@ -1,6 +1,6 @@
 /**
  * 消息管理表格列定义
- * 用户类型 / 类型 / 状态统一走 StatusTag，时间列走 ProTable valueType，删除权限置灰
+ * 用户类型 / 类别 / 状态统一走 StatusTag，时间列走 ProTable valueType，删除权限置灰
  */
 import {
 	actionsWidth,
@@ -9,20 +9,20 @@ import {
 	type StatusTagOption,
 	TableOperate,
 } from "@fsdx/ui-spa/table";
-import { MESSAGE_TYPE_LABELS } from "#/constants/message-types";
+import { MESSAGE_CATEGORY_LABELS } from "#/constants/message-categories";
 import type { MessageWithUser } from "#/services/message/message.server";
 
 /** 用户类型展示选项 */
-const USER_TYPE_OPTIONS: Record<string, StatusTagOption> = {
+const USER_CATEGORY_OPTIONS: Record<string, StatusTagOption> = {
 	admin: { label: "管理端", tone: "info" },
 	client: { label: "客户端", tone: "success" },
 };
 
-/** 消息类型展示选项（由共享标签派生，未知类型兜底原值） */
-const TYPE_OPTIONS: Record<string, StatusTagOption> = Object.fromEntries(
-	Object.entries(MESSAGE_TYPE_LABELS).map(([value, label]) => [
+/** 消息类别展示选项（由共享标签派生，未知类别兜底原值） */
+const CATEGORY_OPTIONS: Record<string, StatusTagOption> = Object.fromEntries(
+	Object.entries(MESSAGE_CATEGORY_LABELS).map(([value, label]) => [
 		value,
-		{ label, tone: "neutral" as const },
+		{ label: String(label), tone: "neutral" as const },
 	]),
 );
 
@@ -54,7 +54,7 @@ export function messageManageColumns(options: MessageManageColumnsOptions) {
 			width: 200,
 			render: (name: string, record: MessageWithUser) => (
 				<span className="inline-flex items-center gap-1">
-					<StatusTag value={record.userType} options={USER_TYPE_OPTIONS} />
+					<StatusTag value={record.userType} options={USER_CATEGORY_OPTIONS} />
 					{name}
 				</span>
 			),
@@ -70,12 +70,12 @@ export function messageManageColumns(options: MessageManageColumnsOptions) {
 			ellipsis: true,
 		},
 		{
-			title: "类型",
-			dataIndex: "type",
-			key: "type",
+			title: "类别",
+			dataIndex: "category",
+			key: "category",
 			width: 100,
 			render: (val: string) => (
-				<StatusTag value={val} options={TYPE_OPTIONS} fallback={val} />
+				<StatusTag value={val} options={CATEGORY_OPTIONS} fallback={val} />
 			),
 		},
 		{

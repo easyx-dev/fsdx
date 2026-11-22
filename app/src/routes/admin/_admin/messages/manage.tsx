@@ -41,7 +41,7 @@ interface SendMessageFormValues {
 	userIds: string[];
 	title: string;
 	content?: string;
-	type?: string;
+	category?: "system" | "notification" | "ops";
 	relatedLink?: string;
 }
 

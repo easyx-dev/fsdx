@@ -8,6 +8,7 @@
 import { createMiddleware } from "@tanstack/react-start";
 import { AdminAuthError } from "#/middleware/admin-auth";
 import { ClientAuthError } from "#/middleware/client-auth";
+import { notifyOps } from "#/services/notify/notify-ops.server";
 import { logger } from "#/shared-services/logger";
 import {
 	serverFunctionDurationSeconds,
@@ -82,14 +83,20 @@ export const sfErrorLogger = createMiddleware({ type: "function" }).server(
 				);
 			} else {
 				// 系统错误：error 级别，脱敏后记录
+				const sanitized = sanitizeError(
+					error,
+					process.env.NODE_ENV === "development",
+				);
 				logger.error(
-					{
-						duration: `${duration}ms`,
-						...sfnMeta,
-						...sanitizeError(error, process.env.NODE_ENV === "development"),
-					},
+					{ duration: `${duration}ms`, ...sfnMeta, ...sanitized },
 					"Server Function 执行异常",
 				);
+				// 外流运维告警：fire-and-forget，notifyOps 自身永不抛错（避免递归触发）
+				void notifyOps({
+					eventKey: "sfn.error",
+					title: "服务端接口异常",
+					content: `${sfnMeta.sfn ?? "未知接口"}\n${String(sanitized.message ?? error)}`,
+				});
 			}
 
 			// 归一化后抛出：保证客户端 err.message 始终为业务文案/校验文案/兜底文案

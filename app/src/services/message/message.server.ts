@@ -1,25 +1,18 @@
 /**
- * 通用消息服务层：消息创建、查询、标记已读、删除 + 外发渠道按用户配置投递
- * 站内信（message 表）为主渠道，恒定义必达；email/webhook/feishu/wecom/dingtalk 为可插拔外发切面。
+ * 站内信服务层：写入、查询、标记已读、删除
+ *
+ * 只负责「必须留下的记录」。外发渠道属推送域（services/push），编排在 services/notify——
+ * 站内信不反向依赖推送，否则「记录」会被「可能失败的传输」绑住。
  */
 import { and, desc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
 import { db } from "#/db/index";
-import type { UserNotifyChannels } from "#/db/schema";
 import {
 	adminUser,
 	clientUser,
+	type MessageCategory,
 	type MessageStatus,
 	message,
-	type NotifyChannelConfig,
 } from "#/db/schema";
-import {
-	getNotifyChannelsMap,
-	getUserConfig,
-	setUserConfig,
-} from "#/services/user-config/user-config.server";
-import { getConfig } from "#/shared-services/config/config.server";
-import type { NotifyChannel } from "#/shared-services/notify";
-import { sendNotificationChannel } from "#/shared-services/notify";
 import {
 	DEFAULT_PAGE,
 	DEFAULT_PAGE_SIZE,
@@ -30,13 +23,13 @@ import {
 import type { PaginatedResult } from "#/types/query";
 import type { UserRef, UserType } from "#/types/user";
 
-/** 创建消息参数 */
-export interface CreateMessageParams {
+/** 写入站内信参数 */
+export interface WriteInboxParams {
 	user: UserRef;
 	title: string;
 	content?: string;
-	type?: string;
-	relatedLink?: string;
+	category?: MessageCategory;
+	link?: string;
 }
 
 /** 收件箱查询参数 */
@@ -51,20 +44,10 @@ export interface GetMessagesParams {
 export interface ListMessagesParams {
 	userType?: UserType;
 	status?: MessageStatus;
-	type?: string;
+	category?: MessageCategory;
 	keyword?: string;
 	page?: number;
 	pageSize?: number;
-}
-
-/** 批量发送消息参数 */
-export interface SendMessagesParams {
-	userType: UserType;
-	userIds: string[];
-	title: string;
-	content?: string;
-	type?: string;
-	relatedLink?: string;
 }
 
 /** 接收者候选（发送消息表单的选择器数据源） */
@@ -90,41 +73,8 @@ function userConditions(user: UserRef): SQL[] {
 	];
 }
 
-/** 总闸：外发渠道是否开启 */
-async function isNotifyEnabled(): Promise<boolean> {
-	return (await getConfig("notify_enabled")) === "true";
-}
-
-/** 按用户配置分发外发渠道（失败仅记日志，不阻断） */
-async function dispatchExternalChannels(
-	channels: UserNotifyChannels | undefined,
-	title: string,
-	content: string,
-): Promise<void> {
-	if (!channels) return;
-	const entries: [NotifyChannel, NotifyChannelConfig | undefined][] = [
-		["email", channels.email],
-		["feishu", channels.feishu],
-		["wecom", channels.wecom],
-		["dingtalk", channels.dingtalk],
-		["webhook", channels.webhook],
-	];
-	for (const [channel, cfg] of entries) {
-		if (!cfg?.enabled || !cfg.value) continue;
-		await sendNotificationChannel({
-			channel,
-			value: cfg.value,
-			secret: cfg.secret,
-			title,
-			content,
-		});
-	}
-}
-
-/** 单用户发送：落站内信 + 分发外发渠道 */
-export async function createMessage(
-	params: CreateMessageParams,
-): Promise<string> {
+/** 写一条站内信（不含外发：外发由 services/notify 编排） */
+export async function writeInbox(params: WriteInboxParams): Promise<string> {
 	const [record] = await db
 		.insert(message)
 		.values({
@@ -132,22 +82,30 @@ export async function createMessage(
 			userType: params.user.type,
 			title: params.title,
 			content: params.content ?? null,
-			type: params.type ?? "system",
+			category: params.category ?? "system",
 			status: "unread",
-			relatedLink: params.relatedLink ?? null,
+			relatedLink: params.link ?? null,
 		})
 		.returning({ id: message.id });
-
-	if (await isNotifyEnabled()) {
-		await dispatchExternalChannels(
-			(await getNotifyChannelsMap([params.user])).get(
-				`${params.user.type}:${params.user.id}`,
-			),
-			params.title,
-			params.content ?? "",
-		);
-	}
 	return record.id;
+}
+
+/** 批量写站内信，返回写入条数 */
+export async function writeInboxBatch(
+	items: WriteInboxParams[],
+): Promise<number> {
+	if (items.length === 0) return 0;
+	const rows = items.map((item) => ({
+		userId: item.user.id,
+		userType: item.user.type,
+		title: item.title,
+		content: item.content ?? null,
+		category: item.category ?? "system",
+		status: "unread" as const,
+		relatedLink: item.link ?? null,
+	}));
+	const result = await db.insert(message).values(rows);
+	return result.rowCount ?? rows.length;
 }
 
 /**
@@ -288,8 +246,8 @@ export async function listMessages(
 	if (params.status) {
 		conditions.push(eq(message.status, params.status));
 	}
-	if (params.type) {
-		conditions.push(eq(message.type, params.type));
+	if (params.category) {
+		conditions.push(eq(message.category, params.category));
 	}
 	if (params.keyword) {
 		conditions.push(ilike(message.title, `%${params.keyword}%`));
@@ -310,42 +268,6 @@ export async function listMessages(
 
 	const rows = await resolveUserNames(records);
 	return { records: rows, total, page, pageSize };
-}
-
-/**
- * 批量发送消息：落站内信（主渠道）+ 按用户配置分发外发渠道，返回发送条数
- */
-export async function sendMessages(
-	params: SendMessagesParams,
-): Promise<number> {
-	const rows: (typeof message.$inferInsert)[] = params.userIds.map((id) => ({
-		userId: id,
-		userType: params.userType,
-		title: params.title,
-		content: params.content ?? null,
-		type: params.type ?? "system",
-		status: "unread",
-		relatedLink: params.relatedLink ?? null,
-	}));
-
-	const result = await db.insert(message).values(rows);
-
-	if (await isNotifyEnabled()) {
-		const users: UserRef[] = params.userIds.map((id) => ({
-			type: params.userType,
-			id,
-		}));
-		const map = await getNotifyChannelsMap(users);
-		const title = params.title;
-		const content = params.content ?? "";
-		await Promise.all(
-			users.map((u) =>
-				dispatchExternalChannels(map.get(`${u.type}:${u.id}`), title, content),
-			),
-		);
-	}
-
-	return result.rowCount ?? rows.length;
 }
 
 /**
@@ -405,21 +327,4 @@ export async function searchRecipients(params: {
 		.where(and(notDeleted(clientUser.deletedAt), clientKeywordCondition))
 		.limit(limit);
 	return rows.map((r) => ({ id: r.id, label: `${r.username}（${r.email}）` }));
-}
-
-/** 读取用户通知渠道配置（无记录返回空对象） */
-export async function getNotifyChannels(
-	user: UserRef,
-): Promise<UserNotifyChannels> {
-	const cfg = await getUserConfig(user);
-	return cfg.notify_channels ?? {};
-}
-
-/** 保存用户通知渠道配置（覆盖 notify_channels 段） */
-export async function saveNotifyChannels(
-	user: UserRef,
-	channels: UserNotifyChannels,
-): Promise<void> {
-	const cfg = await getUserConfig(user);
-	await setUserConfig(user, { ...cfg, notify_channels: channels });
 }

@@ -5,6 +5,9 @@
 import { cleanExpiredCaptchaCodes } from "#/services/captcha/captcha.server";
 import { cleanExpiredFiles } from "#/services/file/file.server";
 import { cleanExpiredLogs } from "#/services/logs/logs-cleanup.server";
+import { PUSH_DELIVERY } from "#/services/push/push.constants";
+import { retryDueDeliveries } from "#/services/push/push.server";
+import { cleanupDeliveries } from "#/services/push/push-dispatch.server";
 import {
 	cleanupSystemMetrics,
 	sampleSystemMetric,
@@ -70,6 +73,30 @@ export function registerAllTasks(): void {
 			const count = cleanupSystemMetrics(SYSTEM_METRIC_RETENTION_DAYS);
 			if (count > 0) {
 				logger.info({ count }, "已清理过期系统监控数据");
+			}
+		},
+	});
+
+	// 每 2 分钟重试到期的推送投递（指数退避后的下一条到期待重试记录）
+	registerTask({
+		name: "重试到期推送投递",
+		cronExpression: "*/2 * * * *",
+		handler: async () => {
+			const result = await retryDueDeliveries(PUSH_DELIVERY.RETRY_BATCH_LIMIT);
+			if (result.processed > 0) {
+				logger.debug(result, "推送投递重试完成");
+			}
+		},
+	});
+
+	// 每天凌晨 4:30 清理保留期外的终态推送投递记录
+	registerTask({
+		name: "清理过期推送投递记录",
+		cronExpression: "30 4 * * *",
+		handler: async () => {
+			const count = await cleanupDeliveries();
+			if (count > 0) {
+				logger.info({ count }, "已清理过期推送投递记录");
 			}
 		},
 	});
