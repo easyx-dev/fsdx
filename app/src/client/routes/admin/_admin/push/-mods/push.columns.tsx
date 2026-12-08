@@ -12,12 +12,12 @@ import {
 	TableOperate,
 } from "@fsdx/ui-spa/table";
 import { Popconfirm, Tag, Typography } from "antd";
-import type { PushDeliveryRecord } from "#/services/push/push.server";
 import type {
 	PushChannelListItem,
 	PushPolicyListItem,
 	PushTemplateRecord,
 } from "#/services/push/push-config.server";
+import type { PushDeliveryRecord } from "#/services/push/push-delivery-query.server";
 import type { SortProps } from "#/utils/use-list-query";
 
 /** 渠道类型 → 展示标签 */

@@ -16,7 +16,7 @@ import { ADMIN_PERMISSIONS } from "#/permissions/admin-permissions";
 import type {
 	DeliveryStats,
 	PushDeliveryRecord,
-} from "#/services/push/push.server";
+} from "#/services/push/push-delivery-query.server";
 import { sfnUnwrap } from "#/utils/sfn-error";
 import { useListQuery } from "#/utils/use-list-query";
 import { DeliveryDetailDrawer } from "./-mods/DeliveryDetailDrawer";

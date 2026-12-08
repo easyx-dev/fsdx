@@ -3,13 +3,13 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-	createDictSchema,
-	createItemSchema,
+	dictCreateSchema,
 	dictImportSchema,
+	dictItemCreateSchema,
+	dictItemUpdateSchema,
 	dictListSchema,
+	dictUpdateSchema,
 	idSchema,
-	updateDictSchema,
-	updateItemSchema,
 } from "#/shared-services/dict/dict.schemas";
 
 describe("dictListSchema", () => {
@@ -40,9 +40,9 @@ describe("idSchema", () => {
 	});
 });
 
-describe("createDictSchema", () => {
+describe("dictCreateSchema", () => {
 	it("合法输入通过", () => {
-		const result = createDictSchema.safeParse({
+		const result = dictCreateSchema.safeParse({
 			name: "测试字典",
 			slug: "test_dict",
 		});
@@ -50,16 +50,16 @@ describe("createDictSchema", () => {
 	});
 
 	it("空 name 失败", () => {
-		expect(createDictSchema.safeParse({ name: "", slug: "s" }).success).toBe(
+		expect(dictCreateSchema.safeParse({ name: "", slug: "s" }).success).toBe(
 			false,
 		);
 	});
 });
 
-describe("updateDictSchema", () => {
+describe("dictUpdateSchema", () => {
 	it("全字段更新通过", () => {
 		expect(
-			updateDictSchema.safeParse({
+			dictUpdateSchema.safeParse({
 				id: "d-1",
 				name: "新名称",
 				slug: "new_slug",
@@ -70,18 +70,18 @@ describe("updateDictSchema", () => {
 
 	it("仅更新 description 通过", () => {
 		expect(
-			updateDictSchema.safeParse({ id: "d-1", description: "新描述" }).success,
+			dictUpdateSchema.safeParse({ id: "d-1", description: "新描述" }).success,
 		).toBe(true);
 	});
 
 	it("缺少 id 失败", () => {
-		expect(updateDictSchema.safeParse({ name: "x" }).success).toBe(false);
+		expect(dictUpdateSchema.safeParse({ name: "x" }).success).toBe(false);
 	});
 });
 
-describe("createItemSchema", () => {
+describe("dictItemCreateSchema", () => {
 	it("最小字段创建通过，sortOrder 默认为 0", () => {
-		const result = createItemSchema.safeParse({
+		const result = dictItemCreateSchema.safeParse({
 			dictSlug: "d-1",
 			label: "标签",
 			value: "val",
@@ -92,7 +92,7 @@ describe("createItemSchema", () => {
 
 	it("空 label 失败", () => {
 		expect(
-			createItemSchema.safeParse({
+			dictItemCreateSchema.safeParse({
 				dictSlug: "d-1",
 				label: "",
 				value: "val",
@@ -102,7 +102,7 @@ describe("createItemSchema", () => {
 
 	it("缺少 dictSlug 失败", () => {
 		expect(
-			createItemSchema.safeParse({
+			dictItemCreateSchema.safeParse({
 				label: "标签",
 				value: "val",
 			}).success,
@@ -110,10 +110,10 @@ describe("createItemSchema", () => {
 	});
 });
 
-describe("updateItemSchema", () => {
+describe("dictItemUpdateSchema", () => {
 	it("部分字段更新通过", () => {
 		expect(
-			updateItemSchema.safeParse({
+			dictItemUpdateSchema.safeParse({
 				id: "di-1",
 				label: "新标签",
 				sortOrder: 10,
@@ -122,7 +122,7 @@ describe("updateItemSchema", () => {
 	});
 
 	it("缺少 id 失败", () => {
-		expect(updateItemSchema.safeParse({ label: "x" }).success).toBe(false);
+		expect(dictItemUpdateSchema.safeParse({ label: "x" }).success).toBe(false);
 	});
 });
 

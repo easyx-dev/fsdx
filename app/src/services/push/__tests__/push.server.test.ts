@@ -85,6 +85,11 @@ import {
 	send,
 	sendTest,
 } from "#/services/push/push.server";
+import {
+	getChannelSuccessRates,
+	getDeliveryList,
+	getDeliveryStats,
+} from "#/services/push/push-delivery-query.server";
 
 /** 构造渠道 */
 function channel(overrides: Record<string, unknown> = {}) {
@@ -374,5 +379,86 @@ describe("resendDelivery", () => {
 
 		expect(result.ok).toBe(false);
 		expect(result.error).toContain("正在投递中");
+	});
+});
+
+describe("getDeliveryList", () => {
+	beforeEach(() => vi.clearAllMocks());
+
+	it("返回分页投递列表与总数", async () => {
+		mockSelectRows.mockResolvedValue([{ id: "d-1" }]);
+		mockDb.$count.mockResolvedValue(1);
+
+		const result = await getDeliveryList({ page: 1, pageSize: 20 });
+
+		expect(result.records).toHaveLength(1);
+		expect(result.total).toBe(1);
+		expect(result.page).toBe(1);
+		expect(result.pageSize).toBe(20);
+	});
+
+	it("按场景筛选时透传条件", async () => {
+		mockSelectRows.mockResolvedValue([]);
+		mockDb.$count.mockResolvedValue(0);
+
+		const result = await getDeliveryList({
+			page: 1,
+			pageSize: 20,
+			scene: "email-verify-code",
+		});
+
+		expect(result.total).toBe(0);
+		expect(mockDb.select).toHaveBeenCalled();
+	});
+});
+
+describe("getDeliveryStats", () => {
+	beforeEach(() => vi.clearAllMocks());
+
+	it("返回 24h 成功/失败/平均耗时/积压", async () => {
+		mockDb.$count
+			.mockResolvedValueOnce(10)
+			.mockResolvedValueOnce(2)
+			.mockResolvedValueOnce(3);
+		mockSelectRows.mockResolvedValue([{ avg: 120 }]);
+
+		const result = await getDeliveryStats();
+
+		expect(result).toEqual({
+			success: 10,
+			failed: 2,
+			avgDurationMs: 120,
+			backlog: 3,
+		});
+	});
+
+	it("无成功记录时平均耗时为 0", async () => {
+		mockDb.$count.mockResolvedValue(0);
+		mockSelectRows.mockResolvedValue([]);
+
+		expect((await getDeliveryStats()).avgDurationMs).toBe(0);
+	});
+});
+
+describe("getChannelSuccessRates", () => {
+	beforeEach(() => vi.clearAllMocks());
+
+	it("按渠道聚合成功率", async () => {
+		mockSelectRows.mockResolvedValue([
+			{ channelId: "c-1", status: "success" },
+			{ channelId: "c-1", status: "failed" },
+			{ channelId: "c-2", status: "dead" },
+		]);
+
+		const rates = await getChannelSuccessRates();
+
+		expect(rates.get("c-1")).toBe(0.5);
+		expect(rates.get("c-2")).toBe(0);
+	});
+
+	it("忽略无渠道的记录", async () => {
+		mockSelectRows.mockResolvedValue([{ channelId: null, status: "success" }]);
+
+		expect((await getChannelSuccessRates()).size).toBe(0);
 	});
 });

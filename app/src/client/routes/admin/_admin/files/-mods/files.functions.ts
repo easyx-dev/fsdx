@@ -6,7 +6,7 @@ import { adminPermGuard } from "#/middleware/admin-auth";
 import { ADMIN_PERMISSIONS } from "#/permissions/admin-permissions";
 import {
 	fileIdSchema,
-	updateFileTagsSchema,
+	fileTagsUpdateSchema,
 } from "#/services/file/file.schemas";
 import {
 	deleteFile,
@@ -36,7 +36,7 @@ export const makePermanentSFn = createServerFn({ method: "POST" })
 /** 覆盖文件标签（空数组即清空；标签归一化由 schema 负责） */
 export const updateFileTagsSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.FILE_EDIT)])
-	.validator(updateFileTagsSchema)
+	.validator(fileTagsUpdateSchema)
 	.handler(async ({ data: { id, tags }, context }) => {
 		const updated = await updateFileTags(id, tags);
 		if (!updated) throw new Error("文件不存在或已被删除");

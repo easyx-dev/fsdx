@@ -37,7 +37,7 @@ export const listSchema = z.object({
  * 排序权重单字段更新（列表内联编辑）
  * 仅更新一个字段，避免复用整表更新把表单其他字段一起回写
  */
-export const updateSortOrderSchema = z.object({
+export const sortOrderUpdateSchema = z.object({
 	id: z.string().min(1),
 	sortOrder: z.number().int().min(0).max(9999),
 });

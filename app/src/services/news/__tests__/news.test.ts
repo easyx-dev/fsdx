@@ -36,14 +36,19 @@ const { mockDb, mockRows } = vi.hoisted(() => {
 vi.mock("#/db", () => ({ db: mockDb }));
 
 import {
+	checkRecommendedLimit,
 	createNews,
 	deleteNews,
 	ensureUniqueSlug,
+	exportAllNews,
+	formatNewsExport,
 	generateSlug,
 	getNewsById,
 	getNewsBySlug,
 	getNewsList,
+	importNewsItems,
 	setNewsPublished,
+	updateNewsRecord,
 	updateNewsSortOrder,
 } from "#/services/news/news.server";
 
@@ -339,5 +344,100 @@ describe("updateNewsSortOrder", () => {
 
 		expect(await updateNewsSortOrder("n-1", 5)).toBe(true);
 		expect(mockDb.update).toHaveBeenCalled();
+	});
+});
+
+describe("checkRecommendedLimit", () => {
+	beforeEach(() => vi.clearAllMocks());
+
+	it("推荐数未达上限（5）时不抛错", async () => {
+		mockDb.$count.mockResolvedValue(5);
+		await expect(checkRecommendedLimit()).resolves.toBeUndefined();
+	});
+
+	it("推荐数超上限时抛错", async () => {
+		mockDb.$count.mockResolvedValue(6);
+		await expect(checkRecommendedLimit()).rejects.toThrow(/最多推荐/);
+	});
+
+	it("additionalCount 计入上限判断（导入场景）", async () => {
+		mockDb.$count.mockResolvedValue(5);
+		await expect(checkRecommendedLimit(undefined, 1)).rejects.toThrow(
+			/最多推荐/,
+		);
+	});
+});
+
+describe("updateNewsRecord", () => {
+	beforeEach(() => vi.clearAllMocks());
+
+	it("更新成功返回新记录", async () => {
+		mockDb.update.mockReturnValueOnce({
+			set: () => ({
+				where: () => ({ returning: () => Promise.resolve([newsRecord]) }),
+			}),
+		} as any);
+
+		expect(await updateNewsRecord("n-1", { title: "新标题" })).toEqual(
+			newsRecord,
+		);
+	});
+
+	it("记录不存在返回 null", async () => {
+		mockDb.update.mockReturnValueOnce({
+			set: () => ({
+				where: () => ({ returning: () => Promise.resolve([]) }),
+			}),
+		} as any);
+
+		expect(await updateNewsRecord("n-x", { title: "x" })).toBeNull();
+	});
+});
+
+describe("importNewsItems", () => {
+	beforeEach(() => vi.clearAllMocks());
+
+	it("已存在的标题全部跳过", async () => {
+		mockRows.mockResolvedValue([{ title: "已有A" }, { title: "已有B" }]);
+
+		const result = await importNewsItems(
+			[{ title: "已有A" }, { title: "已有B" }],
+			"u-1",
+		);
+
+		expect(result).toEqual({ created: 0, skipped: 2 });
+		expect(mockDb.insert).not.toHaveBeenCalled();
+	});
+
+	it("新标题创建并写入", async () => {
+		mockRows.mockResolvedValue([]);
+
+		const result = await importNewsItems([{ title: "全新新闻" }], "u-1");
+
+		expect(result).toEqual({ created: 1, skipped: 0 });
+		expect(mockDb.insert).toHaveBeenCalled();
+	});
+});
+
+describe("exportAllNews", () => {
+	beforeEach(() => vi.clearAllMocks());
+
+	it("返回全部未删除新闻", async () => {
+		mockRows.mockResolvedValue([newsRecord]);
+		expect(await exportAllNews()).toHaveLength(1);
+	});
+});
+
+describe("formatNewsExport", () => {
+	it("csv 输出含数据行", () => {
+		const result = formatNewsExport([newsRecord as any], "csv");
+		expect(result.format).toBe("csv");
+		expect(result.content).toContain("测试新闻");
+	});
+
+	it("json 输出可解析", () => {
+		const result = formatNewsExport([newsRecord as any], "json");
+		expect(result.format).toBe("json");
+		expect(() => JSON.parse(result.content)).not.toThrow();
 	});
 });

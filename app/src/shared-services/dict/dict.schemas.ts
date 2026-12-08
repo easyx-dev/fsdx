@@ -3,7 +3,7 @@
  */
 
 import { z } from "zod";
-import { listSchema, updateSortOrderSchema } from "#/validators/common.schemas";
+import { listSchema, sortOrderUpdateSchema } from "#/validators/common.schemas";
 
 /** 字典条目列表查询：通用分页 / 排序参数 + 所属字典 slug */
 export const dictListSchema = listSchema.extend({
@@ -12,7 +12,7 @@ export const dictListSchema = listSchema.extend({
 export const idSchema = z.object({ id: z.string().min(1) });
 
 /** 列表内联修改条目排序权重（单字段更新） */
-export const updateDictItemSortSchema = updateSortOrderSchema;
+export const dictItemSortUpdateSchema = sortOrderUpdateSchema;
 
 /** 列表中切换条目启用状态（单字段更新） */
 export const dictItemStatusSchema = z.object({
@@ -20,20 +20,20 @@ export const dictItemStatusSchema = z.object({
 	status: z.enum(["active", "disabled"]),
 });
 
-export const createDictSchema = z.object({
+export const dictCreateSchema = z.object({
 	name: z.string().min(1).max(100),
 	slug: z.string().min(1).max(50),
 	description: z.string().optional(),
 });
 
-export const updateDictSchema = z.object({
+export const dictUpdateSchema = z.object({
 	id: z.string().min(1),
 	slug: z.string().min(1).max(50).optional(),
 	name: z.string().min(1).max(100).optional(),
 	description: z.string().optional(),
 });
 
-export const createItemSchema = z.object({
+export const dictItemCreateSchema = z.object({
 	dictSlug: z.string().min(1),
 	label: z.string().min(1).max(100),
 	value: z.string().min(1).max(100),
@@ -43,7 +43,7 @@ export const createItemSchema = z.object({
 	color: z.string().optional(),
 });
 
-export const updateItemSchema = z.object({
+export const dictItemUpdateSchema = z.object({
 	id: z.string().min(1),
 	label: z.string().max(100).optional(),
 	value: z.string().max(100).optional(),

@@ -6,7 +6,7 @@
  */
 import { Button, Descriptions, Drawer, Space, Table, Tag } from "antd";
 import dayjs from "dayjs";
-import type { PushDeliveryRecord } from "#/services/push/push.server";
+import type { PushDeliveryRecord } from "#/services/push/push-delivery-query.server";
 
 interface DeliveryDetailDrawerProps {
 	open: boolean;

@@ -43,7 +43,6 @@ export type {
 	StartTraceInput,
 } from "./external-call.recorder";
 export {
-	observeExternalStream,
 	recordExternalCall,
 	recordExternalCallAsync,
 	runExternalCall,
@@ -63,19 +62,22 @@ export type {
 	RetryResult,
 } from "./external-call.replay";
 export {
-	cleanupExternalCalls,
-	closeStaleTraces,
 	hasReplayHandler,
 	precheckRetry,
-	reclaimStuckCalls,
 	registerReplayHandler,
 	resetReplayHandlers,
-	retryDueExternalCalls,
 	retryExternalCall,
 	retryTraceFailures,
 	setExternalCallHooks,
 } from "./external-call.replay";
+export {
+	cleanupExternalCalls,
+	closeStaleTraces,
+	reclaimStuckCalls,
+	retryDueExternalCalls,
+} from "./external-call.replay-tasks.server";
 export { ensureExternalTargetPresets } from "./external-call.seed";
+export { observeExternalStream } from "./external-call.stream.server";
 export type {
 	ExternalFetchOptions,
 	ExternalFetchResult,

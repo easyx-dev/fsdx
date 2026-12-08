@@ -18,13 +18,7 @@ import {
 	pushTemplateUpdateSchema,
 	pushTestSendSchema,
 } from "#/services/push/push.schemas";
-import {
-	getChannelSuccessRates,
-	getDeliveryList,
-	getDeliveryStats,
-	resendDelivery,
-	sendTest,
-} from "#/services/push/push.server";
+import { resendDelivery, sendTest } from "#/services/push/push.server";
 import {
 	createChannel,
 	createPolicy,
@@ -42,6 +36,11 @@ import {
 	updatePolicy,
 	updateTemplate,
 } from "#/services/push/push-config.server";
+import {
+	getChannelSuccessRates,
+	getDeliveryList,
+	getDeliveryStats,
+} from "#/services/push/push-delivery-query.server";
 import { logCrud } from "#/shared-services/operation-log/operation-log.server";
 
 /** 渠道列表（附 24h 成功率与被策略引用次数） */

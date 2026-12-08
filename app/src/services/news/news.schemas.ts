@@ -3,7 +3,7 @@
  */
 
 import { z } from "zod";
-import { listSchema, updateSortOrderSchema } from "#/validators/common.schemas";
+import { listSchema, sortOrderUpdateSchema } from "#/validators/common.schemas";
 
 /** 通过 id 获取/删除单条新闻 */
 export const getNewsSchema = z.object({ id: z.string().min(1) });
@@ -20,7 +20,7 @@ export const publishNewsSchema = z.object({
 });
 
 /** 列表内联修改排序权重 */
-export const updateNewsSortSchema = updateSortOrderSchema;
+export const newsSortUpdateSchema = sortOrderUpdateSchema;
 
 /** 新闻导入 */
 export const newsImportSchema = z.object({
@@ -45,7 +45,7 @@ export const exportSchema = z.object({
 });
 
 /** 新建新闻 */
-export const createNewsSchema = z.object({
+export const newsCreateSchema = z.object({
 	title: z.string().min(1).max(500),
 	slug: z.string().max(500).optional(),
 	description: z.string().optional(),
@@ -60,7 +60,7 @@ export const createNewsSchema = z.object({
 });
 
 /** 更新新闻 */
-export const updateNewsSchema = z.object({
+export const newsUpdateSchema = z.object({
 	id: z.string().min(1),
 	title: z.string().min(1).max(500),
 	slug: z.string().max(500).optional(),

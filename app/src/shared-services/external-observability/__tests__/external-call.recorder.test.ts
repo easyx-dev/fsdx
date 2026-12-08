@@ -53,12 +53,12 @@ vi.mock("#/shared-services/metrics", () => ({
 
 import { DEFAULT_EXTERNAL_TARGET_POLICY } from "#/constants/external-call";
 import {
-	observeExternalStream,
 	recordExternalCall,
 	recordExternalCallAsync,
 	runExternalCall,
 	startTrace,
 } from "#/shared-services/external-observability/external-call.recorder";
+import { observeExternalStream } from "#/shared-services/external-observability/external-call.stream.server";
 
 /** 取入队的调用行 */
 function callRows() {

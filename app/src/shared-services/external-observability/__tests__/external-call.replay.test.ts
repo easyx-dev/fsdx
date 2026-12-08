@@ -79,16 +79,18 @@ vi.mock("#/shared-services/metrics", () => ({
 import { DEFAULT_EXTERNAL_TARGET_POLICY } from "#/constants/external-call";
 import type { ExternalCallRecord } from "#/services/external-call/external-call.server";
 import {
-	cleanupExternalCalls,
 	hasReplayHandler,
 	precheckRetry,
-	reclaimStuckCalls,
 	registerReplayHandler,
 	resetReplayHandlers,
-	retryDueExternalCalls,
 	retryExternalCall,
 	retryTraceFailures,
 } from "#/shared-services/external-observability/external-call.replay";
+import {
+	cleanupExternalCalls,
+	reclaimStuckCalls,
+	retryDueExternalCalls,
+} from "#/shared-services/external-observability/external-call.replay-tasks.server";
 
 /** 构造一条调用记录（测试夹具：按需只填断言用到的字段） */
 function callRow(overrides: Record<string, unknown> = {}): ExternalCallRecord {

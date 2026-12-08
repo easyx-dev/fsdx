@@ -7,15 +7,15 @@ import { createServerFn } from "@tanstack/react-start";
 import { adminPermGuard } from "#/middleware/admin-auth";
 import { ADMIN_PERMISSIONS } from "#/permissions/admin-permissions";
 import {
-	createDictSchema,
-	createItemSchema,
+	dictCreateSchema,
 	dictImportSchema,
+	dictItemCreateSchema,
+	dictItemSortUpdateSchema,
 	dictItemStatusSchema,
+	dictItemUpdateSchema,
 	dictListSchema,
+	dictUpdateSchema,
 	idSchema,
-	updateDictItemSortSchema,
-	updateDictSchema,
-	updateItemSchema,
 } from "#/shared-services/dict/dict.schemas";
 import {
 	createDict,
@@ -52,7 +52,7 @@ export const getDictItemsSFn = createServerFn({ method: "GET" })
 /** 创建字典类型 */
 export const createDictSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.DICT_CREATE)])
-	.validator(createDictSchema)
+	.validator(dictCreateSchema)
 	.handler(async ({ data, context }) => {
 		const result = await createDict(data);
 		logCrud(context.user, "dict", "create", {
@@ -65,7 +65,7 @@ export const createDictSFn = createServerFn({ method: "POST" })
 /** 更新字典类型 */
 export const updateDictSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.DICT_EDIT)])
-	.validator(updateDictSchema)
+	.validator(dictUpdateSchema)
 	.handler(async ({ data, context }) => {
 		const { id, ...rest } = data;
 		await updateDictRecord(id, rest);
@@ -86,7 +86,7 @@ export const deleteDictSFn = createServerFn({ method: "POST" })
 /** 创建字典条目 */
 export const createDictItemSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.DICT_CREATE_ITEM)])
-	.validator(createItemSchema)
+	.validator(dictItemCreateSchema)
 	.handler(async ({ data, context }) => {
 		const result = await createDictItemData(data);
 		logCrud(
@@ -102,7 +102,7 @@ export const createDictItemSFn = createServerFn({ method: "POST" })
 /** 更新字典条目 */
 export const updateDictItemSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.DICT_EDIT_ITEM)])
-	.validator(updateItemSchema)
+	.validator(dictItemUpdateSchema)
 	.handler(async ({ data, context }) => {
 		const { id, ...rest } = data;
 		await updateDictItemRecord(id, rest);
@@ -119,7 +119,7 @@ export const updateDictItemSFn = createServerFn({ method: "POST" })
 /** 列表内联修改条目排序权重（仅更新一个字段，避免复用整条更新回写其它字段） */
 export const updateDictItemSortSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.DICT_EDIT_ITEM)])
-	.validator(updateDictItemSortSchema)
+	.validator(dictItemSortUpdateSchema)
 	.handler(async ({ data: { id, sortOrder }, context }) => {
 		const updated = await updateDictItemSortOrder(id, sortOrder);
 		if (!updated) throw new Error("条目不存在或已被删除");

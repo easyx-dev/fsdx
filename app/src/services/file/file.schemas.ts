@@ -50,7 +50,7 @@ export const fileListSchema = listSchema.extend({
 });
 
 /** 覆盖文件标签（空数组即清空） */
-export const updateFileTagsSchema = z.object({
+export const fileTagsUpdateSchema = z.object({
 	id: z.string().min(1),
 	tags: fileTagsSchema,
 });

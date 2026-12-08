@@ -290,6 +290,12 @@
 
 ### Fix
 
+- **全量代码审查整改：补测试覆盖、统一 schema 命名、拆分超长文件（[infra]）**：按 10 维度全量扫描（`app/` + `packages/`）后修复 Medium 级发现；分层 / 安全 / 边界三维度已由构建期（import-protection）与测试期（`lib-boundary` / `push-guard` / `track-guard`）门禁，人工扫描零发现。可被衍生项目吸收
+  - **测试覆盖补齐**：`news` 的 5 个导出函数（`checkRecommendedLimit` / `exportAllNews` / `importNewsItems` / `updateNewsRecord` / `formatNewsExport`）与 `push` 的 3 个（`getDeliveryList` / `getDeliveryStats` / `getChannelSuccessRates`）此前全仓无任何测试提及，补 16 个用例（app 测试 1573 → 1589）。
+  - **schema 命名统一**：13 个动作前缀形式（`createConfigSchema` / `createDictSchema` / `createItemSchema` / `updateSortOrderSchema` 等）统一为实体前缀（`configCreateSchema` / `dictCreateSchema` / `dictItemCreateSchema` / `sortOrderUpdateSchema`），与 20 个多数派对齐，消除「同语义两种写法」。
+  - **超长文件拆分**（按读写职责分离，barrel 保持原导出面）：`push.server.ts` 655 → 505（查询侧拆 `push-delivery-query.server.ts`）、`external-call.replay.ts` 692 → 534（定时任务拆 `external-call.replay-tasks.server.ts`）、`external-call.recorder.ts` 611 → 534（流式观测拆 `external-call.stream.server.ts`），全仓不再有超 600 行的源文件。
+  - **撤回 2 项误报**：`removeFile`（物理删除 + 删磁盘）与 `deleteFile`（软删除）语义不同、`queryLogs`（底层读取器）与 `searchLogs`（对外服务封装）属层级关系——均非命名漂移，核实后不改。
+
 - **代码审查整改：限流体量与拒绝语义收口（[infra]）**：上一批滥用防护落地后自查发现的问题，均已修复并补上用例。可被衍生项目吸收
   - **限流缓存的清理反而放大成本**：`cleanup()` 只回收过期项，而计数 key 由请求方输入（IP / token / 目标），攻击者可让缓存一直高于阈值且无一条过期——于是每次写入都做一次全量扫描，内存增长变成「每请求 O(n)」（公开接口 `sendCaptchaWithImageVerificationSFn` 的 token 可任意构造，稳态体量 ≈ 10 分钟 × 请求速率）。改为每个计数桶都有条目上限（达上限后对新 key 降级为不计数）+ 过期回收按 60 秒间隔节流，写入路径恢复 O(1)
   - **被拒绝的请求不再白吃长窗口额度**：`consume*` 改为「先判后计数」——任一窗口已满则原样拒绝、不计入其它窗口。此前分钟额度拒掉的突发仍会计入小时额度（发送同理，小时拒掉仍扣当日 20 次），NAT/办公网共享出口上一阵突发就能把同 IP 其他人的小时/当日配额打满

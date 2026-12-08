@@ -5,14 +5,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { adminPermGuard } from "#/middleware/admin-auth";
 import { ADMIN_PERMISSIONS } from "#/permissions/admin-permissions";
 import {
-	createNewsSchema,
 	exportSchema,
 	getNewsSchema,
+	newsCreateSchema,
 	newsImportSchema,
 	newsListSchema,
+	newsSortUpdateSchema,
+	newsUpdateSchema,
 	publishNewsSchema,
-	updateNewsSchema,
-	updateNewsSortSchema,
 } from "#/services/news/news.schemas";
 import {
 	checkRecommendedLimit,
@@ -60,7 +60,7 @@ export const getNewsByIdSFn = createServerFn({ method: "GET" })
 /** 新建新闻 */
 export const createNewsSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.NEWS_CREATE)])
-	.validator(createNewsSchema)
+	.validator(newsCreateSchema)
 	.handler(async ({ data, context }) => {
 		const record = await createNews({
 			...data,
@@ -79,7 +79,7 @@ export const createNewsSFn = createServerFn({ method: "POST" })
 /** 更新新闻 */
 export const updateNewsSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.NEWS_EDIT)])
-	.validator(updateNewsSchema)
+	.validator(newsUpdateSchema)
 	.handler(async ({ data, context }) => {
 		const existing = await getNewsById(data.id);
 		if (!existing) throw new Error("新闻不存在或已被删除");
@@ -161,7 +161,7 @@ export const setNewsPublishedSFn = createServerFn({ method: "POST" })
 /** 列表内联修改排序权重（仅更新一个字段，避免复用整表更新回写其它字段） */
 export const updateNewsSortSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.NEWS_EDIT)])
-	.validator(updateNewsSortSchema)
+	.validator(newsSortUpdateSchema)
 	.handler(async ({ data: { id, sortOrder }, context }) => {
 		const updated = await updateNewsSortOrder(id, sortOrder);
 		if (!updated) throw new Error("新闻不存在或已被删除");

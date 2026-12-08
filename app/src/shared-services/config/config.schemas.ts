@@ -4,7 +4,7 @@
 
 import { z } from "zod";
 
-export const createConfigSchema = z.object({
+export const configCreateSchema = z.object({
 	key: z.string().min(1, "配置键不能为空").max(100),
 	value: z.string().min(1, "配置值不能为空"),
 	/** 敏感配置：值加密入库（创建后不可修改该标记） */
@@ -15,7 +15,7 @@ export const createConfigSchema = z.object({
 	description: z.string().optional(),
 });
 
-export const updateConfigSchema = z.object({
+export const configUpdateSchema = z.object({
 	id: z.string().min(1),
 	value: z.string().optional(),
 	clientVisible: z.boolean().optional(),
@@ -24,7 +24,7 @@ export const updateConfigSchema = z.object({
 	description: z.string().optional(),
 });
 
-export const deleteConfigSchema = z.object({ id: z.string().min(1) });
+export const configDeleteSchema = z.object({ id: z.string().min(1) });
 
 const configItemSchema = z.object({
 	key: z.string().min(1),

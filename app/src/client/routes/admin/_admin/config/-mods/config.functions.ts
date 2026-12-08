@@ -7,10 +7,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { adminPermGuard } from "#/middleware/admin-auth";
 import { ADMIN_PERMISSIONS } from "#/permissions/admin-permissions";
 import {
+	configCreateSchema,
+	configDeleteSchema,
 	configImportSchema,
-	createConfigSchema,
-	deleteConfigSchema,
-	updateConfigSchema,
+	configUpdateSchema,
 } from "#/shared-services/config/config.schemas";
 import {
 	createConfig,
@@ -31,7 +31,7 @@ export const getConfigListSFn = createServerFn({ method: "GET" })
 /** 创建配置 */
 export const createConfigSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.CONFIG_CREATE)])
-	.validator(createConfigSchema)
+	.validator(configCreateSchema)
 	.handler(async ({ data, context }) => {
 		const result = await createConfig(data);
 		logCrud(context.user, "config", "create", {
@@ -44,7 +44,7 @@ export const createConfigSFn = createServerFn({ method: "POST" })
 /** 更新配置 */
 export const updateConfigSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.CONFIG_EDIT)])
-	.validator(updateConfigSchema)
+	.validator(configUpdateSchema)
 	.handler(async ({ data, context }) => {
 		const { id, ...rest } = data;
 		await updateConfig(id, rest);
@@ -55,7 +55,7 @@ export const updateConfigSFn = createServerFn({ method: "POST" })
 /** 删除配置 */
 export const deleteConfigSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.CONFIG_DELETE)])
-	.validator(deleteConfigSchema)
+	.validator(configDeleteSchema)
 	.handler(async ({ data, context }) => {
 		await deleteConfig(data.id);
 		logCrud(context.user, "config", "delete", { id: data.id });

@@ -6,8 +6,8 @@ import { FILE_TAG_MAX_LENGTH } from "#/constants/file";
 import {
 	fileIdSchema,
 	fileListSchema,
+	fileTagsUpdateSchema,
 	normalizeFileTags,
-	updateFileTagsSchema,
 } from "#/services/file/file.schemas";
 
 describe("fileIdSchema", () => {
@@ -77,9 +77,9 @@ describe("normalizeFileTags", () => {
 	});
 });
 
-describe("updateFileTagsSchema", () => {
+describe("fileTagsUpdateSchema", () => {
 	it("归一化后再落库", () => {
-		const result = updateFileTagsSchema.safeParse({
+		const result = fileTagsUpdateSchema.safeParse({
 			id: "f-1",
 			tags: [" 产品 ", "产品", "案例"],
 		});
@@ -91,13 +91,13 @@ describe("updateFileTagsSchema", () => {
 
 	it("空数组通过（表示清空标签）", () => {
 		expect(
-			updateFileTagsSchema.safeParse({ id: "f-1", tags: [] }).success,
+			fileTagsUpdateSchema.safeParse({ id: "f-1", tags: [] }).success,
 		).toBe(true);
 	});
 
 	it("超过数量上限失败", () => {
 		const tags = Array.from({ length: 21 }, (_, i) => `tag-${i}`);
-		expect(updateFileTagsSchema.safeParse({ id: "f-1", tags }).success).toBe(
+		expect(fileTagsUpdateSchema.safeParse({ id: "f-1", tags }).success).toBe(
 			false,
 		);
 	});
