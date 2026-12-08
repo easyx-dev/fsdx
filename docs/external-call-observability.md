@@ -257,7 +257,7 @@ try {
 - 单步失败不影响后续时用 `trace.skip()` 显式留痕，链路状态落 `partial`
 - 需要人工可重试的步骤，必须声明 `replay`：业务语义重试用 `handler` + 在 bootstrap 注册重放器，幂等只读用 `http`，生成类调用用 `none`
 - 两步之间存在依赖（B 依赖 A 的 token）时，B 用 `parentCallId` 指向 A，瀑布图因此能表达先后关系
-- 现有实例：`services/push`（一次场景投递 = 一条链，多渠道路径天然多步）、`shared-services/ai`（`/models` 拉取 + `completions` 调用，生成类不可重试）
+- 现有实例：`src/services/push`（一次场景投递 = 一条链，多渠道路径天然多步）、`src/shared-services/ai`（`/models` 拉取 + `completions` 调用，生成类不可重试）
 
 将来若新增 Webhook 类业务模块，直接复用本范式：一次触发一条链、每个外部端点一个 call、签名与取 token 各自成步——无需为观测再建一套表。
 

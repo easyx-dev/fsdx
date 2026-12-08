@@ -13,7 +13,7 @@ import type {
 	TrackEventMetaRecord,
 	TrackPropertyMetaInput,
 	TrackPropertyMetaRecord,
-} from "./track.types";
+} from "#/types/track";
 
 let trackMetaCacheLoaded = false;
 

@@ -14,7 +14,7 @@ import type {
 	JsonProperties,
 	TrackEventQuery,
 	TrackEventQueryResult,
-} from "./track.types";
+} from "#/types/track";
 
 /** 分页查询埋点事件 */
 export async function searchTrackEvents(

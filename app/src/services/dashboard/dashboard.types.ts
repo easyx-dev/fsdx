@@ -9,10 +9,7 @@ import type {
 	SystemMetricHistoryMetric,
 	SystemOverview,
 } from "#/services/system-metric/system-metric.types";
-import type {
-	AnalyticsDelta,
-	TimeSeriesPoint,
-} from "#/services/track/track.types";
+import type { AnalyticsDelta, TimeSeriesPoint } from "#/types/track";
 
 /** 仪表盘时间范围：今日 / 近 7 日 / 近 30 日 */
 export const DASHBOARD_RANGES = ["today", "7d", "30d"] as const;

@@ -21,7 +21,7 @@ shadcn 风格基础组件库，面向前台 SSR 展示型场景。无运行时�
 
 ## 主题机制约定
 
-- 每个端对应一个 `ThemePreset`（明暗两档 `ThemeScheme`），`data-theme` 属性承载完整主题名，定义见 app 的 `app/src/theme/themes.ts`（单一事实来源）。
+- 每个端对应一个 `ThemePreset`（明暗两档 `ThemeScheme`），`data-theme` 属性承载完整主题名，定义见 app 的 `app/src/client/theme/themes.ts`（单一事实来源）。
 - `ThemeScheme` 的 `antdColorPrimary` / `themeColor` 须分别与 CSS `--s-primary` / `--s-surface` 同色（双写，见 use-theme-mode.ts 注释）。
 - 两端共用暗色变体：`@custom-variant dark (&:is([data-theme$="-dark"] *))`。
 - `ImageCaptchaModal` 通过回调注入 SFn 与错误/消息处理，包内不引入 sonner / lucide-react。

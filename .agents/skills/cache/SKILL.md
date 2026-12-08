@@ -19,7 +19,7 @@ description: >
 
 ## 缓存实例所有权
 
-`MemoryCache<T>` 泛型类在 `@fsdx/lib/cache`，各实例按模块拆分在 `services/<module>/<module>.cache.ts`，每个实例**只能在唯一一个服务端模块中直接操作**：
+`MemoryCache<T>` 泛型类在 `@fsdx/lib/cache`，各实例按模块拆分在 `src/services/<module>/<module>.cache.ts`，每个实例**只能在唯一一个服务端模块中直接操作**：
 
 | 缓存实例 | 实例文件 | 所属模块 | 存储内容 |
 |----------|----------|----------|----------|
@@ -70,7 +70,7 @@ export async function getXxx(key: string): Promise<string> {
 
 当需要新的内存缓存时，按以下步骤操作：
 
-1. 在所属服务端模块目录下新建 `<模块名>.cache.ts`（如 `shared-services/config/config.cache.ts`），定义 `MemoryCache` 实例并导出缓存条目类型，指定 `name` 和合适的 `defaultTTL`
+1. 在所属服务端模块目录下新建 `<模块名>.cache.ts`（如 `src/shared-services/config/config.cache.ts`），定义 `MemoryCache` 实例并导出缓存条目类型，指定 `name` 和合适的 `defaultTTL`
 2. 明确其所属服务端模块（一个模块可以拥有多个缓存，但每个缓存只能属于一个模块）
 3. 在所属模块中：
    - 实现 `load*Cache()` 函数（清空旧缓存 + 从数据库加载 + 写入缓存）

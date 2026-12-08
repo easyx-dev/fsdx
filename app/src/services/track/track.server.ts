@@ -6,6 +6,7 @@ import { BatchWriter, type BatchWriterEvent } from "@fsdx/lib/batch-writer";
 import { db } from "#/db/index";
 import { trackEvent as trackEventTable } from "#/db/schema";
 import { logger } from "#/shared-services/logger";
+import type { TrackEventInput } from "#/types/track";
 import {
 	getTrackPropertyDataType,
 	isTrackEventNameRegistered,
@@ -13,7 +14,6 @@ import {
 	isTrackPropertyKeyRegistered,
 	loadTrackMetaCache,
 } from "./track.meta";
-import type { TrackEventInput } from "./track.types";
 import {
 	clampTrackEventTime,
 	isTrackSessionRateLimited,
@@ -182,24 +182,6 @@ export async function flushTrackEvents(): Promise<void> {
 	}
 }
 
-export { getTrackAnalytics } from "./track.analytics";
-export { getTrackEventNames, searchTrackEvents } from "./track.events";
-export {
-	createTrackEventMeta,
-	createTrackPropertyMeta,
-	deleteTrackEventMeta,
-	deleteTrackPropertyMeta,
-	ensurePresetEvents,
-	ensurePresetProperties,
-	getTrackEventMeta,
-	getTrackEventMetaList,
-	getTrackPropertyMeta,
-	getTrackPropertyMetaList,
-	loadTrackMetaCache,
-	resetTrackMetaCacheForTest,
-	updateTrackEventMeta,
-	updateTrackPropertyMeta,
-} from "./track.meta";
 export type {
 	AnalyticsDelta,
 	DimensionDistributionItem,
@@ -218,8 +200,26 @@ export type {
 	TrackEventRecord,
 	TrackPropertyMetaInput,
 	TrackPropertyMetaRecord,
-} from "./track.types";
-export { ANALYTICS_DIMENSION_KEYS } from "./track.types";
+} from "#/types/track";
+export { ANALYTICS_DIMENSION_KEYS } from "#/types/track";
+export { getTrackAnalytics } from "./track.analytics";
+export { getTrackEventNames, searchTrackEvents } from "./track.events";
+export {
+	createTrackEventMeta,
+	createTrackPropertyMeta,
+	deleteTrackEventMeta,
+	deleteTrackPropertyMeta,
+	ensurePresetEvents,
+	ensurePresetProperties,
+	getTrackEventMeta,
+	getTrackEventMetaList,
+	getTrackPropertyMeta,
+	getTrackPropertyMetaList,
+	loadTrackMetaCache,
+	resetTrackMetaCacheForTest,
+	updateTrackEventMeta,
+	updateTrackPropertyMeta,
+} from "./track.meta";
 export {
 	clearTrackRateLimit,
 	TRACK_RATE_LIMIT,

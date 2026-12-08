@@ -64,9 +64,9 @@ export function createNews(input: CreateNewsInput) { ... }
 
 ## SFn 标准模板
 
-### SFn 就近放路由 -mods/
+### SFn 归客户端层：就近 `-mods/` 或共享 `-shared/`
 
-SFn（RPC 边界）就近放在**消费它的页面**的 `-mods/` 下，随页面组织；schema 从 services 的 `.schemas.ts` 导入（纯路由局部 schema 可内联），业务逻辑从 services 的 `.server.ts` 导入。同一实体被管理端 + 前台两端消费时，SFn 各自拆到对应端的路由 `-mods/`（`routes/admin/_admin/<module>/-mods/` 与 `routes/<module>/-mods/`），仅无页面消费的跨端共享 SFn 才留在 `services/<module>/<module>.functions.ts`。
+SFn（RPC 边界）就近放在**消费它的页面**的 `-mods/` 下，随页面组织；schema 从 `#/services/` 的 `.schemas.ts` 导入（纯路由局部 schema 可内联），业务逻辑从 `.server.ts` 导入。同一实体被管理端 + 前台两端消费时，SFn 各自拆到对应端的路由 `-mods/`（`routes/admin/_admin/<module>/-mods/` 与 `routes/<module>/-mods/`）；**被多个页面、全局组件或 hook 共享的 SFn 统一放 `src/client/sfns/`**，不留在服务端目录——SFn 属表现层契约，服务端层须保持零框架依赖。
 
 ```ts
 import { createServerFn } from "@tanstack/react-start";
@@ -123,7 +123,7 @@ const deleteProductSFn = createServerFn({ method: "POST" })
 
 ## 服务层归属
 
-`services/<module>/` 的归属依据是「是否为一个独立的领域实体或跨切面基础设施」，**不是消费者数量**。服务层（server/schemas/cache/types）完整收编于此：
+`src/services/<module>/` 的归属依据是「是否为一个独立的领域实体或跨切面基础设施」，**不是消费者数量**。服务层（server/schemas/cache/types）完整收编于此：
 
 | 场景 | 位置 |
 |------|------|
@@ -133,15 +133,15 @@ const deleteProductSFn = createServerFn({ method: "POST" })
 | 跨端共享、无页面消费的 SFn（auth/captcha/track SDK/message/dict 选项/客户端可见配置/初始化状态） | `src/services/<module>/<module>.functions.ts` |
 
 **硬规则**：
-- 实体的 CRUD/导入导出/查询全部收编进 `services/<module>/<module>.server.ts`，禁止拆到路由
-- 被服务层 `z.infer` 派生或跨端复用的 schema 收编进 `services/<module>/<module>.schemas.ts`；纯路由局部 schema 可随 SFn 留在路由
+- 实体的 CRUD/导入导出/查询全部收编进 `src/services/<module>/<module>.server.ts`，禁止拆到路由
+- 被服务层 `z.infer` 派生或跨端复用的 schema 收编进 `src/services/<module>/<module>.schemas.ts`；纯路由局部 schema 可随 SFn 留在路由
 - 实体/页面 SFn 就近放路由 `-mods/`；跨端共享、无页面消费的 SFn 才留在 services
 
 ## Server Route 例外
 
 文件读取/下载/流式响应路由（如 `routes/file/r.$id.tsx`、`routes/admin/_admin/logs/download.$id.tsx`、`routes/admin/_admin/file-explorer/download.$.tsx`）允许在 `.tsx` 内通过 `server.handlers` 直接写服务端 handler 并引用 `.server.ts`——这是 TanStack Start Server Route 的合法形态，与 SFn 是两套并存范式，**不适用**「SFn 必须放 `.functions.ts`」规则。
 
-下载路由统一通过 `services/download/download.server.ts` 的 `createFileDownloadResponse(source, { filename, mimeType, disposition })` 构造响应（Content-Disposition 走 RFC 5987 `filename*=UTF-8''`），避免各路由重复手写流式转换与头部编码。
+下载路由统一通过 `src/services/download/download.server.ts` 的 `createFileDownloadResponse(source, { filename, mimeType, disposition })` 构造响应（Content-Disposition 走 RFC 5987 `filename*=UTF-8''`），避免各路由重复手写流式转换与头部编码。
 
 
 ## Handler 内部模式
@@ -248,7 +248,7 @@ if (count !== null) setUnreadCount(count);
 ### 全局兜底
 
 - 客户端 function 中间件 `src/middleware/sfn-client-error.ts`（注册于 `start.ts` 的 `functionMiddleware`）给所有客户端 SFn 错误打标，不在此处提示
-- `src/routes/__root.tsx` 安装 `unhandledrejection` 兜底：仅对「已打标且未被任何调用点处理」的 SFn 错误统一友好提示
+- `src/client/routes/__root.tsx` 安装 `unhandledrejection` 兜底：仅对「已打标且未被任何调用点处理」的 SFn 错误统一友好提示
 - 提示器由两端入口经 `registerSfnNotifier` 注入：管理端 `AdminProvider`（antd `message.error`）、前台 `SSRRootDocument`（sonner `toast.error`）；`sfn-error` 模块自身 UI 无关
 
 ### 错误分级与诊断
@@ -306,12 +306,13 @@ if (count !== null) setUnreadCount(count);
 | 空 catch 块 | 搜索 `catch {}` 或 `catch () {}` |
 | 路由直接 import .server.ts | 检查路由文件中的 import 是否含 `.server` |
 | .server.ts 中使用了 createServerFn | `.server.ts` 不应出现 `createServerFn` |
-| 实体 server/schemas/cache 拆在路由 `-mods/` | 服务层应统一收编进 `services/<module>/` |
-| 路由 `-mods/` 下出现 `*.server.ts` | `-mods/` 只收纳 SFn / 路由局部 schema / 组件 / 纯函数 / 常量，`*.server.ts` 按实体归属收编进 `services/<module>/` |
-| 有页面消费的 SFn 堆在 services（未就近放路由） | SFn 应就近放消费页面的 `-mods/`，仅跨端共享无页面消费的留 services |
-| services 反向 import 路由（`routes/**` 或路由 `-mods/`） | 服务层禁止依赖表现层，保持 `routes → services → (lib 基础库) → db` 单向调用 |
+| 实体 server/schemas/cache 拆在路由 `-mods/` | 服务层应统一收编进 `src/services/<module>/` |
+| 路由 `-mods/` 下出现 `*.server.ts` | `-mods/` 只收纳 SFn / 路由局部 schema / 组件 / 纯函数 / 常量，`*.server.ts` 按实体归属收编进 `src/services/<module>/` |
+| SFn 留在服务端层（`#/services/**` / `#/shared-services/**` / `#/db` / `#/middleware/**`） | SFn 是客户端层与服务端层之间的唯一通道：页面专属放 `-mods/`，跨页面共享放 `src/client/sfns/` |
+| services 反向 import 路由（`routes/**` 或路由 `-mods/`） | 服务端层禁止依赖客户端层，保持 `view → (SFn) → 服务端` 单向调用 |
+| 服务端层 import 框架（`@tanstack/*` / `react`） | 服务端目录（`services/` `shared-services/` `db/` `middleware/`） 须零框架依赖，才能脱离框架测试与被定时任务直接调用 |
 | `.server.ts` 反向 import `.functions.ts` | RPC 边界只能被调用方引用，服务逻辑禁止反向引用 |
-| 裸调 SFn（未经 `sfnUnwrap` / `callSfn`） | 检查 `routes/**`、`components/**` 中事件回调/副作用里的 `SFn(` 调用是否被 helper 包裹（`loader` / `beforeLoad` 除外） |
+| 裸调 SFn（未经 `sfnUnwrap` / `callSfn`） | 检查 `routes/**`、`src/client/components/**` 中事件回调/副作用里的 `SFn(` 调用是否被 helper 包裹（`loader` / `beforeLoad` 除外） |
 | 本地 `message.error` / `toast.error` 展示 SFn 错误 | 搜索这两类提示调用，确认对应错误非 SFn 异常（业务 `{ success, message }` 分支与表单校验除外） |
 | 静默失败用裸 `catch {}` | 有意静默应改为 `{ silent: true }`，以便留下 `console.warn` 诊断并标记已处理 |
 

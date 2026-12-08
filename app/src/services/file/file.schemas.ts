@@ -2,13 +2,8 @@
  * 文件模块 Zod Schema（单一来源）：列表查询参数 + 标签归一化规则
  */
 import { z } from "zod";
+import { FILE_TAG_MAX_COUNT, FILE_TAG_MAX_LENGTH } from "#/constants/file";
 import { listSchema } from "#/validators/common.schemas";
-
-/** 单个标签最大长度 */
-export const FILE_TAG_MAX_LENGTH = 100;
-
-/** 单文件标签数量上限 */
-export const FILE_TAG_MAX_COUNT = 20;
 
 /** 文件 ID 校验（删除 / 单项操作复用） */
 export const fileIdSchema = z.object({ id: z.string().min(1) });

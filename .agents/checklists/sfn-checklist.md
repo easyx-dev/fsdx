@@ -7,7 +7,7 @@
 - [ ] `createServerFn` 定义的函数以 `SFn` 为后缀
 - [ ] `.server.ts` 中的辅助函数无 `SFn` 后缀
 - [ ] `.functions.ts` 中无未被引用的 SFn（死代码）
-- [ ] SFn 就近路由 `-mods/`（跨端共享 SFn 留 `services/`）
+- [ ] SFn 归客户端层：页面专属放 `-mods/`，跨页面共享放 `src/client/sfns/`（不留 `src/services/`）
 
 ## 输入校验
 
@@ -27,7 +27,7 @@
 
 - [ ] 路由/组件不直接 import `.server.ts`
 - [ ] `.server.ts` 不 import 任何 `.functions.ts`（RPC 边界只允许被调用方引用）
-- [ ] `services/**` 不反向 import `routes/**`
+- [ ] `src/services/**` 不反向 import `routes/**`
 
 ## 错误处理
 

@@ -125,7 +125,7 @@ const list = useListQuery<NewsRecord, NewsFilters>({
 - **不写裸数字**：档位列用 `COLUMN_WIDTH.*`，操作列用 `actionsWidth("编辑", "删除")` 按文案实算，其余内容列按「最长文案宽 + 32」取整，并在注释里写明依据
 - 时间列 `COLUMN_WIDTH.time`（165）/ `timeSecond`（180），可空列带 `emptyText: "—"`；图片 / 封面列放最前（`ImageCell`，`COLUMN_WIDTH.avatar`）；字节列 `formatBytes`；服务端排序 `...list.sortProps("字段名")`
 - **双栏（左栏 + 右表格）**：只在左栏是「独立实体列表」或「常驻可见就有价值的分组概览」时使用（如字典类型、配置分组）；单纯分类筛选用页头 `Select`。统一用 `AdminSplitPanel`（见 3.6），其右栏自动下发对应预算，左栏不套 `Card`
-- **自检两层**：① 开发期 ProTable 对「Σ 超预算 / 弹性列 ≠ 1 / 非弹性列缺 width」输出 `console.warn`（`AdminProvider` 在 DEV 下开启）；② 列定义抽到 `-mods/xxxColumns.ts` 的表由 `app/src/routes/admin/_admin/__tests__/column-budget.test.ts` 覆盖——**新增列表页把列工厂登记进该用例的 CASES，即纳入 CI**
+- **自检两层**：① 开发期 ProTable 对「Σ 超预算 / 弹性列 ≠ 1 / 非弹性列缺 width」输出 `console.warn`（`AdminProvider` 在 DEV 下开启）；② 列定义抽到 `-mods/xxxColumns.ts` 的表由 `app/src/client/routes/admin/_admin/__tests__/column-budget.test.ts` 覆盖——**新增列表页把列工厂登记进该用例的 CASES，即纳入 CI**
 
 ### 3.2 列宽档位
 
@@ -178,7 +178,7 @@ const list = useListQuery<NewsRecord, NewsFilters>({
 
 **使用前提**（二者之一）：左栏是①**独立实体列表**（可增删改，如「字典类型」）或②**常驻可见就有价值的分组概览**（如「配置分组」的名称 + 条目数）。单纯做分类筛选、取值又不多时用页头 `Select`，不要为此开双栏。
 
-**统一用 `AdminSplitPanel`**（`#/components/admin`）：
+**统一用 `AdminSplitPanel`**（`#/client/components/admin`）：
 
 ```tsx
 <AdminSplitPanel

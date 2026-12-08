@@ -484,7 +484,7 @@ sequenceDiagram
 
 ### 认证 Context
 
-`ClientAuthProvider`（`src/components/client/ClientAuthProvider.tsx`）挂载时自动调用 `getCurrentClientSFn()` 获取当前登录用户，通过 React Context 向下传递；前台组件经 `useClientAuth()` 消费 `{ user, isLoading, refetch, logout }`。
+`ClientAuthProvider`（`src/client/components/site/ClientAuthProvider.tsx`）挂载时自动调用 `getCurrentClientSFn()` 获取当前登录用户，通过 React Context 向下传递；前台组件经 `useClientAuth()` 消费 `{ user, isLoading, refetch, logout }`。
 
 ### 客户端用户内存缓存
 
@@ -543,7 +543,7 @@ const csrfMiddleware = createCsrfMiddleware({
 | `src/middleware/client-auth.ts` | `clientAuthGuard` / `clientPermGuard` / `clientPermRouteGuard` 中间件 |
 | `src/services/admin-auth/admin-auth.server.ts` | 管理员登录、当前管理员查询 |
 | `src/services/client-auth/client-auth.server.ts` | 客户端登录、注册、当前用户查询（含缓存） |
-| `src/services/client-auth/client-auth.functions.ts` | 客户端认证 Server Function 包装器 |
+| `src/client/sfns/client-auth.functions.ts` | 客户端认证 Server Function 包装器 |
 | `src/services/init/init.server.ts` | 系统初始化（checkInitStatus / initSystem） |
 | `src/services/admin-user/admin-user.server.ts` | 管理员 CRUD（含 root 禁用/删除拦截） |
 | `src/services/client-user/client-user.server.ts` | 客户端用户 CRUD |
@@ -553,8 +553,8 @@ const csrfMiddleware = createCsrfMiddleware({
 | `src/db/schema/client-user.ts` | client_user 表 |
 | `src/db/schema/admin-role.ts` | admin_role 表（permissions JSONB） |
 | `src/db/schema/client-role.ts` | client_role 表 |
-| `src/routes/admin/_admin.tsx` | 管理端布局：beforeLoad 鉴权 |
-| `src/routes/admin/login/index.tsx` | 管理端登录页 |
-| `src/routes/admin/init/index.tsx` | 系统初始化页 |
-| `src/components/client/ClientAuthProvider.tsx` | 客户端认证 Context |
+| `src/client/routes/admin/_admin.tsx` | 管理端布局：beforeLoad 鉴权 |
+| `src/client/routes/admin/login/index.tsx` | 管理端登录页 |
+| `src/client/routes/admin/init/index.tsx` | 系统初始化页 |
+| `src/client/components/site/ClientAuthProvider.tsx` | 客户端认证 Context |
 | `src/start.ts` | CSRF 中间件注册 |

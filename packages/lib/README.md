@@ -10,9 +10,9 @@
 | 全局单例 | 零全局单例：禁止创建模块级或 globalThis 单例 |
 | 环境/DB 读取 | 禁止读取 `process.env` / DB |
 | 日志耦合 | **禁止** import 任何 logger / 日志单例；错误向上抛出（throw/reject），警告用 `console` 直接输出或经可选 `onEvent` 钩子推事件（供宿主接管，如 `batch-writer`） |
-| 客户端引用安全 | `utils/`、`cache/` 为同构纯逻辑，客户端可安全引用 |
+| 客户端引用安全 | `src/utils/`、`cache/` 为同构纯逻辑，客户端可安全引用 |
 | 服务端保护 | `infra/` 仅服务端；客户端组件禁止引用 `infra/` 对应模块，宿主 `vite.config.ts` 的 import-protection 会把服务端专属依赖（清单见其 `importProtection.client.specifiers`）拒于客户端 bundle 之外 |
-| 反向依赖 | lib 内不得出现 `#/services`、`#/shared-services`、`#/db`、`#/routes` 反向引用 |
+| 反向依赖 | lib 内不得出现 `#/services`、`#/shared-services`、`#/db`、`#/client/routes` 反向引用 |
 
 > app 绑定单例（logger / jwt / metrics / storage / scheduler / mail / sms / request-context）已迁至宿主 `src/shared-services/`；i18n 类型与配置已并入 `src/shared-services/i18n/`，均不在 lib 内。
 
@@ -42,7 +42,7 @@
 
 | subpath | 源文件 | 关键导出 | 说明 |
 |---------|--------|----------|------|
-| `@fsdx/lib/storage` | `src/storage/index.ts` | `StorageAdapter` 接口（save / read / delete / getUrl / exists） | 纯契约；实现与单例在宿主 `shared-services/storage` |
+| `@fsdx/lib/storage` | `src/storage/index.ts` | `StorageAdapter` 接口（save / read / delete / getUrl / exists） | 纯契约；实现与单例在宿主 `src/shared-services/storage` |
 | `@fsdx/lib/batch-writer` | `src/batch-writer/index.ts` | `BatchWriter<T>` 通用批量缓冲写入器（满 `batchSize` 立即刷 / 定时 `flushInterval` 刷 / 超 `maxBufferSize` 丢弃最旧 / `shutdown()` 强制刷；`flush()` 失败向上抛、警告经 `onEvent` 钩子） | 日志解耦，`onEvent` 供宿主接管 |
 | `@fsdx/lib/semaphore` | `src/semaphore/index.ts` | `Semaphore` 并发限流（`acquire` / `release` / `activeCount` / `queueLength`）、`SemaphoreTimeoutError`；许可打满时有界排队，队列满 / 等待超时拒绝 | 纯逻辑类 |
 | `@fsdx/lib/task-manager` | `src/task-manager/index.ts` | `createTaskManager<TState, TEvent>()` 内存任务管理器（状态机 + TTL 惰性清理 + 事件缓冲 / SSE 订阅与断线回放） | 纯逻辑工厂 |

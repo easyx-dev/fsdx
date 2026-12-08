@@ -20,7 +20,7 @@
 
 - [ ] `-mods/` 内逻辑文件用 `模块名.类型.ts` 命名
 - [ ] 路由级组件用 PascalCase
-- [ ] 路由目录不包含 `*.server.ts`（一律归 `services/`）
+- [ ] 路由目录不包含 `*.server.ts`（一律归 `src/services/`）
 - [ ] `routeTree.gen.ts` 未被手改（由路由文件自动生成）
 
 ## 渲染策略

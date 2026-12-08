@@ -13,7 +13,9 @@ vi.mock("bcryptjs", () => ({
 }));
 
 const { mockSignToken } = vi.hoisted(() => ({ mockSignToken: vi.fn() }));
-vi.mock("#/shared-services/jwt", () => ({ jwt: { signToken: mockSignToken } }));
+vi.mock("#/shared-services/jwt", () => ({
+	jwt: { signToken: mockSignToken },
+}));
 
 const { mockVerifyCaptcha } = vi.hoisted(() => ({
 	mockVerifyCaptcha: vi.fn(),

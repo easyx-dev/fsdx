@@ -7,6 +7,7 @@
  * transport 可注入：Demo 调试台与单测用零网络实现走通整条观测链路，
  * 不依赖端口、出网或全局 fetch 打桩。
  */
+
 import { EXTERNAL_TIMEOUT_MS } from "#/constants/external-call";
 import {
 	classifyStatus,

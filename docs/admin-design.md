@@ -1,7 +1,7 @@
 # 管理端设计规范（机制与依据）
 
 > 定位：平台机制类 · 人类阅读
-> 单一事实来源：**规则与尺寸档位**在 [admin-design skill](../.agents/skills/admin-design/SKILL.md)；本文只解释「为什么」与实测依据；代码层面以 `app/src/components/admin/{AdminPageContent,AdminListPage,AdminFilters,AdminSplitPanel,AdminFormModal,AdminFormDrawer}.tsx`、`app/src/utils/use-list-query.ts`、`packages/ui-spa/src/table/*` 为准
+> 单一事实来源：**规则与尺寸档位**在 [admin-design skill](../.agents/skills/admin-design/SKILL.md)；本文只解释「为什么」与实测依据；代码层面以 `app/src/client/components/admin/{AdminPageContent,AdminListPage,AdminFilters,AdminSplitPanel,AdminFormModal,AdminFormDrawer}.tsx`、`app/src/utils/use-list-query.ts`、`packages/ui-spa/src/table/*` 为准
 > 引用关系：← 被 AGENTS.md「组件约定 / 表格操作列 / 表格列规范」与 [admin-crud](../.agents/skills/admin-crud/SKILL.md) 链接；→ 引用上述代码单一事实来源
 > 更新触发：页面骨架、查询状态机、列宽预算、容器档位（Modal / Drawer）、通用态组件变更时
 
@@ -159,7 +159,7 @@ antd 渲染的 `<table>` 内联样式为 `table-layout: fixed; width: {scroll.x}
 })()
 ```
 
-开发期还可依赖 `ProTable` 的告警（`Σ > budget` / 弹性列 ≠ 1 / 非弹性列缺 `width`，由 `AdminProvider` 在 DEV 下开启），以及 `app/src/routes/admin/_admin/__tests__/column-budget.test.ts` 对列工厂的 CI 守门。
+开发期还可依赖 `ProTable` 的告警（`Σ > budget` / 弹性列 ≠ 1 / 非弹性列缺 `width`，由 `AdminProvider` 在 DEV 下开启），以及 `app/src/client/routes/admin/_admin/__tests__/column-budget.test.ts` 对列工厂的 CI 守门。
 
 ## 6. 几处结构决策
 
@@ -170,7 +170,7 @@ antd 渲染的 `<table>` 内联样式为 `table-layout: fixed; width: {scroll.x}
 ### 6.2 双栏（master-detail）的保留条件与统一形态
 
 - 只有当左栏承载**独立实体**（可增删改，如字典管理的「字典类型」）或**常驻可见就有价值的分组概览**（如系统配置的分组与条目数）时才用双栏；单纯的分类筛选（取值不多、不需要常驻）用页头 `Select` 即可
-- 两个页面统一用 `AdminSplitPanel`（`#/components/admin`）：左栏宽度只取档位（分组概览 180 / 实体列表 200）、间距 20、列表项结构一致（选中指示条 + 主文案 + 次要文案 + 右侧计数 / 行内操作）。此前两页各写一套：系统配置是自绘 `button` 列表，字典管理是 `Card` + `div` + `stopPropagation`，观感与交互都不一致
+- 两个页面统一用 `AdminSplitPanel`（`#/client/components/admin`）：左栏宽度只取档位（分组概览 180 / 实体列表 200）、间距 20、列表项结构一致（选中指示条 + 主文案 + 次要文案 + 右侧计数 / 行内操作）。此前两页各写一套：系统配置是自绘 `button` 列表，字典管理是 `Card` + `div` + `stopPropagation`，观感与交互都不一致
 - **左栏与右表同一套视觉逻辑**：外框 `border border-border`、标题行取表格表头的灰底与字号（`bg-background-secondary` + 14px / 600），内容区白底，两栏实测等高（76→877）、表头差 2px；这样两栏读作一对，而不是「一边有框一边浮空」
 - **左栏固定高度 + 吸顶 + 内部滚动**：高度 = 内容区可视高度 `calc(100vh - var(--admin-header-height) - 2.5rem)`（实测 804px @900 视口），容器 `sticky top-0`，列表区自身 `overflow-auto`。系统配置的表格不分页（27 行），页面变矮时右栏内容会滚动，左栏因此必须吸顶——否则分组栏会随内容滚出视口
 - **列表项**：整行 `px-4 py-2.5` + `border-b border-divider` + 选中 `bg-primary-bg`；选中指示由「`w-1 h-6 rounded-full` 流内占位」（短、随行高变化、切换时内容位移 8px）改为 **`border-l-[3px]` + `border-l-transparent` 占位**，与应用侧边导航同构
@@ -203,7 +203,7 @@ antd 渲染的 `<table>` 内联样式为 `table-layout: fixed; width: {scroll.x}
 
 ## 8. 通用态：排序与状态
 
-`sort_order` 与 `is_published` 在数据库层由 `db/schema/columns.ts` 的 `sortable()` / `publishable()` 统一，UI 层与之对齐。
+`sort_order` 与 `is_published` 在数据库层由 `src/db/schema/columns.ts` 的 `sortable()` / `publishable()` 统一，UI 层与之对齐。
 
 ### 排序
 

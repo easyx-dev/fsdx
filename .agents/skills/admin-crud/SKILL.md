@@ -26,7 +26,7 @@ description: >
 □ 是否需要富文本编辑器？              □ 是  □ 否
 ```
 
-**参考实现**：`src/routes/admin/_admin/news/` —— 完整的 CRUD 模块，对照参考。
+**参考实现**：`src/client/routes/admin/_admin/news/` —— 完整的 CRUD 模块，对照参考。
 
 ## 文件生成清单
 
@@ -39,14 +39,14 @@ description: >
 | 3 | `src/permissions/admin-permissions.ts` | 追加权限码 | [permission](../permission/SKILL.md) |
 | 4 | `src/services/<module-name>/<module-name>.schemas.ts` | Zod Schema（单一来源） | — |
 | 5 | `src/services/<module-name>/<module-name>.server.ts` | 服务层 helper | — |
-| 6 | `src/routes/admin/_admin/<module-name>/-mods/<module-name>.functions.ts` | SFn 包装器（就近路由） | [server-function](../server-function/SKILL.md) |
-| 7 | `src/routes/admin/_admin/<module-name>/-mods/<moduleName>Columns.tsx` | 表格列工厂（含操作列） | — |
-| 8 | `src/routes/admin/_admin/<module-name>/-mods/<ModuleName>Form.tsx` | antd Form 组件（抽屉承载） | — |
-| 9 | `src/routes/admin/_admin/<module-name>/index.tsx` | 列表页（含新建 / 编辑抽屉） | — |
+| 6 | `src/client/routes/admin/_admin/<module-name>/-mods/<module-name>.functions.ts` | SFn 包装器（就近路由） | [server-function](../server-function/SKILL.md) |
+| 7 | `src/client/routes/admin/_admin/<module-name>/-mods/<moduleName>Columns.tsx` | 表格列工厂（含操作列） | — |
+| 8 | `src/client/routes/admin/_admin/<module-name>/-mods/<ModuleName>Form.tsx` | antd Form 组件（抽屉承载） | — |
+| 9 | `src/client/routes/admin/_admin/<module-name>/index.tsx` | 列表页（含新建 / 编辑抽屉） | — |
 | 10 | `src/services/<module-name>/__tests__/<module-name>.test.ts` | 服务层测试 | [test-writing](../test-writing/SKILL.md) |
 | 11 | 路由目录 `__tests__/`（schema 就近测试） | 追加 Schema 测试 | [test-writing](../test-writing/SKILL.md) |
 
-> 服务层（schemas/server）统一收在 `src/services/<module-name>/`，SFn 就近放路由 `-mods/`（import services 的 schema/server），`-mods/` 同时放 UI 组件（Columns / Form）。**不创建 `create.tsx` / `$id/edit.tsx`**：新建 / 编辑统一在列表页内 `AdminFormDrawer` 完成。参考实现：`src/services/news/` + `src/routes/admin/_admin/news/`。
+> 服务层（schemas/server）统一收在 `src/services/<module-name>/`，SFn 就近放路由 `-mods/`（import services 的 schema/server），`-mods/` 同时放 UI 组件（Columns / Form）。**不创建 `create.tsx` / `$id/edit.tsx`**：新建 / 编辑统一在列表页内 `AdminFormDrawer` 完成。参考实现：`src/services/news/` + `src/client/routes/admin/_admin/news/`。
 
 ---
 
@@ -377,7 +377,7 @@ export const publishProductSchema = togglePublishedSchema;
 
 > 详细规范参考 [server-function](../server-function/SKILL.md)
 
-创建 `src/routes/admin/_admin/<module-name>/-mods/<module-name>.functions.ts`：
+创建 `src/client/routes/admin/_admin/<module-name>/-mods/<module-name>.functions.ts`：
 
 ```ts
 /**
@@ -487,7 +487,7 @@ export const setProductPublishedSFn = createServerFn({ method: "POST" })
 
 ## Step 7：创建 Form 组件
 
-创建 `src/routes/admin/_admin/<module-name>/-mods/<ModuleName>Form.tsx`。这是新建 / 编辑双模式 antd Form 组件，由列表页的 `AdminFormDrawer` 承载。
+创建 `src/client/routes/admin/_admin/<module-name>/-mods/<ModuleName>Form.tsx`。这是新建 / 编辑双模式 antd Form 组件，由列表页的 `AdminFormDrawer` 承载。
 
 ```tsx
 /**
@@ -669,9 +669,9 @@ export function ProductForm({
 
 ### 列工厂（`-mods/<moduleName>Columns.tsx`）
 
-创建 `src/routes/admin/_admin/<module-name>/-mods/<moduleName>Columns.tsx`。列定义独立成工厂：通用态（排序权重 / 上架状态）在单元格内联编辑，操作列用 `TableOperate`。
+创建 `src/client/routes/admin/_admin/<module-name>/-mods/<moduleName>Columns.tsx`。列定义独立成工厂：通用态（排序权重 / 上架状态）在单元格内联编辑，操作列用 `TableOperate`。
 
-**列宽规则**（详见 [admin-design skill §3](../admin-design/SKILL.md)）：每列显式 `width` + **恰好一列 `elastic: true`**（默认操作列）+ `Σ列宽 ≤ 预算`（参考视口 1600：全宽 1359）。档位列引 `COLUMN_WIDTH.*`，操作列用 `actionsWidth(...)` 按文案实算，其余按「最长文案宽 + 32」并注释依据；`scroll.x` 由 ProTable 推导，**页面不写**。列工厂建好后登记进 `app/src/routes/admin/_admin/__tests__/column-budget.test.ts` 的 CASES，即纳入 CI 守门。
+**列宽规则**（详见 [admin-design skill §3](../admin-design/SKILL.md)）：每列显式 `width` + **恰好一列 `elastic: true`**（默认操作列）+ `Σ列宽 ≤ 预算`（参考视口 1600：全宽 1359）。档位列引 `COLUMN_WIDTH.*`，操作列用 `actionsWidth(...)` 按文案实算，其余按「最长文案宽 + 32」并注释依据；`scroll.x` 由 ProTable 推导，**页面不写**。列工厂建好后登记进 `app/src/client/routes/admin/_admin/__tests__/column-budget.test.ts` 的 CASES，即纳入 CI 守门。
 
 ```tsx
 /**
@@ -810,7 +810,7 @@ export function productColumns(options: ProductColumnsOptions) {
 
 ### 页面（index.tsx）
 
-创建 `src/routes/admin/_admin/<module-name>/index.tsx`：
+创建 `src/client/routes/admin/_admin/<module-name>/index.tsx`：
 
 ```tsx
 /**
@@ -829,7 +829,7 @@ import {
   AdminFormDrawer,
   AdminListPage,
   useAdminAuth,
-} from "#/components/admin";
+} from "#/client/components/admin";
 import { ADMIN_PERMISSIONS } from "#/permissions/admin-permissions";
 import type { ProductRecord } from "#/services/product/product.server";
 import { callSfn, sfnUnwrap } from "#/utils/sfn-error";
@@ -1088,7 +1088,7 @@ const [submitting, setSubmitting] = useState(false);
 
 > 完整 UI 规范见 [admin-design skill](../admin-design/SKILL.md)，机制与依据见 [docs/admin-design.md](../../../docs/admin-design.md)，验收逐项自查见 [.agents/checklists/admin-design.md](../../checklists/admin-design.md)。
 >
-> 可 `read` 参考的实现：`app/src/utils/use-list-query.ts`、`app/src/components/admin/{AdminListPage,AdminFilters,AdminFormModal,AdminFormDrawer}.tsx`。
+> 可 `read` 参考的实现：`app/src/utils/use-list-query.ts`、`app/src/client/components/admin/{AdminListPage,AdminFilters,AdminFormModal,AdminFormDrawer}.tsx`。
 
 ## Step 9：可选 —— 添加实体翻译
 
@@ -1139,7 +1139,7 @@ const [submitting, setSubmitting] = useState(false);
 
 ## 参考实现
 
-完整参考：`src/services/news/` + `src/routes/admin/_admin/news/`
+完整参考：`src/services/news/` + `src/client/routes/admin/_admin/news/`
 
 ```
 src/services/news/
@@ -1147,7 +1147,7 @@ src/services/news/
 ├── news.server.ts       # 服务层（CRUD / 导入导出 / 单字段更新）
 └── __tests__/
 
-src/routes/admin/_admin/news/
+src/client/routes/admin/_admin/news/
 ├── index.tsx               # 列表页（骨架 + 查询状态 + 筛选 + 导出；新建/编辑在页内抽屉完成）
 └── -mods/
     ├── news.functions.ts   # SFn 包装器（list / 增删改 / 单字段更新）
@@ -1171,7 +1171,7 @@ admin-crud
 在列工厂（`-mods/<moduleName>Columns.tsx`）的操作列中通过 `TableOperate.Custom` 包裹 `FieldTranslationDrawer`：
 
 ```tsx
-import { FieldTranslationDrawer } from "#/components/admin";
+import { FieldTranslationDrawer } from "#/client/components/admin";
 
 // 在操作列的 render 中（与 TableOperate.Edit / Delete 并列）
 <TableOperate>

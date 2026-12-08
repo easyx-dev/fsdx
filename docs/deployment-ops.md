@@ -326,7 +326,7 @@ GET /health → 200
 }
 ```
 
-通过 TanStack Start Server Route 提供（`src/routes/health.tsx`），无鉴权。就绪语义：数据库连通（`SELECT 1`）与存储目录可写均正常返回 `200`，任一异常返回 `503`，供 Docker healthcheck / Playwright 等待依赖就绪。
+通过 TanStack Start Server Route 提供（`src/client/routes/health.tsx`），无鉴权。就绪语义：数据库连通（`SELECT 1`）与存储目录可写均正常返回 `200`，任一异常返回 `503`，供 Docker healthcheck / Playwright 等待依赖就绪。
 
 ---
 
@@ -341,9 +341,9 @@ GET /health → 200
 | `src/start.ts` | 全局中间件注册（requestId + locale + CSRF + sfErrorLogger） |
 | `src/middleware/request-id.ts` | 请求 ID 中间件 |
 | `src/shared-services/metrics` | Prometheus 进程内指标注册表 |
-| `src/routes/api/metrics.tsx` | `/api/metrics` 指标端点（无鉴权） |
+| `src/client/routes/api/metrics.tsx` | `/api/metrics` 指标端点（无鉴权） |
 | `src/services/system-metric/` | 应用内系统监控（采样落盘 / 实时快照 / 历史聚合 / 存储与数据库占用） |
-| `src/routes/admin/_admin/system/monitor.tsx` | `/admin/system/monitor` 系统监控页 |
+| `src/client/routes/admin/_admin/system/monitor.tsx` | `/admin/system/monitor` 系统监控页 |
 | `src/services/tasks/tasks.server.ts` | 定时任务注册 |
 | `src/shared-services/scheduler` | 定时任务调度器（`registerTask`） |
 | `src/shared-services/logger` | Pino 日志单例壳（`createLogger` + `logger` 单例） |

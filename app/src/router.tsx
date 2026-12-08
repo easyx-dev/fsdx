@@ -6,7 +6,7 @@ import { createRouter } from "@tanstack/react-router";
 import {
 	DefaultErrorFallback,
 	NotFoundFallback,
-} from "./components/ErrorFallback";
+} from "./client/components/ErrorFallback";
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {

@@ -19,7 +19,7 @@
 			"**/drizzle.config.ts",
 			"**/playwright.config.ts",
 			"!**/src/routeTree.gen.ts",
-			"!**/src/styles"
+			"!**/src/client/styles"
 		]
 	},
 	"formatter": {

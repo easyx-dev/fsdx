@@ -28,18 +28,33 @@ const config = defineConfig({
 		tailwindcss(),
 		tanstackStart({
 			router: {
+				routesDirectory: "client/routes",
 				routeFileIgnorePattern: "\\.(functions|server|schemas)\\.ts$|__tests__",
 			},
 			importProtection: {
+				// 边界违规以构建失败暴露，不降级为运行时 mock
+				behavior: "error",
+				// 框架装配与 SFn 桥梁按约定静态引用服务端层，不属视图层越界：
+				// start.ts 静态注册中间件（同构进客户端模块图，中间件仅服务端执行）；
+				// *.functions.ts 的 handler 由 createServerFn 编译时拆入服务端 chunk
+				ignoreImporters: ["**/start.ts", "**/*.functions.ts"],
 				client: {
 					// 服务端专属依赖：客户端误引即构建失败（captcha 引擎等服务端文件依赖 opentype.js + Buffer）；
-					// node:crypto 覆盖「中间件经 start.ts 同时进入客户端模块图」这类误引（浏览器侧只会拿到会抛错的空壳）
+					// node:crypto 覆盖「中间件经 start.ts 同时进入客户端模块图」这类误引（浏览器侧只会拿会抛错的空壳）
 					specifiers: [
 						"bcryptjs",
 						"drizzle-orm",
 						"openai",
 						"opentype.js",
 						"node:crypto",
+						// 服务端专属目录（逐条列举，因为服务端与共享物同在 src/ 根）：
+						// 共享物（#/utils、#/constants、#/types、#/permissions、#/i18n 等）不在其中，视图层可正常引用
+						"#/services/**",
+						"#/shared-services/**",
+						"#/db",
+						"#/db/**",
+						"#/middleware/**",
+						"#/bootstrap",
 					],
 				},
 			},

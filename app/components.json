@@ -5,15 +5,15 @@
   "tsx": true,
   "tailwind": {
     "config": "",
-    "css": "src/styles.css",
+    "css": "src/client/styles/admin.global.css",
     "baseColor": "zinc",
     "cssVariables": true,
     "prefix": ""
   },
   "aliases": {
-    "components": "#/components",
+    "components": "#/client/components",
     "utils": "#/utils",
-    "ui": "#/components/ui",
+    "ui": "#/client/components/ui",
     "lib": "#/lib",
     "hooks": "#/hooks"
   },

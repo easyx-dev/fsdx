@@ -4,7 +4,7 @@
  */
 
 import type { EditorType } from "#/constants/editor-types";
-import type { Locale } from "./i18n.types";
+import type { Locale } from "#/i18n/i18n.types";
 
 /** 可翻译字段（批量翻译用，valueType 仅用于写库渲染） */
 export interface AiTranslatableField {

@@ -46,9 +46,9 @@
 │  └────────────────────────┼──────────────────────────────────┘     │
 │                           │                                        │
 │  ┌────────────────────────▼──────────────────────────────────┐    │
-│  │              服务层 (src/services/)                           │    │
-│  │   业务逻辑按模块拆分（.server / schemas / cache / types 四件套）        │    │
-│  │   模块清单以 src/services/ 目录为准                                │    │
+│  │              服务层（src/services/，见 AGENTS.md）          │    │
+│  │   业务逻辑按模块拆分（.server / schemas / cache 三件套）          │    │
+│  │   零框架依赖：可脱离框架测试，可被定时任务与 CLI 直接调用           │    │
 │  └────────────────────────┬──────────────────────────────────┘    │
 │                           │                                        │
 │  ┌────────────────────────▼──────────────────────────────────┐    │
@@ -60,7 +60,7 @@
 │                           │                                        │
 │  ┌────────────────────────▼──────────────────────────────────┐    │
 │  │               PostgreSQL (Drizzle ORM)                    │    │
-│  │   表清单见 database-design（以 src/db/schema/ 为准）               │    │
+│  │   表清单见 database-design；缓存实例见 cache-system                │    │
 │  │   缓存实例见 cache-system（以 cache skill 清单为准）                  │    │
 │  └───────────────────────────────────────────────────────────┘    │
 └─────────────────────────────────────────────────────────────────────┘
@@ -80,26 +80,32 @@
 | Cookie | `admin_token` | `client_token` |
 | 错误通知 | antd `message.error` | sonner `toast.error` |
 
-### 2. 服务层与路由层分离（SFn 就近路由）
+### 2. 客户端层隔离与 SFn 桥梁
 
-每类代码有唯一归属，**禁止越层**：
+`client/` 是唯一被隔离出来的层，其余服务端与共享代码平铺在 `src/` 根：
 
 ```
-src/services/{module}/        # 服务层：业务逻辑 + zod 单一来源
-├── {module}.server.ts        # 服务逻辑（可被 .functions.ts / 其他 .server.ts 引用）
-├── {module}.schemas.ts       # zod schema 单一来源，服务层用 z.infer 派生类型
-├── {module}.cache.ts         # 内存缓存实例（唯一归属）
-└── {module}.types.ts         # 模块内部共享类型
+src/client/                           # 客户端层（唯一进客户端模块图的层）
+├── routes/**                       # 路由页面 + 就近 SFn + 路由局部 schema
+│   └── -mods/*.functions.ts        # 消费该页面的 SFn（createServerFn）
+├── sfn/*.functions.ts              # 跨页面共享 SFn
+└── components/  track/  theme/  styles/  assets/
 
-src/routes/**/-mods/          # 路由层：UI 组件 + 就近的 SFn
-├── *.functions.ts            # 消费该页面的 SFn（createServerFn）
-└── 组件/路由局部 schema（*.server.ts 一律归 services/，禁止出现在 -mods/）
+src/                                # 服务端（零框架依赖）+ 共享物
+├── services/{module}/
+│   ├── {module}.server.ts          # 业务逻辑（可被 SFn / 其他 .server.ts 引用）
+│   ├── {module}.schemas.ts         # zod 单一来源，服务层用 z.infer 派生类型
+│   └── {module}.cache.ts           # 内存缓存实例（唯一归属）
+├── shared-services/                # app 单例 + 系统级共享域
+├── db/  middleware/  bootstrap.ts  # 服务端专属
+└── utils/  constants/  types/  permissions/  validators/  i18n/  push/   # 客户端层可引用
 ```
 
 - `.server.ts` 中的函数**禁止**以 `SFn` 为后缀；`.functions.ts` 中的 `createServerFn`**必须**以 `SFn` 为后缀
-- **SFn 就近路由**：RPC 边界随消费页面放入路由 `-mods/`，跨端实体 SFn 各拆到所属端路由；仅无页面消费的跨端共享 SFn（auth / captcha / track SDK / message / dict 选项 / 客户端可见配置 / 初始化状态 / 文件上传列表）留在 `services/<module>/`
-- 被服务层 `z.infer` 派生或跨端复用的 schema 必须收 `services`；纯路由局部 schema 可随 SFn 留路由
-- 路由文件与组件**禁止**直接 import `.server.ts`，一律经 SFn 调用
+- **SFn 是客户端层与服务端之间的唯一通道**：跨页面共享的放 `src/client/sfns/`，页面专属的放 `routes/**/-mods/`；handler 由 `createServerFn` 编译时拆入服务端 chunk，视图侧只剩引用桩
+- **服务端零框架依赖**：`services/`、`shared-services/`、`db/`、`middleware/` 禁止 import `@tanstack/*` 与 `react`，从而可脱离框架测试、可被定时任务与 CLI 直接调用
+- 被服务层 `z.infer` 派生或跨端复用的 schema 收 `src/services/`；纯路由局部 schema 可随 SFn 留路由；**被客户端层表单复用的同构 schema** 放 `src/i18n/` 等共享位置
+- 客户端层**禁止**直接 import `.server.ts`，一律经 SFn 调用——由 `app/vite.config.ts` 的 `importProtection.client.specifiers`（含 `#/services/**` / `#/shared-services/**` / `#/db` / `#/middleware/**`，`behavior: "error"`）在构建期拦截，违规即构建失败
 
 > 完整契约、SFn 放置规则、`src/services/` 准入门槛、违规自查 → [server-function](../.agents/skills/server-function/SKILL.md)
 
@@ -117,7 +123,7 @@ __root.tsx                    # HTML shell，按 pathname 前缀分发 AdminRoot
         └── ai-providers · translations · track · messages · system（系统监控）· demo（基建能力）
 ```
 
-路由目录组织约定（`-mods/` companion 收纳、单页 vs 子路由决策矩阵、页面本体必须是路由文件、首页不目录化等）详见 [AGENTS.md](../AGENTS.md)；完整路由树以 `src/routes/` 目录（`src/routeTree.gen.ts`）为准。
+路由目录组织约定（`-mods/` companion 收纳、单页 vs 子路由决策矩阵、页面本体必须是路由文件、首页不目录化等）详见 [AGENTS.md](../AGENTS.md)；完整路由树以 `src/client/routes/` 目录（`src/routeTree.gen.ts`）为准。
 
 ### 4. 中间件执行链路
 
@@ -131,7 +137,7 @@ __root.tsx                    # HTML shell，按 pathname 前缀分发 AdminRoot
 
 ### 5. 缓存分层
 
-`MemoryCache<T>` 通用基类在 `@fsdx/lib/cache`（基于 Map，支持 TTL 过期与命名空间），实例按模块拆分在 `services/<module>/<module>.cache.ts`（config/dict/i18n 等系统域在 `shared-services/`）。每个实例只能在唯一服务模块中直接操作；读缓存函数必须懒加载（miss → 查库 → 写缓存 → 返回）。完整实例清单、设计、生命周期与失效策略 → [缓存体系](cache-system.md)。
+`MemoryCache<T>` 通用基类在 `@fsdx/lib/cache`（基于 Map，支持 TTL 过期与命名空间），实例按模块拆分在 `src/services/<module>/<module>.cache.ts`（config/dict/i18n 等系统域在 `src/shared-services/`）。每个实例只能在唯一服务模块中直接操作；读缓存函数必须懒加载（miss → 查库 → 写缓存 → 返回）。完整实例清单、设计、生命周期与失效策略 → [缓存体系](cache-system.md)。
 
 ### 6. 缓冲写入策略
 

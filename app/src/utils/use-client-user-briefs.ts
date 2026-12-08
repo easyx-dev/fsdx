@@ -5,7 +5,7 @@
  * 依赖用拼接后的字符串而非数组引用：调用方每次渲染都可能构造新数组，按引用比对会无限请求。
  */
 import { useEffect, useRef, useState } from "react";
-import { getClientUserBriefsSFn } from "#/services/client-user/client-user.functions";
+import { getClientUserBriefsSFn } from "#/client/sfns/client-user.functions";
 import type { ClientUserBrief } from "#/services/client-user/client-user.server";
 import { sfnUnwrap } from "#/utils/sfn-error";
 

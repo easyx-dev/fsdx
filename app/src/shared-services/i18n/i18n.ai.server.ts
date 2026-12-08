@@ -6,6 +6,12 @@
  * 依赖：lib / 本层（i18n.content 批量写回）/ shared-services 的 config、ai；不依赖 services/**
  */
 
+import type { Locale } from "#/i18n/i18n.types";
+import {
+	DEFAULT_LOCALE,
+	getLocaleLabel,
+	SUPPORTED_LOCALES,
+} from "#/i18n/i18n.types";
 import { completeText, streamAiChat } from "#/shared-services/ai/ai.server";
 import { getConfig } from "#/shared-services/config/config.server";
 import type { AiBatchTranslateMode } from "./i18n.ai.schemas";
@@ -20,12 +26,6 @@ import type {
 	ExistingTranslationMap,
 } from "./i18n.ai.types";
 import { upsertContentTranslations } from "./i18n.content.server";
-import type { Locale } from "./i18n.types";
-import {
-	DEFAULT_LOCALE,
-	getLocaleLabel,
-	SUPPORTED_LOCALES,
-} from "./i18n.types";
 
 export type {
 	AiBatchEntity,

@@ -18,10 +18,10 @@ import {
 	clientUserCache,
 } from "#/services/client-auth/client-user.cache";
 import { trackServerEvent } from "#/services/track/track.server";
-import type { JsonProperties } from "#/services/track/track.types";
 import { type JwtPayload, jwt } from "#/shared-services/jwt";
 import { logger } from "#/shared-services/logger";
 import { logOperation } from "#/shared-services/operation-log/operation-log.server";
+import type { JsonProperties } from "#/types/track";
 import { parseBrowser, parseDeviceType, parseOS } from "#/utils/ua-parse";
 
 /**

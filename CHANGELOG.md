@@ -87,6 +87,11 @@
 
 ### Infrastructure
 
+- **客户端层独立成 `client/`，其余目录平铺 `src/` 根 + 构建期边界保护（[infra]）**：客户端相关代码收敛为唯一独立目录 `client/`（routes + sfn + components + track + theme/styles/assets），服务端与共享代码平铺在 `src/` 根（`services/`、`shared-services/`、`db/`、`middleware/`、`bootstrap.ts`、`utils/`、`constants/`、`types/`、`permissions/`、`validators/`、`i18n/`、`push/`、`test-utils/`）；`router.tsx` / `start.ts` / `server.ts` / `routeTree.gen.ts` 属框架约定位置的装配层，留在 `src/` 根。可被衍生项目吸收
+  - **构建期硬隔离**：`vite.config.ts` 的 `importProtection.client.specifiers` 逐条列举服务端专属目录（`#/services/**`、`#/shared-services/**`、`#/db`、`#/db/**`、`#/middleware/**`、`#/bootstrap`）且 `behavior: "error"`——客户端层直接引用服务端代码即**构建失败**；共享物（`#/utils`、`#/constants`、`#/types` 等）不在清单内，客户端层可正常引用。`start.ts`（同构装配入口）与 `*.functions.ts`（handler 由 `createServerFn` 编译时拆入服务端 chunk）经 `ignoreImporters` 豁免。实测客户端产物不含 `drizzle-orm` / `bcryptjs` / `opentype` / `pg-pool`，且注入违规引用时构建如期失败。
+  - **路由树与 Tailwind**：`tanstackStart.router.routesDirectory` 设为 `client/routes`（相对 `srcDirectory`，不能写成 `./src/client/routes`），`routeTree.gen.ts` 由生成器重建；两份样式入口位于 `src/client/styles/`，`@source "../../"` 覆盖 `src/` 全层，CSS 产物文件名与字节数与迁移前完全一致（Tailwind 类名零丢失）。
+  - **配套**：`biome.json` 的 `!**/src/client/styles`、`drizzle.config.ts` 的 schema 路径、`app/package.json` 的 `db:migrate` 脚本、`components.json` 的 shadcn aliases 同步更新；`tsconfig.json` 的 `#/*` → `./src/*` 与 vitest 别名继承保持不动。
+
 - **管理端行展开面板抽为 `DetailGrid`，样式与网格自适应统一（[infra]）**：此前埋点事件查询页手写卡片网格、文件管理与字典条目各写一套 antd `Descriptions`、运行日志与操作日志直接倾倒 JSON，展开面板无统一形态。
   - **新增 `@fsdx/ui-spa/table` 的 `DetailGrid`**：`items` 声明字段（`label` 中文标签 / `fieldKey` 英文原始键 / `value` / `copyable` + `copyText` / `extra` 单元格级操作），空值统一渲染「—」（修掉埋点页原用 `-` 的口径不一致），复制按钮位于卡片头部右侧、**hover / focus 时显现**（键盘与触屏仍可达），原始属性值经 `formatDetailValue()` 归一（对象转缩进 JSON）。
   - **网格改真自适应**：列数由容器宽度与 `minItemWidth`（默认 320）共同决定（`repeat(auto-fill, minmax(...))`），替换原来写死的 `sm:grid-cols-2 xl:grid-cols-3` 断点；面板左边缘与首个数据列对齐（展开列 50px − 展开行 td 自带 16px 内边距 = 34px），不再是 48px 的固定缩进；卡片改为描边直角容器（`border border-border bg-background`），头部为中文标签 + 英文键中性 Tag，值区等宽字号单行截断 + Tooltip 全文。
@@ -217,6 +222,11 @@
 - **用户标识列可读化：`UserRefCell` + 批量解析（[infra]）**：埋点事件、审计记录等只读数据只存 `client_user.id`，管理端直接展示裸 uuid（埋点查询页「用户 ID」列宽 200 全是 uuid）。新增 `services/client-user/client-user.server.ts` 的 `getClientUserBriefs(ids, { revealContact })`（批量解析、不按 `deleted_at` 过滤，已注销用户仍显示用户名）与共享 SFn `getClientUserBriefsSFn`；新增 `components/admin/UserRefCell.tsx`（用户名 + 悬停资料：邮箱 / 状态字典标签 / 注册时间 / 最近登录 / 可复制完整 ID；解析不到时回退短 id）与 `utils/use-client-user-briefs.ts`（依赖拼接串而非数组引用，带请求序号丢弃过期响应）。埋点查询页已接入。**权限分级**：SFn 只要求登录，无 `CLIENT_VIEW` 时返回空对象→单元格回退短 id，不报 403 也不弹权限提示（查看日志不等于有权看用户资料）。可被衍生项目吸收
 
 ### Refactor
+
+- **SFn 归位客户端层，服务端转为零框架依赖（[infra]）**：13 个 `*.functions.ts` 迁出服务端目录——12 个跨页面共享的进 `src/client/sfns/`，1 个页面专属的（file-explorer）就近 `-mods/`。SFn 属表现层契约而非领域逻辑，归位后服务端目录不再 import `@tanstack/react-start`，可脱离框架测试、可被定时任务与 CLI 直接调用。可被衍生项目吸收
+  - **消除伪环**：原 `message ↔ notify` 循环中，`message.functions → notify.server` 这条边是「SFn 入口与服务逻辑混住同一目录」造成的假依赖；SFn 归位后依赖图变为严格单向 `view → (SFn) → 服务端`。
+  - **客户端埋点 SDK 迁出**：`track.ts` / `track.taxonomy.ts` / `track.constants.ts` 及对应 2 个测试迁入 `src/client/track/`（它们用 `sessionStorage` / `window`，属客户端运行时；服务端校验链与元数据留在 `src/services/track/`）。
+  - **契约下沉**（把被客户端层消费的共享物从服务端目录移出，是隔离规则可零违规开启的前提）：`i18n.types` / `i18n.config` / `i18n.ui.schemas` / `i18n.content.schemas` → `src/i18n/`；`track.types` → `src/types/track.ts`；推送模板占位符解析（`extractVariables` / `renderTemplate` / `findUnusedVariables`）→ `src/push/push-template.ts`（退避计算与端点接收人标识留在 `src/services/push/push-render.ts`）；`FILE_TAG_MAX_LENGTH` / `FILE_TAG_MAX_COUNT` → `src/constants/file.ts`。
 
 - **文件管理页操作列全平铺，裁「文件 ID」列腾宽（[infra]）**：操作列不再把低频动作折进 `TableOperate.More`，下载 / 标签 / 预览 / 编辑图片 / 删除 5 项直接平铺（预览仅图片类文件、编辑图片仅可处理格式出现），列宽按**最大项数**实算（`actionsWidth(...)` → 420，列宽必须覆盖图片类文件，否则按钮会溢出到相邻列）。
   - **代价与补偿**：5 项超出「操作项 ≤4」的默认约定，宽度取自裁掉的「文件 ID」列——检索能力不受影响（`keyword` 仍同时匹配文件名与文件 ID），ID 移入行展开面板的 `DetailGrid` 并保留一键复制。列宽合计 1305 + 展开列 50 = 1355 ≤ 预算 1359，参考视口下无横向滚动。
@@ -459,6 +469,10 @@
   - 均为既存传递依赖问题，非本轮依赖升级引入；后续如需处置，可用 `pnpm-workspace.yaml` 的 `overrides` 统一提升（其中 `postcss-selector-parser` 跨 major 6→7，需单独评估）。
 
 ### Breaking Changes
+
+- **⚠️ `app/src` 客户端层独立成 `client/`，其余目录回到 `src/` 根（[infra]）**：客户端相关代码（`routes` / `components` / `styles` / `assets` / `theme` + 新增 `client/sfns` / `client/track`）一律在 `#/client/*` 下；服务端与共享代码平铺 `src/` 根，别名恢复无层级前缀——`#/services/*`、`#/shared-services/*`、`#/db`、`#/middleware/*`、`#/utils/*`、`#/constants`、`#/types/*`、`#/permissions/*`，路由为 `#/client/routes/*`（原 `#/routes/*`）。`#/*` → `./src/*` 的别名映射本身不变。可被衍生项目吸收
+  - **迁移范围**：约 1100 处 `#/` 静态 import + 175 处 `vi.mock("#/...")` 字符串 + 8 处动态 `import("#/...")` + 5 处 `?url` / `?inline` 资源导入；手写相对 import 无需改动（实测 446 处全部是模块内引用，无一条跨原顶层目录边界）。
+  - **SFn 与埋点 SDK 归属变化**：SFn 不再留服务端目录——跨页面共享进 `src/client/sfns/`，页面专属进 `routes/**/-mods/`；客户端埋点 SDK（`track.ts` 等）迁 `src/client/track/`。按文档路径找文件的流程需同步更新（本次同步 32 个文档、约 450 条路径引用，`CHANGELOG` 与 `docs/archive/` 按规范保留原样）。
 
 - **⚠️ 删除 `logExternalRequest` / 旧 `observeExternalStream`（[infra]）**：外部调用观测改为「落库 + 链路 + 重试」体系，旧 API 不再存在
   - **替代关系**：`logExternalRequest(input)` → `recordExternalCall({ ...input, success, duration, status, error })`；`observeExternalStream(stream, opts)` 名称不变但入参改为 `ExternalCallOptions`（`system` + `operation` + `kind`，不再有 `requestType` / `path` / `extra`）；新增调用应优先用 `externalFetch()`。

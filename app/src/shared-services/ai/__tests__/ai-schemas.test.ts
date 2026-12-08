@@ -2,11 +2,11 @@
  * AI 厂商配置 Schema 验证测试：SFn validator 的拒绝路径
  */
 import { describe, expect, it } from "vitest";
+import { fetchProviderModelsInputSchema } from "#/client/sfns/ai-providers.functions";
 import {
 	aiProviderConfigSchema,
 	saveAiProvidersSchema,
 } from "#/shared-services/ai/ai.schemas";
-import { fetchProviderModelsInputSchema } from "#/shared-services/ai/ai-providers.functions";
 
 const validProvider = {
 	name: "OpenAI 兼容",

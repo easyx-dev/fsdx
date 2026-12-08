@@ -19,7 +19,7 @@ description: 全量代码审查命令：扫描全项目，按 10 维度审查并
 
 | 参数 | 说明 | 示例 |
 |------|------|------|
-| 范围 | 只审查某目录/模块 | `app/src/routes/admin/_admin/news` |
+| 范围 | 只审查某目录/模块 | `app/src/client/routes/admin/_admin/news` |
 | 维度 | 只审查部分维度 | `命名` |
 | 严重度 | 只报告指定级别以上 | `high` |
 | `--diff` | 仅审查 git 改动 | `--diff` |
@@ -34,8 +34,8 @@ description: 全量代码审查命令：扫描全项目，按 10 维度审查并
 - **文件/目录命名**：路由 `kebab-case`（`news/$slug.tsx`）；路径参数 `$id/$slug/download.$`；布局分组 `_admin.tsx`；伴生文件进 `-mods/`；服务层按 `.server.ts`/`.schemas.ts`/`.functions.ts`/`.types.ts`/`.cache.ts` 后缀分层。`-mods/` 内命名判定表：
   - `模块名.类型.ts`：kebab（`news.functions.ts` / `dict.utils.ts`），禁 camelCase（如 `dictUtils.ts` / `fileExplorerUtils.ts`）
   - `xxxColumns.tsx`（列定义）与 `PascalCase.tsx`（路由级组件，`NewsForm.tsx`）：为**认可例外**，不按 kebab 要求，逐类标注在豁免清单
-- **三层分离（硬规则）**：`.server.ts`（服务逻辑，禁止 `SFn` 后缀）/`.functions.ts`（SFn 包装，**必须** `SFn` 后缀）/`.schemas.ts`（zod 单一来源）。依赖单向 `routes → services → (lib/db)`；`services/**` 禁止 import `routes/**`；`.server.ts` 禁止 import `.functions.ts`；路由/组件禁止直接 import `.server.ts`；SFn 必须 `createServerFn({ method }).validator(schema)`，调用方 `{ data: ... }` 传参。
-- **组件命名**：`components/admin/`（antd 数据密集）、`components/client/`（shadcn 展示）、`components/providers/`（global-store/i18n-context）。Props 接口必须 `XxxProps`（禁止裸 `Props`）；布尔 Props `is/has/should` 前缀；对外回调 `onXxx`、内部实现 `handleXxx`；Hook 统一 `useXxx`。
+- **三层分离（硬规则）**：`.server.ts`（服务逻辑，禁止 `SFn` 后缀）/`.functions.ts`（SFn 包装，**必须** `SFn` 后缀）/`.schemas.ts`（zod 单一来源）。依赖单向 `view → (SFn) → services → (lib/db)`；`src/services/**` 禁止 import `routes/**`；`.server.ts` 禁止 import `.functions.ts`；路由/组件禁止直接 import `.server.ts`；SFn 必须 `createServerFn({ method }).validator(schema)`，调用方 `{ data: ... }` 传参。
+- **组件命名**：`src/client/components/admin/`（antd 数据密集）、`src/client/components/site/`（shadcn 展示）、`src/client/components/providers/`（global-store/i18n-context）。Props 接口必须 `XxxProps`（禁止裸 `Props`）；布尔 Props `is/has/should` 前缀；对外回调 `onXxx`、内部实现 `handleXxx`；Hook 统一 `useXxx`。
 - **管理端表格操作列必须用 `TableOperate` 容器**，操作按钮统一「图标 + 文字」，`Delete` 内置信 `Popconfirm`。
 - **主题/样式（以渲染结果为准）**：颜色仅语义令牌（`var(--s-*)`），禁止硬编码状态色；**圆角由 `--radius-*` 令牌归零**——`rounded-*` 类名本身允许，只要最终渲染为 0，仅 `rounded-full` 保留圆形；主题三态 `useAdminTheme()`/`useThemeMode()`。
 - **机制感知准入（先判机制再判类名）**：审样式/命名前，先确认该实现是否已由「主题令牌 / 组件机制 / 构建工具（import-protection / tsc / Biome）」兜底。凡「规则意图已达成、只是实现方式不同」的，**一律不算偏离、不报**——典型如 `rounded-md` 类名 + `--radius-*` 归零、语义令牌映射、`import type` 引 `.server.ts`、shadcn/antd 自带类名、装饰性品牌渐变、邮件模板内联色。
@@ -59,13 +59,13 @@ description: 全量代码审查命令：扫描全项目，按 10 维度审查并
 
 #### ① 分层合规 → [architecture](../skills/architecture/SKILL.md)
 - 组件/路由是否直接 import `.server.ts`；`.server.ts` 是否出现在客户端 bundle
-- `services/**` 是否反向 import `routes/**`；`.server.ts` 是否反向 import `.functions.ts`
+- `src/services/**` 是否反向 import `routes/**`；`.server.ts` 是否反向 import `.functions.ts`
 - 跨包引用是否走 `@fsdx/*` subpath（禁止 `#/*` 跨包）；共享逻辑归属（lib/ui-ssr/ui-spa/services/shared-services/utils）是否正确
 - **lib 准入复核**：`packages/lib/src` 是否出现读 env（`process.env` / `import.meta.env`）、logger 耦合、模块级或 globalThis 单例、框架（React / TanStack Start）或 UI 包依赖、app 私有协议或权限码耦合（`SfnError*` / `AdminAuthError` / `ADMIN_PERMISSIONS`）、反向引用 `#/*`、服务端专属运行时能力；判据是「能否原样移植到另一个 TanStack Start 项目」——`pnpm test` 的 `lib-boundary.test.ts` 已机械覆盖上述模式，人工只复核未被其覆盖的形态（如可变全局对象、以工厂替代单例的写法）
 
 #### ② 路由合规 → [AGENTS.md「路由」章节](../../AGENTS.md)
 - 页面本体是否建成路由文件（禁止塞进 `-mods/`）；`-mods/` 是否只收纳非视图 companion
-- `*.server.ts` 是否误放路由（应归 `services/`）；beforeLoad 是否有鉴权守卫
+- `*.server.ts` 是否误放路由（应归 `src/services/`）；beforeLoad 是否有鉴权守卫
 - 路由文件是否独立可访问视图（URL/菜单/深链/前进后退可达）
 
 #### ③ SFn 合规 → [server-function](../skills/server-function/SKILL.md)
@@ -157,8 +157,8 @@ description: 全量代码审查命令：扫描全项目，按 10 维度审查并
 - 布尔 `is/has/should`；回调 `onXxx`（对外）/`handleXxx`（内部）；Hook `useXxx`；SFn `xxxSFn`；服务动词 `get/create/update/delete`；常量 `SCREAMING_SNAKE_CASE`；schema `xxxCreateSchema` 对称
 
 ### 分层
-- 依赖单向 `routes → services → (lib/db)`；`services/**` 不引 `routes/**`；`.server.ts` 不引 `.functions.ts`；组件不直接引 `.server.ts`
-- `components/admin` ↔ `client` ↔ `providers` 不串层；纯逻辑下沉 `@fsdx/lib`；`#/*` 仅 app 内、跨包 `@fsdx/*`
+- 依赖单向 `view → (SFn) → services → (lib/db)`；`src/services/**` 不引 `routes/**`；`.server.ts` 不引 `.functions.ts`；组件不直接引 `.server.ts`
+- `src/client/components/admin` ↔ `client` ↔ `providers` 不串层；纯逻辑下沉 `@fsdx/lib`；`#/*` 仅 app 内、跨包 `@fsdx/*`
 
 ### 状态
 - `useXxx` 统一；`MemoryCache<T>` 实例只在其所属模块直接操作（懒加载 miss→查库→写缓存→返回）；不重复造轮子

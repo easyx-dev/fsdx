@@ -8,7 +8,9 @@ const { mockCount, mockSelect } = vi.hoisted(() => ({
 	mockCount: vi.fn(),
 	mockSelect: vi.fn(),
 }));
-vi.mock("#/db", () => ({ db: { $count: mockCount, select: mockSelect } }));
+vi.mock("#/db", () => ({
+	db: { $count: mockCount, select: mockSelect },
+}));
 
 import { getClientUserTotal } from "#/services/dashboard/dashboard.server";
 

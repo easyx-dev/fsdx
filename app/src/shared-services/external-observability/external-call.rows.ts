@@ -4,6 +4,7 @@
  * 采集入口（recorder）与重试引擎（replay）共用同一套装配逻辑——落库字段、
  * 采集级别下沉、失败终态判定、指标埋点只能有一处实现，否则两条路径的口径会漂移。
  */
+
 import {
 	EXTERNAL_LEASE_SECONDS,
 	EXTERNAL_MAX_ATTEMPTS,

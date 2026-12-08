@@ -251,7 +251,7 @@ describe("createProduct", () => {
 
 ## Schema 测试模板
 
-路由 SFn 的 Zod Schema 测试就近放置：实体 schema 测试在 `services/<module>/__tests__/` 目录，页面局部 schema 测试在路由 `__tests__/` 目录。**优先 import 真实 schema 对象**（源文件需导出），禁止本地复制副本导致测试与真实 schema 漂移。
+路由 SFn 的 Zod Schema 测试就近放置：实体 schema 测试在 `src/services/<module>/__tests__/` 目录，页面局部 schema 测试在路由 `__tests__/` 目录。**优先 import 真实 schema 对象**（源文件需导出），禁止本地复制副本导致测试与真实 schema 漂移。
 
 ```ts
 import { describe, expect, it } from "vitest";

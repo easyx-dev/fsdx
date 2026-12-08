@@ -7,6 +7,7 @@ import { and, eq, inArray, like, or, type SQLWrapper, sql } from "drizzle-orm";
 import type { EditorType } from "#/constants/editor-types";
 import { db } from "#/db/index";
 import { contentTranslation } from "#/db/schema";
+import { DEFAULT_LOCALE, type Locale } from "#/i18n/i18n.types";
 import { refreshConfigTranslationCache } from "#/shared-services/config/config.server";
 import {
 	buildSortClause,
@@ -14,7 +15,6 @@ import {
 	paginationOffset,
 } from "#/shared-services/query/query-utils.server";
 import type { PaginatedSortParams } from "#/types/query";
-import { DEFAULT_LOCALE, type Locale } from "./i18n.types";
 
 /** 实体字段翻译查询结果 */
 export interface ContentTranslationResult {

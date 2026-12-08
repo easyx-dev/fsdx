@@ -78,7 +78,10 @@ const { mockDb, mockRows } = vi.hoisted(() => {
 		},
 	};
 });
-vi.mock("#/db", () => ({ db: mockDb, withTransaction: mockDb.transaction }));
+vi.mock("#/db", () => ({
+	db: mockDb,
+	withTransaction: mockDb.transaction,
+}));
 
 import {
 	createDict,

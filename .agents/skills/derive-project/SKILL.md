@@ -34,7 +34,7 @@ description: >
 | A 包名面 | `@fsdx/*` 包名、imports、锁文件 | 全局替换 + 再生锁文件 | 各 `package.json` |
 | B 运行标识面 | Cookie 名（集中常量）、e2e 库名/邮箱（env） | Cookie 名改集中常量；e2e 改 env | `app/src/constants/cookie-names.ts`、`app/e2e/helpers/env.ts`、`app/e2e/helpers/db.ts` |
 | C 部署面 | 容器名、镜像名、CI | 清单替换 | docker-compose*、.gitlab-ci.yml |
-| D 品牌面 | 品牌色、主题名、favicon/logo、版权 | 清单替换（站点名走系统配置） | `app/src/theme/themes.ts`、global.css |
+| D 品牌面 | 品牌色、主题名、favicon/logo、版权 | 清单替换（站点名走系统配置） | `app/src/client/theme/themes.ts`、global.css |
 | E 数据面 | e2e 账号（随 B）、预置数据默认值 | 随 B / 按需 | 以代码为准 |
 | F 文档面 | README/docs 路径示例 | 中性占位（默认 `/opt/{项目名}/`） | README、docs/ |
 
@@ -64,7 +64,7 @@ description: >
 
 ### Step 4：D 品牌面
 
-1. `app/src/theme/themes.ts`：品牌色与 `data-theme` 主题名；
+1. `app/src/client/theme/themes.ts`：品牌色与 `data-theme` 主题名；
 2. 对应 global.css 的 `--t-brand-*` 令牌（保持 `themes.ts` 与 CSS 同色）；
 3. 站点名在系统初始化页面配置；favicon/logo/版权文案按项目替换。
 

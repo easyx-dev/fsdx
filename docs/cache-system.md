@@ -11,7 +11,7 @@
 
 ## MemoryCache 通用类
 
-泛型类在 `@fsdx/lib/cache`（`MemoryCache<T>`），实例按模块拆分在 `services/<module>/<module>.cache.ts`（config/dict/i18n 等系统域在 `shared-services/<module>/<module>.cache.ts`）：
+泛型类在 `@fsdx/lib/cache`（`MemoryCache<T>`），实例按模块拆分在 `src/services/<module>/<module>.cache.ts`（config/dict/i18n 等系统域在 `src/shared-services/<module>/<module>.cache.ts`）：
 
 ```
 @fsdx/lib/cache (MemoryCache)
@@ -223,7 +223,7 @@ Server Function handler
 | 文件 | 职责 |
 |------|------|
 | `packages/lib/src/cache/index.ts` | `MemoryCache<T>` 通用类（`@fsdx/lib/cache`） |
-| `services/<module>/<module>.cache.ts` | 按模块拆分的缓存实例（config / dict / i18n / client-auth / admin-auth / track） |
+| `src/services/<module>/<module>.cache.ts` | 按模块拆分的缓存实例（config / dict / i18n / client-auth / admin-auth / track） |
 | `packages/lib/src/cache/__tests__/cache.test.ts` | 缓存单元测试 |
 | `src/shared-services/config/config.server.ts` | `loadConfigCache()` / `getConfigTranslations()` 配置与配置翻译缓存管理 |
 | `src/shared-services/dict/dict.server.ts` | `loadDictCache()` / `ensureCache()` 字典缓存管理（懒加载） |

@@ -52,11 +52,11 @@ L5  docs/               背景与设计（人类向），按性质分三子类�
 | 权限码清单 | `src/permissions/admin-permissions.ts` + `client-permissions.ts` | auth-permission-model、AGENTS、architecture-overview |
 | 数据表清单 / 数量 | `src/db/schema/`（index.ts 汇总） | database-design、architecture-overview、README、AGENTS |
 | 内存缓存实例 | `src/services/*/*.cache.ts` + `src/shared-services/*/*.cache.ts`（领域缓存）+ `src/services/track/track.validate.ts`（频控内部实例 `sessionRateCache`） | cache-system、architecture-overview、AGENTS |
-| 路由树 | `src/routeTree.gen.ts` + `src/routes/` | architecture-overview（仅概览）、routing 约定在 AGENTS |
+| 路由树 | `src/routeTree.gen.ts` + `src/client/routes/` | architecture-overview（仅概览）、routing 约定在 AGENTS |
 | 定时任务清单 | `src/services/tasks/tasks.server.ts` | deployment-ops |
 | 预置埋点（事件/属性） | `src/services/track/*` 的 `PRESET_*` | event-tracking、database-design |
 | 预置数据（字典/配置） | `src/shared-services/dict` / `src/shared-services/config` 的 `ensurePreset*` | database-design |
-| 主题家族 / 品牌色 | `src/theme/themes.ts` + `global.css` | AGENTS 视觉章节 |
+| 主题家族 / 品牌色 | `src/client/theme/themes.ts` + `global.css` | AGENTS 视觉章节 |
 | 技术栈版本 | `package.json` | AGENTS、README（标注"以 package.json 为准"） |
 
 > 事实数字一律不写入文档（表数、权限码数、缓存实例数等数量以代码为准）；新增事实时按 AGENTS「开发边界」同步更新引用方文档。

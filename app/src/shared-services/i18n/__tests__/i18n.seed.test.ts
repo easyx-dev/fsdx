@@ -72,8 +72,8 @@ function extractTranslationKeys(source: string): string[] {
 
 /** 前台 i18n 使用范围：顶层路由（不含 admin）+ 客户端组件 */
 const FRONTEND_DIRS = [
-	fileURLToPath(new URL("../../../routes", import.meta.url)),
-	fileURLToPath(new URL("../../../components/client", import.meta.url)),
+	fileURLToPath(new URL("../../../client/routes", import.meta.url)),
+	fileURLToPath(new URL("../../../client/components/site", import.meta.url)),
 ];
 
 /**

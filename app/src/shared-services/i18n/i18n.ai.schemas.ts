@@ -5,7 +5,7 @@
 
 import { z } from "zod";
 import { EDITOR_TYPES } from "#/constants/editor-types";
-import { localeSchema } from "./i18n.types";
+import { localeSchema } from "#/i18n/i18n.types";
 
 /** 单字段 AI 翻译入参（抽屉内单个字段的「AI 翻译」按钮） */
 export const aiTranslateFieldSchema = z.object({

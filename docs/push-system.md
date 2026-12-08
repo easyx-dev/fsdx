@@ -11,9 +11,9 @@
 
 | 旧路径 | 位置 | 替换后 |
 |---|---|---|
-| 邮件发送（读 `smtp_*` 系统配置） | `shared-services/mail` | push 的 `email` 适配器 |
-| 短信发送（仅阿里云，读 `sms_*`） | `shared-services/sms` | push 的 `sms` 适配器 + 服务商注册表 |
-| 通知外发（站内信附带外发，按用户 `user_config.notify_channels` 逐个发） | `shared-services/notify` | 删除；端点能力进适配器，编排进 `services/notify` |
+| 邮件发送（读 `smtp_*` 系统配置） | `src/shared-services/mail` | push 的 `email` 适配器 |
+| 短信发送（仅阿里云，读 `sms_*`） | `src/shared-services/sms` | push 的 `sms` 适配器 + 服务商注册表 |
+| 通知外发（站内信附带外发，按用户 `user_config.notify_channels` 逐个发） | `src/shared-services/notify` | 删除；端点能力进适配器，编排进 `src/services/notify` |
 
 刻意不做的事：
 
@@ -33,11 +33,11 @@
 
 | 概念 | 存储 | 归属 | 定义 |
 |---|---|---|---|
-| **Channel 渠道** | `push_channel` | `services/push` | 管理员配置的传输通道：邮件 / 短信 / 机器人 / HTTP，含凭据与协议细节 |
-| **Policy 策略** | `push_policy` | `services/push` | 一个业务场景 → 一条**渠道阶梯**（组序列，组内并行、组间降级）+ 失败处置规则 |
-| **Template 模板** | `push_template` | `services/push` | 本地内容模板，`{{var}}` 占位符，渲染出标题 / 正文 |
-| **Delivery 投递** | `push_delivery` | `services/push` | 单条「某渠道 × 某接收地址」的投递尝试记录 |
-| **Inbox 站内信** | `message` | `services/message` | 本地持久化留痕，不参与渠道链 |
+| **Channel 渠道** | `push_channel` | `src/services/push` | 管理员配置的传输通道：邮件 / 短信 / 机器人 / HTTP，含凭据与协议细节 |
+| **Policy 策略** | `push_policy` | `src/services/push` | 一个业务场景 → 一条**渠道阶梯**（组序列，组内并行、组间降级）+ 失败处置规则 |
+| **Template 模板** | `push_template` | `src/services/push` | 本地内容模板，`{{var}}` 占位符，渲染出标题 / 正文 |
+| **Delivery 投递** | `push_delivery` | `src/services/push` | 单条「某渠道 × 某接收地址」的投递尝试记录 |
+| **Inbox 站内信** | `message` | `src/services/message` | 本地持久化留痕，不参与渠道链 |
 
 ```mermaid
 flowchart LR
@@ -88,9 +88,9 @@ flowchart TB
 
 | 模块 | 职责 | 依赖 | 反向依赖 |
 |---|---|---|---|
-| `services/push` | 按场景取策略、解析渠道阶梯、逐组投递、重试、记录、失败回调 | `shared-services/*`、适配器 | 不依赖 `message`、`notify` |
-| `services/notify` | 决定「要不要发、发给谁」——写站内信、解析接收地址、调推送；运维告警的静默与兜底 | `push`、`message`、`config` | 被业务层调用 |
-| `services/message` | 站内信：写入、读侧（收件箱 / 未读 / 已读 / 删除）、管理端全量列表 | 无 | 被 `notify` 与路由调用 |
+| `src/services/push` | 按场景取策略、解析渠道阶梯、逐组投递、重试、记录、失败回调 | `src/shared-services/*`、适配器 | 不依赖 `message`、`notify` |
+| `src/services/notify` | 决定「要不要发、发给谁」——写站内信、解析接收地址、调推送；运维告警的静默与兜底 | `push`、`message`、`config` | 被业务层调用 |
+| `src/services/message` | 站内信：写入、读侧（收件箱 / 未读 / 已读 / 删除）、管理端全量列表 | 无 | 被 `notify` 与路由调用 |
 
 `message` 与 `push` **互不依赖**，由 `notify` 串联：`message` 不会因为要发通知而反向持有推送逻辑，`push` 也不会因为要兜底站内信而持有用户概念。
 
@@ -306,7 +306,7 @@ export interface PolicyStage {
 
 日志级别：投递成功 `debug`（per-delivery 高频）、可重试失败 `warn`、转 `dead` `error`、场景耗尽 `error`、配置变更 `info`。异步重试脱离 ALS 上下文，`requestId` 从 `delivery.request_id` 取出后直接写入日志字段。
 
-**脱敏边界**：投递记录的 `recipient` 存原始地址（重试与手动重发需要它）。**管理端界面展示原始值**——运维要核对「这条到底发给谁了」，遮蔽会把排障变成翻库；脱敏只发生在**受众更广或对外的面**：pino 日志按 `utils/mask.ts` 脱敏，客户端侧展示同样走该工具。端点类接收人是 `channel:{code}`，不含敏感信息、原样展示。凭据（`secret`）在**管理端回显原文**（便于核对与修正，见 DR-1），客户端任何路径都取不到（推送 SFn 全量经管理端 guard，由 `push-guard.test.ts` 守门）。
+**脱敏边界**：投递记录的 `recipient` 存原始地址（重试与手动重发需要它）。**管理端界面展示原始值**——运维要核对「这条到底发给谁了」，遮蔽会把排障变成翻库；脱敏只发生在**受众更广或对外的面**：pino 日志按 `src/utils/mask.ts` 脱敏，客户端侧展示同样走该工具。端点类接收人是 `channel:{code}`，不含敏感信息、原样展示。凭据（`secret`）在**管理端回显原文**（便于核对与修正，见 DR-1），客户端任何路径都取不到（推送 SFn 全量经管理端 guard，由 `push-guard.test.ts` 守门）。
 
 **自监控死锁**：推送系统整体故障时它自己的告警通道同时失效。告警不依赖 push——外部 Prometheus 抓 `/api/metrics`（已有无鉴权端点），由 Alertmanager 判定：
 
@@ -349,7 +349,7 @@ export interface PolicyStage {
 
 **删除的系统配置项（12 项）**：`smtp_host` / `smtp_port` / `smtp_secure` / `smtp_user` / `smtp_pass` / `smtp_from` / `sms_provider` / `sms_aliyun_access_key_id` / `sms_aliyun_access_key_secret` / `sms_aliyun_sign_name` / `sms_aliyun_template_code` / `notify_enabled`。
 
-**删除的表与模块**：`user_config` 表（唯一内容 `notify_channels` 随之消失）、`services/user-config`、`shared-services/{mail,sms,notify}`、前台「通知渠道设置」组件与管理端同名弹窗。
+**删除的表与模块**：`user_config` 表（唯一内容 `notify_channels` 随之消失）、`src/services/user-config`、`src/shared-services/{mail,sms,notify}`、前台「通知渠道设置」组件与管理端同名弹窗。
 
 **表结构调整**：`message.type` → `message.category`（rename + 值收敛 + 约束）；新增四张 `push_*` 表。
 
@@ -386,7 +386,7 @@ export interface PolicyStage {
 
 | 期 | 内容 | 验收 |
 |---|---|---|
-| **P1 引擎骨架（无 UI）** | 四表 + `types/push` + 渲染 + 配置服务 + dispatch（状态机 / 退避 / 指标）+ email 适配器 + `send` / `retryDueDeliveries` + 预置数据 + 单测 | 能按阶梯发出邮件并留投递记录；`/api/metrics` 出现指标；预置数据幂等 |
-| **P2 编排与收敛（破坏性）** | `services/notify` + `message.category` 迁移 + 验证码改走 notify + `sf-error-logger` / `scheduler` 接告警 + 删旧模块与 12 项配置 + 删 `user_config` | 注册 / 找回密码走新通道；SFn 异常落到运维策略；旧配置与旧模块消失 |
+| **P1 引擎骨架（无 UI）** | 四表 + `src/types/push` + 渲染 + 配置服务 + dispatch（状态机 / 退避 / 指标）+ email 适配器 + `send` / `retryDueDeliveries` + 预置数据 + 单测 | 能按阶梯发出邮件并留投递记录；`/api/metrics` 出现指标；预置数据幂等 |
+| **P2 编排与收敛（破坏性）** | `src/services/notify` + `message.category` 迁移 + 验证码改走 notify + `sf-error-logger` / `scheduler` 接告警 + 删旧模块与 12 项配置 + 删 `user_config` | 注册 / 找回密码走新通道；SFn 异常落到运维策略；旧配置与旧模块消失 |
 | **P3 管理端四页** | 渠道（含短信多模板子表 + 测试发送）/ 策略（按组编辑阶梯 + 投放预览）/ 模板 / 投递记录（批次链路 + 重发）+ 5 个权限码 | 列宽守门通过；预置项不可删；被引用渠道不可删；关键渠道停用二次确认 |
 | **P4 闭环与文档** | Alertmanager 规则样例、AGENTS 条目、CHANGELOG（`Breaking Changes`）、e2e（渠道页 + 验证码链路，http 适配器指向本地 mock） | 新部署按文档填凭据即可用 |

@@ -61,15 +61,15 @@ import {
 |------|------|
 | `#/shared-services/i18n/i18n.types` | 类型定义、支持语言、Cookie 名 |
 | `#/shared-services/i18n/i18n.config` | i18next 实例创建（`createI18nInstance`） |
-| `src/components/providers/i18n-context.tsx` | React Context Provider + `useTranslation` / `useLocale` hooks |
-| `src/components/providers/global-store.tsx` | GlobalStore：组合 locale + translations 并注入 I18nProvider |
+| `src/client/components/providers/i18n-context.tsx` | React Context Provider + `useTranslation` / `useLocale` hooks |
+| `src/client/components/providers/global-store.tsx` | GlobalStore：组合 locale + translations 并注入 I18nProvider |
 | `src/middleware/locale-middleware.ts` | 请求级语言检测中间件 |
 | `src/shared-services/i18n/i18n.server.ts` | 服务层统一导出（barrel），聚合 UI/内容翻译服务与类型 |
-| `src/shared-services/i18n/i18n.functions.ts` | Server Function 包装器（含权限守卫） |
+| `src/client/sfns/i18n.functions.ts` | Server Function 包装器（含权限守卫） |
 | `src/shared-services/i18n/i18n.seed.ts` | 预设英文 UI 翻译种子数据（每次启动增量写入） |
 | `src/db/schema/translation.ts` | 数据库表定义 |
 | `src/constants/editor-types.ts` | `EditorType` 枚举（富文本/输入类型） |
-| `src/components/admin/forms/FieldTranslationDrawer.tsx` | 实体字段翻译编辑抽屉 |
+| `src/client/components/admin/forms/FieldTranslationDrawer.tsx` | 实体字段翻译编辑抽屉 |
 
 ## 语言检测流程
 
@@ -87,7 +87,7 @@ export const startInstance = createStart(() => ({
   functionMiddleware: [sfErrorLogger],
 }));
 
-// src/routes/__root.tsx — beforeLoad 加载翻译
+// src/client/routes/__root.tsx — beforeLoad 加载翻译
 async beforeLoad({ context }) {
   const { translations } = await getLocaleBundle();
   return { locale: context.locale, translations };
@@ -99,7 +99,7 @@ async beforeLoad({ context }) {
 ### 获取翻译函数和当前语言
 
 ```tsx
-import { useTranslation } from "#/components/providers/i18n-context";
+import { useTranslation } from "#/client/components/providers/i18n-context";
 
 function MyComponent() {
   const { t, locale } = useTranslation();
@@ -116,7 +116,7 @@ function MyComponent() {
 ### 仅获取当前语言
 
 ```tsx
-import { useLocale } from "#/components/providers/i18n-context";
+import { useLocale } from "#/client/components/providers/i18n-context";
 
 const locale = useLocale(); // "zh" | "en"
 ```
@@ -133,7 +133,7 @@ new Date(item.publishedAt).toLocaleDateString(locale, {
 
 ### 语言切换按钮
 
-语言切换通过修改 `lang` Cookie 后刷新页面实现。参见 `src/components/client/Header.tsx` 中 `ClientOnly` 包裹的切换按钮：
+语言切换通过修改 `lang` Cookie 后刷新页面实现。参见 `src/client/components/site/Header.tsx` 中 `ClientOnly` 包裹的切换按钮：
 
 ```tsx
 <ClientOnly>
@@ -167,7 +167,7 @@ new Date(item.publishedAt).toLocaleDateString(locale, {
 <Button>提交</Button>
 
 // 修改后
-import { useTranslation } from "#/components/providers/i18n-context";
+import { useTranslation } from "#/client/components/providers/i18n-context";
 const { t } = useTranslation();
 <Button>{t("提交")}</Button>
 ```
@@ -228,7 +228,7 @@ const NEWS_TRANSLATABLE_FIELDS = [
 
 ### Step 2：服务端调用通用翻译 API
 
-实体翻译的核心 API 由 `shared-services/i18n` 统一提供（`translateRecord` / `translateRecords` 等定义于 `i18n.content.server.ts`，经 `i18n.server.ts` barrel 导出），**业务侧无需自写包装器，也不需声明可翻译字段**（`content_translation` 中实际存在的记录即被合并）：
+实体翻译的核心 API 由 `src/shared-services/i18n` 统一提供（`translateRecord` / `translateRecords` 等定义于 `i18n.content.server.ts`，经 `i18n.server.ts` barrel 导出），**业务侧无需自写包装器，也不需声明可翻译字段**（`content_translation` 中实际存在的记录即被合并）：
 
 | API | 说明 |
 |-----|------|
@@ -256,7 +256,7 @@ const getLatestNews = createServerFn({ method: "GET" }).handler(async ({ context
 在列表页的操作列中添加 `FieldTranslationDrawer`：
 
 ```tsx
-import { FieldTranslationDrawer } from "#/components/admin";
+import { FieldTranslationDrawer } from "#/client/components/admin";
 
 // 通过 TableOperate.Custom 包裹，固定使用图标触发模式
 <TableOperate.Custom>
@@ -337,7 +337,7 @@ export const uiTranslationCache = new MemoryCache<Record<string, string>>({
 目前仅支持 `zh` 和 `en`。如需添加新语言（例如 `ja`），需要以下改动：
 
 1. `#/shared-services/i18n/i18n.types` — `SUPPORTED_LOCALES` 数组追加 `"ja"`
-2. `src/components/admin/forms/FieldTranslationDrawer.tsx` — `LOCALE_LABELS` 追加语言标签
+2. `src/client/components/admin/forms/FieldTranslationDrawer.tsx` — `LOCALE_LABELS` 追加语言标签
 3. `src/shared-services/i18n/i18n.seed.ts` — 为新语言添加 `SEED_XX` 数组并追加到 `SEED_DATA`
 4. 管理端翻译页面自动支持新语言（语言选择器基于 `SUPPORTED_LOCALES` 渲染）
 

@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { db } from "#/db/index";
 import { pushDelivery } from "#/db/schema";
+import { renderTemplate } from "#/push/push-template";
 import { startTrace } from "#/shared-services/external-observability";
 import { logger } from "#/shared-services/logger";
 import {
@@ -30,7 +31,7 @@ import {
 	attemptDelivery,
 	fireSceneExhausted,
 } from "./push-dispatch.server";
-import { endpointRecipientLabel, renderTemplate } from "./push-render";
+import { endpointRecipientLabel } from "./push-render";
 
 export { setPushHooks } from "./push-dispatch.server";
 

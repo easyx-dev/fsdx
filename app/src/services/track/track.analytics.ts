@@ -16,8 +16,8 @@ import type {
 	TopPageItem,
 	TrackAnalyticsQuery,
 	TrackAnalyticsResult,
-} from "./track.types";
-import { ANALYTICS_DIMENSION_KEYS } from "./track.types";
+} from "#/types/track";
+import { ANALYTICS_DIMENSION_KEYS } from "#/types/track";
 
 /** 指标聚合表达式：metric=users 按用户/会话去重 */
 function metricAggExpr(metric: "count" | "users"): SQL {

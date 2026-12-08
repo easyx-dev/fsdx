@@ -1,7 +1,7 @@
 # 事件埋点系统
 
 > 定位：平台机制类 · 人类阅读
-> 单一事实来源：`src/services/track/track.ts`（客户端 SDK）+ `src/services/track/`（服务端校验/缓冲/分析，含预置事件/属性常量）
+> 单一事实来源：`src/client/track/track.ts`（客户端 SDK）+ `src/services/track/`（服务端校验/缓冲/分析，含预置事件/属性常量）
 > 引用关系：← 被 architecture-overview 引用、AGENTS「事件埋点」条目链接；→ 引用埋点代码单一事实来源
 > 更新触发：埋点 SDK、服务端校验链、预置事件/属性、BatchWriter 参数变更时
 
@@ -46,7 +46,7 @@
 
 ## 客户端 SDK
 
-位于 `src/services/track/track.ts`，核心 API：
+位于 `src/client/track/track.ts`，核心 API：
 
 ### 初始化
 
@@ -79,7 +79,7 @@ track('FormSubmit', { form_name: 'newsletter' })
 
 ### 分类原则与上报入口
 
-`src/services/track/track.taxonomy.ts` 提供两个语义化入口，`src/services/track/track.constants.ts` 是事件名 / 属性键 / 交互目标 / 来源区域的单一来源（零依赖，两端可引）。
+`src/client/track/track.taxonomy.ts` 提供两个语义化入口，`src/client/track/track.constants.ts` 是事件名 / 属性键 / 交互目标 / 来源区域的单一来源（零依赖，两端可引）。
 
 | 场景 | 入口 | 结果 |
 |------|------|------|
@@ -192,7 +192,7 @@ flowchart TD
 
 **名字守门**：`__tests__/track-guard.test.ts` 扫描 `app/src` 里所有上报点，断言用到的事件名 ⊆ `PRESET_EVENTS`、属性键 ⊆ `PRESET_PROPERTIES`，并指出首次出现的文件；同时校验 `TRACK_EVENTS`/`TRACK_PROPERTIES` 常量表与预置清单一致、`target`/`source` 取值为 snake_case 且唯一。未注册的名字/键会被服务端**丢弃整条事件**，靠肉眼查不出来，交给测试拦；局限是只能覆盖字面量（来自变量或展开的值看不见）。
 
-**服务端上报需自己补维度**：服务端没有浏览器上下文，`$browser` / `$os` / `$device_type` / `referer` 不会自动带上，而事件分析的四张用户属性/来源卡片直接读这四个 key（`ANALYTICS_DIMENSION_KEYS`），缺失即整列落「未知」。`Register` 的做法是注册 SFn 从 `User-Agent` / `Referer` 请求头取值，再由 `utils/ua-parse.ts` 解析（与客户端 SDK 同一套口径）。
+**服务端上报需自己补维度**：服务端没有浏览器上下文，`$browser` / `$os` / `$device_type` / `referer` 不会自动带上，而事件分析的四张用户属性/来源卡片直接读这四个 key（`ANALYTICS_DIMENSION_KEYS`），缺失即整列落「未知」。`Register` 的做法是注册 SFn 从 `User-Agent` / `Referer` 请求头取值，再由 `src/utils/ua-parse.ts` 解析（与客户端 SDK 同一套口径）。
 
 ### 预置元属性
 
@@ -256,17 +256,17 @@ flowchart TD
 
 | 文件 | 职责 |
 |------|------|
-| `src/services/track/track.ts` | 客户端埋点 SDK |
+| `src/client/track/track.ts` | 客户端埋点 SDK |
 | `src/services/track/track.server.ts` | 服务层入口（barrel）：事件上报缓冲写入 + 统一导出 |
 | `src/services/track/track.validate.ts` | 属性值类型校验、per-session 频控、服务端时间钳制（纯逻辑） |
 | `src/services/track/track.meta.ts` | 元事件/元属性管理（预设、CRUD、`loadTrackMetaCache()`） |
 | `src/services/track/track.analytics.ts` | 事件分析（`getTrackAnalytics`：趋势 / 排行 / 维度分布 / KPI 聚合） |
 | `src/services/track/track.events.ts` | 事件查询（`searchTrackEvents` / `getTrackEventNames`） |
-| `src/services/track/track.constants.ts` | 事件名 / 属性键 / 交互目标 / 来源区域常量（单一来源，零依赖） |
-| `src/services/track/track.taxonomy.ts` | 上报入口：`trackClick` / `trackInteract`（分类原则落地） |
-| `src/services/track/track.functions.ts` | Server Function 包装器 |
-| `src/services/track/track.types.ts` | 类型定义 |
+| `src/client/track/track.constants.ts` | 事件名 / 属性键 / 交互目标 / 来源区域常量（单一来源，零依赖） |
+| `src/client/track/track.taxonomy.ts` | 上报入口：`trackClick` / `trackInteract`（分类原则落地） |
+| `src/client/sfns/track.functions.ts` | Server Function 包装器 |
+| `src/types/track.ts` | 类型定义 |
 | `src/services/track/track.cache.ts` | trackEventMetaCache / trackPropertyMetaCache 缓存实例 |
 | `src/db/schema/track.ts` | track_event / track_event_meta / track_property_meta 表 Schema |
-| `src/routes/admin/_admin/track/query.tsx` | 事件查询页面 |
-| `src/routes/admin/_admin/track/analytics/index.tsx` | 事件分析页面（交互式分析工作台） |
+| `src/client/routes/admin/_admin/track/query.tsx` | 事件查询页面 |
+| `src/client/routes/admin/_admin/track/analytics/index.tsx` | 事件分析页面（交互式分析工作台） |

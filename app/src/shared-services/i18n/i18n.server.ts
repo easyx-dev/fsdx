@@ -4,6 +4,7 @@
  * 实体翻译导入导出 → i18n.content-io；共享类型 → i18n.types
  */
 
+export type { TranslationImportResult } from "#/i18n/i18n.types";
 export type {
 	ContentTranslationResult,
 	ListContentTranslationsParams,
@@ -25,7 +26,6 @@ export {
 	getAllContentTranslationsForExport,
 	importContentTranslations,
 } from "./i18n.content-io";
-export type { TranslationImportResult } from "./i18n.types";
 export type {
 	ListUITranslationsParams,
 	UiTranslationExportData,
