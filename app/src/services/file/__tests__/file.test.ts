@@ -65,7 +65,7 @@ import {
 import { logger } from "#/shared-services/logger";
 
 const fileRecord = {
-	id: "f-1",
+	id: "11111111-1111-4111-8111-111111111111",
 	sha256: "abc123",
 	originalName: "测试.txt",
 	storedName: "uuid.txt",
@@ -103,17 +103,17 @@ describe("readFileContent", () => {
 		mockRows.mockResolvedValue([fileRecord]);
 		mockStorage.read.mockResolvedValue(content);
 
-		const result = await readFileContent("f-1");
+		const result = await readFileContent("11111111-1111-4111-8111-111111111111");
 		expect(result).not.toBeNull();
 		expect(result!.buffer).toEqual(content);
-		expect(result!.record.id).toBe("f-1");
+		expect(result!.record.id).toBe("11111111-1111-4111-8111-111111111111");
 		expect(mockStorage.read).toHaveBeenCalledWith(fileRecord.path);
 	});
 
 	it("文件不存在时返回 null", async () => {
 		mockRows.mockResolvedValue([]);
 
-		const result = await readFileContent("不存在");
+		const result = await readFileContent("22222222-2222-4222-8222-222222222222");
 		expect(result).toBeNull();
 	});
 
@@ -122,7 +122,7 @@ describe("readFileContent", () => {
 		const enoent = Object.assign(new Error("ENOENT"), { code: "ENOENT" });
 		mockStorage.read.mockRejectedValue(enoent);
 
-		const result = await readFileContent("f-1");
+		const result = await readFileContent("11111111-1111-4111-8111-111111111111");
 
 		expect(result).toBeNull();
 		expect(vi.mocked(logger.warn)).toHaveBeenCalled();
@@ -134,7 +134,7 @@ describe("readFileContent", () => {
 			Object.assign(new Error("EACCES"), { code: "EACCES" }),
 		);
 
-		await expect(readFileContent("f-1")).rejects.toThrow("EACCES");
+		await expect(readFileContent("11111111-1111-4111-8111-111111111111")).rejects.toThrow("EACCES");
 	});
 });
 
@@ -150,7 +150,7 @@ describe("cleanExpiredFiles", () => {
 
 	it("有过期文件时返回数量并调用 storage.delete", async () => {
 		const expired = [
-			{ ...fileRecord, id: "f-1", path: "path1.txt" },
+			{ ...fileRecord, id: "11111111-1111-4111-8111-111111111111", path: "path1.txt" },
 			{ ...fileRecord, id: "f-2", path: "path2.txt" },
 		];
 		mockRows.mockResolvedValue(expired);
@@ -165,7 +165,7 @@ describe("cleanExpiredFiles", () => {
 	});
 
 	it("storage.delete 报错时被捕获不中断流程", async () => {
-		const expired = [{ ...fileRecord, id: "f-1", path: "bad.txt" }];
+		const expired = [{ ...fileRecord, id: "11111111-1111-4111-8111-111111111111", path: "bad.txt" }];
 		mockRows.mockResolvedValue(expired);
 		mockStorage.delete.mockRejectedValue(new Error("磁盘错误"));
 
@@ -239,14 +239,14 @@ describe("deleteFile", () => {
 	it("不存在的文件返回 false", async () => {
 		mockRows.mockResolvedValue([]);
 
-		const result = await deleteFile("不存在");
+		const result = await deleteFile("22222222-2222-4222-8222-222222222222");
 		expect(result).toBe(false);
 	});
 
 	it("已存在的文件删除成功返回 true", async () => {
 		mockRows.mockResolvedValue([fileRecord]);
 
-		const result = await deleteFile("f-1");
+		const result = await deleteFile("11111111-1111-4111-8111-111111111111");
 		expect(result).toBe(true);
 		expect(mockDb.update).toHaveBeenCalled();
 	});
@@ -254,7 +254,7 @@ describe("deleteFile", () => {
 
 describe("makePermanent", () => {
 	it("将临时文件转为永久存储", async () => {
-		const result = await makePermanent("f-1");
+		const result = await makePermanent("11111111-1111-4111-8111-111111111111");
 		expect(result).toBe(true);
 		expect(mockDb.update).toHaveBeenCalled();
 	});
@@ -283,7 +283,7 @@ describe("uploadFile", () => {
 		const result = await uploadFile(buffer, "测试.txt", "text/plain", true);
 
 		expect(result.isDuplicated).toBe(true);
-		expect(result.record.id).toBe("f-1");
+		expect(result.record.id).toBe("11111111-1111-4111-8111-111111111111");
 		expect(mockStorage.save).not.toHaveBeenCalled();
 		expect(mockDb.insert).not.toHaveBeenCalled();
 	});
@@ -370,14 +370,14 @@ describe("getFileInfo", () => {
 	it("文件存在时返回原始文件名", async () => {
 		mockRows.mockResolvedValue([{ originalName: "报告.xlsx" }]);
 
-		const name = await getFileInfo("f-1");
+		const name = await getFileInfo("11111111-1111-4111-8111-111111111111");
 		expect(name).toBe("报告.xlsx");
 	});
 
 	it("文件不存在时返回 null", async () => {
 		mockRows.mockResolvedValue([]);
 
-		const name = await getFileInfo("不存在");
+		const name = await getFileInfo("22222222-2222-4222-8222-222222222222");
 		expect(name).toBeNull();
 	});
 });
@@ -398,7 +398,7 @@ describe("replaceFileContent", () => {
 	it("记录不存在时返回 null 且不落盘", async () => {
 		mockRows.mockResolvedValue([]);
 
-		const result = await replaceFileContent("f-1", {
+		const result = await replaceFileContent("11111111-1111-4111-8111-111111111111", {
 			buffer,
 			mimeType: "image/png",
 			extension: ".png",
@@ -414,7 +414,7 @@ describe("replaceFileContent", () => {
 		mockStorage.delete.mockResolvedValue(undefined);
 		const setMock = prepareUpdate();
 
-		const result = await replaceFileContent("f-1", {
+		const result = await replaceFileContent("11111111-1111-4111-8111-111111111111", {
 			buffer,
 			mimeType: "image/png",
 			extension: ".png",
@@ -445,7 +445,7 @@ describe("replaceFileContent", () => {
 		mockStorage.delete.mockResolvedValue(undefined);
 		const setMock = prepareUpdate();
 
-		await replaceFileContent("f-1", {
+		await replaceFileContent("11111111-1111-4111-8111-111111111111", {
 			buffer,
 			mimeType: "image/png",
 			extension: ".png",
@@ -464,7 +464,7 @@ describe("replaceFileContent", () => {
 		mockStorage.delete.mockResolvedValue(undefined);
 		const setMock = prepareUpdate();
 
-		await replaceFileContent("f-1", {
+		await replaceFileContent("11111111-1111-4111-8111-111111111111", {
 			buffer,
 			mimeType: "image/webp",
 			extension: ".webp",
@@ -482,7 +482,7 @@ describe("replaceFileContent", () => {
 		mockStorage.delete.mockRejectedValue(new Error("EACCES"));
 		prepareUpdate();
 
-		const result = await replaceFileContent("f-1", {
+		const result = await replaceFileContent("11111111-1111-4111-8111-111111111111", {
 			buffer,
 			mimeType: "image/png",
 			extension: ".png",
@@ -510,7 +510,7 @@ describe("duplicateFile", () => {
 	it("记录或物理文件不存在时返回 null 且不落盘", async () => {
 		mockRows.mockResolvedValue([]);
 
-		expect(await duplicateFile("f-1")).toBeNull();
+		expect(await duplicateFile("11111111-1111-4111-8111-111111111111")).toBeNull();
 		expect(mockStorage.save).not.toHaveBeenCalled();
 		expect(mockDb.insert).not.toHaveBeenCalled();
 	});
@@ -537,7 +537,7 @@ describe("duplicateFile", () => {
 		};
 		const valuesMock = prepareInsert(copyRecord);
 
-		const copy = await duplicateFile("f-1");
+		const copy = await duplicateFile("11111111-1111-4111-8111-111111111111");
 
 		expect(copy?.id).toBe("f-copy");
 		expect(mockStorage.save).toHaveBeenCalledTimes(1);
@@ -559,7 +559,7 @@ describe("duplicateFile", () => {
 		mockStorage.save.mockResolvedValue(undefined);
 		const valuesMock = prepareInsert({ ...fileRecord, id: "f-copy" });
 
-		await duplicateFile("f-1");
+		await duplicateFile("11111111-1111-4111-8111-111111111111");
 
 		const values = valuesMock.mock.calls[0][0] as Record<string, unknown>;
 		expect(values.originalName).toBe("README-backup");
@@ -573,7 +573,7 @@ describe("duplicateFile", () => {
 		mockStorage.save.mockResolvedValue(undefined);
 		const valuesMock = prepareInsert({ ...fileRecord, id: "f-copy" });
 
-		await duplicateFile("f-1");
+		await duplicateFile("11111111-1111-4111-8111-111111111111");
 
 		const values = valuesMock.mock.calls[0][0] as Record<string, unknown>;
 		const name = values.originalName as string;
@@ -588,7 +588,7 @@ describe("removeFile", () => {
 	it("记录不存在时不删除任何内容", async () => {
 		mockRows.mockResolvedValue([]);
 
-		await removeFile("不存在");
+		await removeFile("22222222-2222-4222-8222-222222222222");
 
 		expect(mockDb.delete).not.toHaveBeenCalled();
 		expect(mockStorage.delete).not.toHaveBeenCalled();
@@ -600,7 +600,7 @@ describe("removeFile", () => {
 		]);
 		mockStorage.delete.mockResolvedValue(undefined);
 
-		await removeFile("f-1");
+		await removeFile("11111111-1111-4111-8111-111111111111");
 
 		expect(mockDb.delete).toHaveBeenCalled();
 		expect(mockStorage.delete).toHaveBeenCalledWith("2024-01-01/uuid.txt");
@@ -610,7 +610,7 @@ describe("removeFile", () => {
 		mockRows.mockResolvedValue([fileRecord]);
 		mockStorage.delete.mockRejectedValue(new Error("EACCES"));
 
-		await expect(removeFile("f-1")).resolves.toBeUndefined();
+		await expect(removeFile("11111111-1111-4111-8111-111111111111")).resolves.toBeUndefined();
 		expect(vi.mocked(logger.warn)).toHaveBeenCalled();
 	});
 });
@@ -621,21 +621,21 @@ describe("updateFileTags", () => {
 	it("文件不存在时返回 false 且不写库", async () => {
 		mockRows.mockReset().mockResolvedValue([]);
 
-		expect(await updateFileTags("不存在", ["产品"])).toBe(false);
+		expect(await updateFileTags("22222222-2222-4222-8222-222222222222", ["产品"])).toBe(false);
 		expect(mockDb.update).not.toHaveBeenCalled();
 	});
 
 	it("文件存在时写入标签并返回 true", async () => {
-		mockRows.mockReset().mockResolvedValue([{ id: "f-1" }]);
+		mockRows.mockReset().mockResolvedValue([{ id: "11111111-1111-4111-8111-111111111111" }]);
 
-		expect(await updateFileTags("f-1", ["产品", "案例"])).toBe(true);
+		expect(await updateFileTags("11111111-1111-4111-8111-111111111111", ["产品", "案例"])).toBe(true);
 		expect(mockDb.update).toHaveBeenCalled();
 	});
 
 	it("空数组表示清空标签", async () => {
-		mockRows.mockReset().mockResolvedValue([{ id: "f-1" }]);
+		mockRows.mockReset().mockResolvedValue([{ id: "11111111-1111-4111-8111-111111111111" }]);
 
-		expect(await updateFileTags("f-1", [])).toBe(true);
+		expect(await updateFileTags("11111111-1111-4111-8111-111111111111", [])).toBe(true);
 		expect(mockDb.update).toHaveBeenCalled();
 	});
 });

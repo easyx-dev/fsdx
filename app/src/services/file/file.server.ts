@@ -35,12 +35,19 @@ function buildStoredPath(extension: string): {
 	return { storedName, path: `${date}/${storedName}` };
 }
 
+/** UUID 格式：下载路由的路径参数直传（无 zod 层），格式非法按未找到处理，
+ * 避免 PostgreSQL 抛 invalid input syntax 变成 500 并刷错误日志 */
+const UUID_RE =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * 读取文件内容（供下载路由使用）
  * 物理文件缺失（存储目录被清理等造成的孤儿记录）按未找到处理：
  * 避免把带绝对路径的 ENOENT 当 500 抛出并泄漏给客户端
  */
 export async function readFileContent(id: string) {
+	if (!UUID_RE.test(id)) return null;
+
 	const [record] = await db
 		.select()
 		.from(file)

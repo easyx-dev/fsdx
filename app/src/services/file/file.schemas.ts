@@ -5,8 +5,8 @@ import { z } from "zod";
 import { FILE_TAG_MAX_COUNT, FILE_TAG_MAX_LENGTH } from "#/constants/file";
 import { listSchema } from "#/validators/common.schemas";
 
-/** 文件 ID 校验（删除 / 单项操作复用） */
-export const fileIdSchema = z.object({ id: z.string().min(1) });
+/** 文件 ID 校验（删除 / 单项操作复用）；按 uuid 校验，避免非法格式直落 DB 抛 invalid input syntax */
+export const fileIdSchema = z.object({ id: z.string().uuid() });
 
 /**
  * 标签归一化：去首尾空白 → 丢弃空项 → 去重（保留首次出现顺序）→ 单标签超长截断

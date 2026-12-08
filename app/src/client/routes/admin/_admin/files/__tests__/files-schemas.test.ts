@@ -11,8 +11,18 @@ import {
 } from "#/services/file/file.schemas";
 
 describe("fileIdSchema", () => {
-	it("有效 id 通过", () => {
-		expect(fileIdSchema.safeParse({ id: "f-1" }).success).toBe(true);
+	it("合法 uuid 通过", () => {
+		expect(
+			fileIdSchema.safeParse({ id: "0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d" })
+				.success,
+		).toBe(true);
+	});
+
+	it("非 uuid 格式失败（避免直落 DB 报 invalid input syntax）", () => {
+		expect(fileIdSchema.safeParse({ id: "f-1" }).success).toBe(false);
+		expect(fileIdSchema.safeParse({ id: "nonexistent" }).success).toBe(
+			false,
+		);
 	});
 
 	it("空 id 失败", () => {

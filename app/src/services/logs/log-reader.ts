@@ -140,6 +140,9 @@ export async function queryLogs(query: LogQuery = {}): Promise<LogQueryResult> {
  * 读取指定日期的日志文件完整内容
  */
 export async function readLogFileContent(date: string): Promise<string | null> {
+	// 日志文件按 YYYY-MM-DD 命名；先校验格式，避免 `../` 经 resolve 穿越到其它目录
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+
 	const logPath = resolve(getLogDir(), `${date}.log`);
 	if (!existsSync(logPath)) return null;
 	try {

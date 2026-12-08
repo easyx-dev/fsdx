@@ -290,6 +290,10 @@
 
 ### Fix
 
+- **下载路由的非法路径参数校验（[infra]）**：dev 启动走查发现 `/file/r/$id`（公开访问、无鉴权）传入非 UUID 时，`readFileContent` 把路径参数直接交给 PostgreSQL 的 `uuid` 列，抛 `invalid input syntax for type uuid` → 客户端收到 500，且每次非法请求落一条 error 日志（可被用于刷日志与接口探测）。同类防御缺口在 `logs/download.$id`：`date` 未校验，`../` 可经 `resolve` 穿越读取其它目录的 `.log`（该路由有 `LOG_DOWNLOAD` 权限守卫，风险较低）。可被衍生项目吸收
+  - **修复**：`fileIdSchema` 由 `z.string().min(1)` 收紧为 `z.string().uuid()`（所有走它的 SFn 一并生效，非法值在校验层被拒而非落库）；`readFileContent` 入口补 UUID 格式校验（下载路由不经 zod 层，非法直接按未找到返回）；`readLogFileContent` 入口补 `YYYY-MM-DD` 格式校验（阻断路径穿越）。
+  - **验证**：dev 下 `/file/r/nonexistent` 由 500 → 404；`file.test` 夹具改为合法 uuid、并补 `fileIdSchema` 拒绝非 uuid 的用例（app 测试 1589 → 1590）。SFn 通道（`traces.$id` / `news/$slug`）本就有 zod validator 拦截，未受影响。
+
 - **全量代码审查整改：补测试覆盖、统一 schema 命名、拆分超长文件（[infra]）**：按 10 维度全量扫描（`app/` + `packages/`）后修复 Medium 级发现；分层 / 安全 / 边界三维度已由构建期（import-protection）与测试期（`lib-boundary` / `push-guard` / `track-guard`）门禁，人工扫描零发现。可被衍生项目吸收
   - **测试覆盖补齐**：`news` 的 5 个导出函数（`checkRecommendedLimit` / `exportAllNews` / `importNewsItems` / `updateNewsRecord` / `formatNewsExport`）与 `push` 的 3 个（`getDeliveryList` / `getDeliveryStats` / `getChannelSuccessRates`）此前全仓无任何测试提及，补 16 个用例（app 测试 1573 → 1589）。
   - **schema 命名统一**：13 个动作前缀形式（`createConfigSchema` / `createDictSchema` / `createItemSchema` / `updateSortOrderSchema` 等）统一为实体前缀（`configCreateSchema` / `dictCreateSchema` / `dictItemCreateSchema` / `sortOrderUpdateSchema`），与 20 个多数派对齐，消除「同语义两种写法」。
