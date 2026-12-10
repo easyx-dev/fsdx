@@ -8,14 +8,29 @@
  * 右栏列宽预算按实宽下发（全宽 − 左栏宽 − 栏间距），见 table-budget。
  */
 import { TableBudgetProvider } from "@fsdx/ui-spa/table";
-import type { ReactNode } from "react";
+import type {
+	KeyboardEvent as ReactKeyboardEvent,
+	ReactNode,
+	PointerEvent as ReactPointerEvent,
+} from "react";
+import { useEffect, useRef, useState } from "react";
 import { splitPanelBudget } from "./table-budget";
 
-/** 左栏宽度档位：分组概览 180 / 实体列表 200 */
+/** 左栏宽度档位：分组概览 180 / 实体列表 200 / 树形层级列表 280 */
 export const SPLIT_PANEL_WIDTH = {
 	narrow: 180,
 	base: 200,
+	wide: 280,
 } as const;
+
+/** 可拖拽调整时的宽度上下限（避免挤死右栏或吃掉整屏） */
+const MIN_SIDE_WIDTH = 160;
+const MAX_SIDE_WIDTH = 520;
+
+/** 宽度钳制到允许区间 */
+function clampWidth(value: number): number {
+	return Math.min(MAX_SIDE_WIDTH, Math.max(MIN_SIDE_WIDTH, value));
+}
 
 /**
  * 左栏高度：内容区可视高度（视口 − 标题栏 − 内容区上下内边距 2.5rem）
@@ -26,10 +41,16 @@ const SIDE_PANEL_HEIGHT = "calc(100vh - var(--admin-header-height) - 2.5rem)";
 interface AdminSplitPanelProps {
 	/** 左栏标题（如「配置分组」「字典类型」），与表格表头同色同高 */
 	sideTitle: string;
-	/** 左栏宽度档位（默认实体列表 200） */
-	sideWidth?: (typeof SPLIT_PANEL_WIDTH)[keyof typeof SPLIT_PANEL_WIDTH];
+	/** 左栏初始宽度（默认实体列表 200；传档位常量，传数字即自定义起点） */
+	sideWidth?: number;
+	/**
+	 * 是否允许拖拽调整左栏宽度（默认关闭）
+	 * 拖拽后右栏列宽预算按**实时宽度**重新下发，表格随之自适应
+	 */
 	/** 左栏内容（AdminSplitPanel.Item 列表） */
 	side: ReactNode;
+	/** 是否允许拖拽调整左栏宽度（默认关闭） */
+	resizable?: boolean;
 	/** 右栏内容（表格或详情） */
 	children: ReactNode;
 }
@@ -102,14 +123,61 @@ export function AdminSplitPanelItem({
 export function AdminSplitPanel({
 	sideTitle,
 	sideWidth = SPLIT_PANEL_WIDTH.base,
+	resizable = false,
 	side,
 	children,
 }: AdminSplitPanelProps) {
+	const [width, setWidth] = useState(sideWidth);
+	const draggingRef = useRef(false);
+	const dragStartRef = useRef({ x: 0, width: sideWidth });
+
+	// 指针移动统一在挂载期监听，按下时只记录起点——避免每次拖拽重复绑定/解绑
+	useEffect(() => {
+		if (!resizable) return;
+		const handleMove = (event: PointerEvent) => {
+			if (!draggingRef.current) return;
+			const { x, width: startWidth } = dragStartRef.current;
+			setWidth(clampWidth(startWidth + (event.clientX - x)));
+		};
+		const handleUp = () => {
+			if (!draggingRef.current) return;
+			draggingRef.current = false;
+			document.body.style.cursor = "";
+			document.body.style.userSelect = "";
+		};
+		window.addEventListener("pointermove", handleMove);
+		window.addEventListener("pointerup", handleUp);
+		return () => {
+			window.removeEventListener("pointermove", handleMove);
+			window.removeEventListener("pointerup", handleUp);
+		};
+	}, [resizable]);
+
+	const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+		event.preventDefault();
+		draggingRef.current = true;
+		dragStartRef.current = { x: event.clientX, width };
+		document.body.style.cursor = "col-resize";
+		document.body.style.userSelect = "none";
+	};
+
+	/** 键盘等价操作：Tab 聚焦分隔条后 ←/→ 每次调 16px */
+	const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+		if (event.key === "ArrowLeft") {
+			event.preventDefault();
+			setWidth((current) => clampWidth(current - 16));
+		}
+		if (event.key === "ArrowRight") {
+			event.preventDefault();
+			setWidth((current) => clampWidth(current + 16));
+		}
+	};
+
 	return (
-		<div className="flex items-start gap-5">
+		<div className="flex items-start">
 			<div
 				className="sticky top-0 flex shrink-0 flex-col border border-border"
-				style={{ width: sideWidth, height: SIDE_PANEL_HEIGHT }}
+				style={{ width, height: SIDE_PANEL_HEIGHT }}
 			>
 				{/* 标题行与表格表头同色同高（14px/600 + 16px 内边距），两栏连成一条视觉带 */}
 				<div className="flex shrink-0 items-center border-b border-border bg-background-secondary px-4 py-4 font-semibold text-foreground text-sm">
@@ -118,9 +186,29 @@ export function AdminSplitPanel({
 				{/* 列表超出固定高度时自身滚动，不推动右栏 */}
 				<div className="min-h-0 flex-1 overflow-auto">{side}</div>
 			</div>
-			{/* 右栏宽度随左栏档位变化，列宽预算按实宽下发（见 table-budget） */}
+			{resizable ? (
+				// biome-ignore lint/a11y/useSemanticElements: 交互式分隔条（可拖拽 / 键盘调宽）属 separator 角色语义，<hr> 无法承载指针与键盘交互
+				<div
+					role="separator"
+					aria-orientation="vertical"
+					aria-label="调整左栏宽度"
+					aria-valuenow={width}
+					aria-valuemin={MIN_SIDE_WIDTH}
+					aria-valuemax={MAX_SIDE_WIDTH}
+					tabIndex={0}
+					onPointerDown={handlePointerDown}
+					onKeyDown={handleKeyDown}
+					className="group mx-1.5 flex w-2 shrink-0 cursor-col-resize touch-none items-stretch justify-center focus-visible:outline-none"
+					style={{ height: SIDE_PANEL_HEIGHT }}
+				>
+					<div className="w-px bg-border transition-colors group-hover:bg-primary group-focus-visible:bg-primary" />
+				</div>
+			) : (
+				<div className="w-5 shrink-0" aria-hidden />
+			)}
+			{/* 右栏宽度随左栏实时宽度变化，列宽预算按实宽下发（见 table-budget） */}
 			<div className="min-w-0 flex-1">
-				<TableBudgetProvider value={splitPanelBudget(sideWidth)}>
+				<TableBudgetProvider value={splitPanelBudget(width)}>
 					{children}
 				</TableBudgetProvider>
 			</div>

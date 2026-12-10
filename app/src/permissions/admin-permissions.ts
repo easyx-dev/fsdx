@@ -139,6 +139,27 @@ export const ADMIN_PERMISSIONS = {
 		"删除客户端角色",
 		"允许删除客户端角色",
 	),
+	// 组织架构（客户端组织与部门，含成员归属调整）
+	CLIENT_ORG_VIEW: definePermission(
+		"client-org:view",
+		"查看客户端组织",
+		"允许查看客户端组织架构与部门成员",
+	),
+	CLIENT_ORG_CREATE: definePermission(
+		"client-org:create",
+		"创建客户端组织",
+		"允许新建客户端组织与部门",
+	),
+	CLIENT_ORG_EDIT: definePermission(
+		"client-org:edit",
+		"编辑客户端组织",
+		"允许编辑客户端组织与部门信息、调整部门结构与成员归属",
+	),
+	CLIENT_ORG_DELETE: definePermission(
+		"client-org:delete",
+		"删除客户端组织",
+		"允许删除客户端组织与部门",
+	),
 	// 字典管理
 	DICT_VIEW: definePermission(
 		"dict:view",

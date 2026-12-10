@@ -30,6 +30,8 @@ import { Route as AdminLoginIndexRouteImport } from './client/routes/admin/login
 import { Route as FileRIdRouteImport } from './client/routes/file/r.$id'
 import { Route as AdminAdminAdminRolesIndexRouteImport } from './client/routes/admin/_admin/admin-roles/index'
 import { Route as AdminAdminAiProvidersIndexRouteImport } from './client/routes/admin/_admin/ai-providers/index'
+import { Route as AdminAdminClientDeptsIndexRouteImport } from './client/routes/admin/_admin/client-depts/index'
+import { Route as AdminAdminClientOrgsIndexRouteImport } from './client/routes/admin/_admin/client-orgs/index'
 import { Route as AdminAdminClientRolesIndexRouteImport } from './client/routes/admin/_admin/client-roles/index'
 import { Route as AdminAdminConfigIndexRouteImport } from './client/routes/admin/_admin/config/index'
 import { Route as AdminAdminDemoAiRouteImport } from './client/routes/admin/_admin/demo/ai'
@@ -176,6 +178,18 @@ const AdminAdminAiProvidersIndexRoute =
   AdminAdminAiProvidersIndexRouteImport.update({
     id: '/ai-providers/',
     path: '/ai-providers/',
+    getParentRoute: () => AdminAdminRoute,
+  } as any)
+const AdminAdminClientDeptsIndexRoute =
+  AdminAdminClientDeptsIndexRouteImport.update({
+    id: '/client-depts/',
+    path: '/client-depts/',
+    getParentRoute: () => AdminAdminRoute,
+  } as any)
+const AdminAdminClientOrgsIndexRoute =
+  AdminAdminClientOrgsIndexRouteImport.update({
+    id: '/client-orgs/',
+    path: '/client-orgs/',
     getParentRoute: () => AdminAdminRoute,
   } as any)
 const AdminAdminClientRolesIndexRoute =
@@ -445,6 +459,8 @@ export interface FileRoutesByFullPath {
   '/admin/translations/ui': typeof AdminAdminTranslationsUiRoute
   '/admin/admin-roles/': typeof AdminAdminAdminRolesIndexRoute
   '/admin/ai-providers/': typeof AdminAdminAiProvidersIndexRoute
+  '/admin/client-depts/': typeof AdminAdminClientDeptsIndexRoute
+  '/admin/client-orgs/': typeof AdminAdminClientOrgsIndexRoute
   '/admin/client-roles/': typeof AdminAdminClientRolesIndexRoute
   '/admin/config/': typeof AdminAdminConfigIndexRoute
   '/admin/dicts/': typeof AdminAdminDictsIndexRoute
@@ -506,6 +522,8 @@ export interface FileRoutesByTo {
   '/admin/translations/ui': typeof AdminAdminTranslationsUiRoute
   '/admin/admin-roles': typeof AdminAdminAdminRolesIndexRoute
   '/admin/ai-providers': typeof AdminAdminAiProvidersIndexRoute
+  '/admin/client-depts': typeof AdminAdminClientDeptsIndexRoute
+  '/admin/client-orgs': typeof AdminAdminClientOrgsIndexRoute
   '/admin/client-roles': typeof AdminAdminClientRolesIndexRoute
   '/admin/config': typeof AdminAdminConfigIndexRoute
   '/admin/dicts': typeof AdminAdminDictsIndexRoute
@@ -570,6 +588,8 @@ export interface FileRoutesById {
   '/admin/_admin/translations/ui': typeof AdminAdminTranslationsUiRoute
   '/admin/_admin/admin-roles/': typeof AdminAdminAdminRolesIndexRoute
   '/admin/_admin/ai-providers/': typeof AdminAdminAiProvidersIndexRoute
+  '/admin/_admin/client-depts/': typeof AdminAdminClientDeptsIndexRoute
+  '/admin/_admin/client-orgs/': typeof AdminAdminClientOrgsIndexRoute
   '/admin/_admin/client-roles/': typeof AdminAdminClientRolesIndexRoute
   '/admin/_admin/config/': typeof AdminAdminConfigIndexRoute
   '/admin/_admin/dicts/': typeof AdminAdminDictsIndexRoute
@@ -634,6 +654,8 @@ export interface FileRouteTypes {
     | '/admin/translations/ui'
     | '/admin/admin-roles/'
     | '/admin/ai-providers/'
+    | '/admin/client-depts/'
+    | '/admin/client-orgs/'
     | '/admin/client-roles/'
     | '/admin/config/'
     | '/admin/dicts/'
@@ -695,6 +717,8 @@ export interface FileRouteTypes {
     | '/admin/translations/ui'
     | '/admin/admin-roles'
     | '/admin/ai-providers'
+    | '/admin/client-depts'
+    | '/admin/client-orgs'
     | '/admin/client-roles'
     | '/admin/config'
     | '/admin/dicts'
@@ -758,6 +782,8 @@ export interface FileRouteTypes {
     | '/admin/_admin/translations/ui'
     | '/admin/_admin/admin-roles/'
     | '/admin/_admin/ai-providers/'
+    | '/admin/_admin/client-depts/'
+    | '/admin/_admin/client-orgs/'
     | '/admin/_admin/client-roles/'
     | '/admin/_admin/config/'
     | '/admin/_admin/dicts/'
@@ -943,6 +969,20 @@ declare module '@tanstack/react-router' {
       path: '/ai-providers'
       fullPath: '/admin/ai-providers/'
       preLoaderRoute: typeof AdminAdminAiProvidersIndexRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
+    '/admin/_admin/client-depts/': {
+      id: '/admin/_admin/client-depts/'
+      path: '/client-depts'
+      fullPath: '/admin/client-depts/'
+      preLoaderRoute: typeof AdminAdminClientDeptsIndexRouteImport
+      parentRoute: typeof AdminAdminRoute
+    }
+    '/admin/_admin/client-orgs/': {
+      id: '/admin/_admin/client-orgs/'
+      path: '/client-orgs'
+      fullPath: '/admin/client-orgs/'
+      preLoaderRoute: typeof AdminAdminClientOrgsIndexRouteImport
       parentRoute: typeof AdminAdminRoute
     }
     '/admin/_admin/client-roles/': {
@@ -1253,6 +1293,8 @@ interface AdminAdminRouteChildren {
   AdminAdminTranslationsUiRoute: typeof AdminAdminTranslationsUiRoute
   AdminAdminAdminRolesIndexRoute: typeof AdminAdminAdminRolesIndexRoute
   AdminAdminAiProvidersIndexRoute: typeof AdminAdminAiProvidersIndexRoute
+  AdminAdminClientDeptsIndexRoute: typeof AdminAdminClientDeptsIndexRoute
+  AdminAdminClientOrgsIndexRoute: typeof AdminAdminClientOrgsIndexRoute
   AdminAdminClientRolesIndexRoute: typeof AdminAdminClientRolesIndexRoute
   AdminAdminConfigIndexRoute: typeof AdminAdminConfigIndexRoute
   AdminAdminDictsIndexRoute: typeof AdminAdminDictsIndexRoute
@@ -1299,6 +1341,8 @@ const AdminAdminRouteChildren: AdminAdminRouteChildren = {
   AdminAdminTranslationsUiRoute: AdminAdminTranslationsUiRoute,
   AdminAdminAdminRolesIndexRoute: AdminAdminAdminRolesIndexRoute,
   AdminAdminAiProvidersIndexRoute: AdminAdminAiProvidersIndexRoute,
+  AdminAdminClientDeptsIndexRoute: AdminAdminClientDeptsIndexRoute,
+  AdminAdminClientOrgsIndexRoute: AdminAdminClientOrgsIndexRoute,
   AdminAdminClientRolesIndexRoute: AdminAdminClientRolesIndexRoute,
   AdminAdminConfigIndexRoute: AdminAdminConfigIndexRoute,
   AdminAdminDictsIndexRoute: AdminAdminDictsIndexRoute,

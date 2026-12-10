@@ -26,7 +26,7 @@
 
 ## 表格列
 
-- [ ] **`Σ列宽 ≤ 该表预算`**（参考视口 1600：全宽 1359 / 双栏 1157、1137）：1600 视口下 `.ant-table-content` 的 `scrollWidth === clientWidth`
+- [ ] **`Σ列宽 ≤ 该表预算`**（参考视口 1680：全宽 1439 / 双栏 1237、1217）：1680 视口下 `.ant-table-content` 的 `scrollWidth === clientWidth`
 - [ ] **每列都显式 `width`**（档位列引 `COLUMN_WIDTH.*`，其余按「最长文案宽 + 32」并注释依据），页面**未手写 `scroll.x`**（由 ProTable 推导）
 - [ ] **恰好一列 `elastic: true`**，且按优先级取（操作列 → 长文本主列 → 首个可伸缩文本列 → 不设）；弹性列自身也声明了 `width`
 - [ ] 页面未写 `tableLayout="auto"`（ProTable 固定 `fixed`），无 `minWidth`

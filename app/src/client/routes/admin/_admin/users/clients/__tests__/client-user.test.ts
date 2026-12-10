@@ -1,5 +1,5 @@
 /**
- * 客户端用户管理测试：CRUD 操作
+ * 客户端用户管理测试：CRUD 操作与部门归属
  */
 
 import bcrypt from "bcryptjs";
@@ -29,35 +29,90 @@ const { mockDb, mockRows } = vi.hoisted(() => {
 		value: (onFulfilled: (value: unknown) => unknown) =>
 			rows().then(onFulfilled),
 	});
-	return {
-		mockRows: rows,
-		mockDb: {
-			$count: vi.fn(),
-			select: vi.fn((..._args: unknown[]) => chain),
-			insert: vi.fn(() => ({
-				values: vi.fn(() => ({ returning: vi.fn() })),
+
+	/** 既可 await 又可继续链式调用的写法（drizzle 的 where 既能收尾也能接 returning） */
+	const awaitable = (extra: Record<string, unknown> = {}) =>
+		Object.assign(Promise.resolve([]), extra);
+
+	const dbMock: any = {
+		$count: vi.fn(),
+		select: vi.fn((..._args: unknown[]) => chain),
+		insert: vi.fn(() => ({
+			values: vi.fn(() =>
+				awaitable({
+					returning: vi.fn().mockResolvedValue([]),
+					onConflictDoNothing: vi.fn(() =>
+						awaitable({ returning: vi.fn().mockResolvedValue([]) }),
+					),
+				}),
+			),
+		})),
+		update: vi.fn(() => ({
+			set: vi.fn(() => ({
+				where: vi.fn(() =>
+					awaitable({ returning: vi.fn().mockResolvedValue([]) }),
+				),
 			})),
-			update: vi.fn(() => ({
-				set: vi.fn(() => ({
-					where: vi.fn(() => ({ returning: vi.fn().mockResolvedValue([]) })),
-				})),
-			})),
-		},
+		})),
+		delete: vi.fn(() => ({
+			where: vi.fn(() =>
+				awaitable({ returning: vi.fn().mockResolvedValue([]) }),
+			),
+		})),
 	};
+	// 事务直接以 mockDb 作为 tx，既有用例的 insert/update 打桩继续有效
+	dbMock.transaction = vi.fn(async (callback: (tx: unknown) => unknown) =>
+		callback(dbMock),
+	);
+
+	return { mockRows: rows, mockDb: dbMock };
 });
 vi.mock("#/db", () => ({ db: mockDb }));
 
+import { clientDeptCache } from "#/services/client-dept/client-dept.cache";
+import { clientOrgCache } from "#/services/client-org/client-org.cache";
 import {
+	assignUsersToDept,
 	createClientUser,
 	deleteClientUser,
 	getClientUser,
 	getClientUserList,
+	removeUsersFromDept,
 	resetClientPassword,
+	setUserPrimaryDept,
 	updateClientUser,
 } from "#/services/client-user/client-user.server";
 
+/** 部门行构造器 */
+function deptRow(partial: {
+	id: string;
+	orgId?: string;
+	parentId?: string | null;
+	name?: string;
+	code?: string;
+	path?: string;
+}) {
+	const { id } = partial;
+	return {
+		id,
+		orgId: partial.orgId ?? "o-1",
+		parentId: partial.parentId ?? null,
+		name: partial.name ?? id,
+		code: partial.code ?? id,
+		sortOrder: 0,
+		path: partial.path ?? `/${id}/`,
+		leaderUserId: null,
+		description: null,
+		createdAt: new Date("2026-01-01T00:00:00Z"),
+		updatedAt: new Date("2026-01-01T00:00:00Z"),
+	};
+}
+
 beforeEach(() => {
 	vi.clearAllMocks();
+	clientDeptCache.clear();
+	clientOrgCache.clear();
+	mockRows.mockReset().mockResolvedValue([]);
 });
 
 describe("getClientUserList", () => {
@@ -82,10 +137,17 @@ describe("getClientUserList", () => {
 		},
 	];
 
+	const emptyDeptFields = {
+		deptIds: [],
+		primaryDeptId: null,
+		deptNames: [],
+		primaryDeptName: null,
+		orgName: null,
+	};
+
 	it("返回用户列表和总数", async () => {
-		// 分页查询返回用户行，随后角色名称查询返回角色行
+		// 分页查询返回用户行，随后角色名称查询返回角色行，再查部门归属（此处为空）
 		mockRows
-			.mockReset()
 			.mockResolvedValueOnce(userRows)
 			.mockResolvedValueOnce([{ id: "cr-1", name: "会员" }]);
 		mockDb.$count.mockResolvedValue(2);
@@ -93,8 +155,8 @@ describe("getClientUserList", () => {
 		const result = await getClientUserList({ page: 1, pageSize: 20 });
 
 		expect(result.records).toEqual([
-			{ ...userRows[0], roleNames: ["会员"] },
-			{ ...userRows[1], roleNames: [] },
+			{ ...userRows[0], roleNames: ["会员"], ...emptyDeptFields },
+			{ ...userRows[1], roleNames: [], ...emptyDeptFields },
 		]);
 		expect(result.total).toBe(2);
 		expect(result.page).toBe(1);
@@ -103,7 +165,6 @@ describe("getClientUserList", () => {
 
 	it("关键词搜索按 username 和 email 过滤", async () => {
 		mockRows
-			.mockReset()
 			.mockResolvedValueOnce([userRows[0]])
 			.mockResolvedValueOnce([{ id: "cr-1", name: "会员" }]);
 		mockDb.$count.mockResolvedValue(1);
@@ -116,6 +177,52 @@ describe("getClientUserList", () => {
 
 		expect(result.records).toHaveLength(1);
 		expect(result.total).toBe(1);
+	});
+
+	it("解析主部门名与所属组织名", async () => {
+		mockRows
+			.mockResolvedValueOnce([userRows[0]])
+			.mockResolvedValueOnce([])
+			.mockResolvedValueOnce([
+				{ userId: "u1", deptId: "d-1", isPrimary: false },
+				{ userId: "u1", deptId: "d-2", isPrimary: true },
+			])
+			.mockResolvedValueOnce([
+				deptRow({ id: "d-1", name: "前端组" }),
+				deptRow({ id: "d-2", name: "架构组" }),
+			])
+			.mockResolvedValueOnce([]);
+		mockDb.$count.mockResolvedValue(1);
+
+		const result = await getClientUserList({ page: 1, pageSize: 20 });
+		const record = result.records[0];
+
+		expect(record?.deptIds).toEqual(["d-1", "d-2"]);
+		expect(record?.primaryDeptId).toBe("d-2");
+		expect(record?.primaryDeptName).toBe("架构组");
+		expect(record?.deptNames).toEqual(["前端组", "架构组"]);
+	});
+
+	it("按部门筛选时先展开子树再查用户", async () => {
+		mockRows
+			.mockResolvedValueOnce([
+				deptRow({ id: "a", path: "/a/" }),
+				deptRow({ id: "b", parentId: "a", path: "/a/b/" }),
+			])
+			.mockResolvedValueOnce([])
+			.mockResolvedValueOnce([]);
+		mockDb.$count.mockResolvedValue(0);
+
+		const result = await getClientUserList({
+			deptId: "a",
+			includeSubDepts: true,
+			page: 1,
+			pageSize: 20,
+		});
+
+		// 首个查询被子树展开消费：若未展开，部门行会被当成用户行返回
+		expect(result.records).toEqual([]);
+		expect(result.total).toBe(0);
 	});
 });
 
@@ -223,6 +330,95 @@ describe("createClientUser", () => {
 		expect(projection).toBeDefined();
 		expect(Object.keys(projection)).not.toContain("passwordHash");
 	});
+
+	it("允许不指定部门（归属可选）", async () => {
+		mockDb.insert.mockReturnValue({
+			values: vi.fn(() => ({
+				returning: vi
+					.fn()
+					.mockResolvedValue([{ id: "u1", username: "newuser" }]),
+			})),
+		});
+
+		const result = await createClientUser({
+			username: "newuser",
+			email: "new@test.com",
+			password: "secret123",
+			deptIds: [],
+		});
+
+		expect(result).toEqual({ id: "u1", username: "newuser" });
+		expect(mockDb.select).not.toHaveBeenCalled();
+	});
+
+	it("部门归属写入关联表并默认第一个为主部门", async () => {
+		mockRows.mockResolvedValueOnce([
+			deptRow({ id: "d-1" }),
+			deptRow({ id: "d-2" }),
+		]);
+		const insertCalls: unknown[] = [];
+		mockDb.insert.mockImplementation((_table: unknown) => ({
+			values: vi.fn((values: unknown) => {
+				insertCalls.push(values);
+				const awaited: any = Promise.resolve([
+					{ id: "u1", username: "newuser" },
+				]);
+				awaited.returning = vi
+					.fn()
+					.mockResolvedValue([{ id: "u1", username: "newuser" }]);
+				awaited.onConflictDoNothing = vi.fn(() => {
+					const next: any = Promise.resolve([]);
+					next.returning = vi.fn().mockResolvedValue([]);
+					return next;
+				});
+				return awaited;
+			}),
+		}));
+
+		await createClientUser({
+			username: "newuser",
+			email: "new@test.com",
+			password: "secret123",
+			deptIds: ["d-1", "d-2"],
+		});
+
+		// 第二次 insert 是关联表，主部门默认取部门集合第一个
+		expect(insertCalls[1]).toEqual([
+			{ userId: "u1", deptId: "d-1" },
+			{ userId: "u1", deptId: "d-2" },
+		]);
+	});
+
+	it("部门跨组织时拒绝", async () => {
+		mockRows.mockResolvedValueOnce([
+			deptRow({ id: "d-1", orgId: "o-1" }),
+			deptRow({ id: "d-2", orgId: "o-2" }),
+		]);
+
+		await expect(
+			createClientUser({
+				username: "newuser",
+				email: "new@test.com",
+				password: "secret123",
+				deptIds: ["d-1", "d-2"],
+			}),
+		).rejects.toThrow("一个用户的部门必须属于同一组织");
+		expect(mockDb.insert).not.toHaveBeenCalled();
+	});
+
+	it("主部门不在部门集合内时拒绝", async () => {
+		mockRows.mockResolvedValueOnce([deptRow({ id: "d-1" })]);
+
+		await expect(
+			createClientUser({
+				username: "newuser",
+				email: "new@test.com",
+				password: "secret123",
+				deptIds: ["d-1"],
+				primaryDeptId: "d-2",
+			}),
+		).rejects.toThrow("主部门必须是该用户所属部门之一");
+	});
 });
 
 describe("updateClientUser", () => {
@@ -311,6 +507,63 @@ describe("updateClientUser", () => {
 		expect(projection).toBeDefined();
 		expect(Object.keys(projection)).not.toContain("passwordHash");
 	});
+
+	it("给出 deptIds 时整体替换部门归属", async () => {
+		mockRows
+			.mockResolvedValueOnce([deptRow({ id: "d-1" })])
+			.mockResolvedValueOnce([])
+			.mockResolvedValueOnce([{ deptId: "d-1" }, { deptId: "d-2" }]);
+		mockDb.update.mockReturnValue({
+			set: vi.fn(() => ({
+				where: vi.fn(() => ({
+					returning: vi.fn().mockResolvedValue([{ id: "u1" }]),
+				})),
+			})),
+		});
+
+		await updateClientUser("u1", { deptIds: ["d-1"] });
+
+		// 用户更新 + 清主部门标记 + 置主部门 = 3 次 update
+		expect(mockDb.update).toHaveBeenCalledTimes(3);
+		// d-2 不在集合内，应被关联表删除
+		expect(mockDb.delete).toHaveBeenCalledTimes(1);
+	});
+
+	it("未显式给主部门时保留原主部门", async () => {
+		mockRows
+			.mockResolvedValueOnce([deptRow({ id: "d-1" }), deptRow({ id: "d-2" })])
+			.mockResolvedValueOnce([{ deptId: "d-2" }])
+			.mockResolvedValueOnce([{ deptId: "d-1" }, { deptId: "d-2" }]);
+		mockDb.update.mockReturnValue({
+			set: vi.fn(() => ({
+				where: vi.fn(() => ({
+					returning: vi.fn().mockResolvedValue([{ id: "u1" }]),
+				})),
+			})),
+		});
+
+		await updateClientUser("u1", { deptIds: ["d-1", "d-2"] });
+
+		// 主部门标记仍指向原主部门 d-2，不会漂移到集合第一个
+		expect(mockDb.update).toHaveBeenCalledTimes(3);
+	});
+
+	it("deptIds 为空数组即可清空归属", async () => {
+		mockRows.mockResolvedValueOnce([]);
+		mockDb.update.mockReturnValue({
+			set: vi.fn(() => ({
+				where: vi.fn(() => ({
+					returning: vi.fn().mockResolvedValue([{ id: "u1" }]),
+				})),
+			})),
+		});
+
+		await updateClientUser("u1", { deptIds: [] });
+
+		expect(mockDb.delete).toHaveBeenCalledTimes(1);
+		// 清空后不再补主部门，仅剩用户更新 + 清主标记
+		expect(mockDb.update).toHaveBeenCalledTimes(2);
+	});
 });
 
 describe("deleteClientUser", () => {
@@ -333,6 +586,17 @@ describe("deleteClientUser", () => {
 		const result = await deleteClientUser("u1");
 
 		expect(result).toBe(true);
+	});
+
+	it("注销用户时一并清理部门归属行与负责人身份", async () => {
+		mockRows.mockResolvedValue([{ id: "u1", username: "deleteme" }]);
+
+		await deleteClientUser("u1");
+
+		// 残留归属会让部门永远删不掉，故物理清理
+		expect(mockDb.delete).toHaveBeenCalledTimes(1);
+		// 用户更新 + 清部门负责人 = 2 次 update
+		expect(mockDb.update).toHaveBeenCalledTimes(2);
 	});
 });
 
@@ -369,5 +633,116 @@ describe("resetClientPassword", () => {
 
 		expect(result).toBe(false);
 		expect(bcrypt.hash).toHaveBeenCalledWith("newpass123", 12);
+	});
+});
+
+describe("assignUsersToDept", () => {
+	it("已有归属跨组织时列出用户名拒绝", async () => {
+		mockRows
+			.mockResolvedValueOnce([deptRow({ id: "d-1", orgId: "o-1" })])
+			.mockResolvedValueOnce([{ id: "u1", username: "user1" }])
+			.mockResolvedValueOnce([{ userId: "u1", orgId: "o-2" }]);
+
+		await expect(assignUsersToDept("d-1", ["u1"])).rejects.toThrow(
+			"以下用户已归属其他组织，不能加入：user1",
+		);
+		expect(mockDb.insert).not.toHaveBeenCalled();
+	});
+
+	it("存在无效用户时拒绝", async () => {
+		mockRows
+			.mockResolvedValueOnce([deptRow({ id: "d-1" })])
+			.mockResolvedValueOnce([]);
+
+		await expect(assignUsersToDept("d-1", ["u1"])).rejects.toThrow(
+			"存在无效或已删除的用户",
+		);
+	});
+
+	it("无主部门者以本次部门作为主部门", async () => {
+		mockRows
+			.mockResolvedValueOnce([deptRow({ id: "d-1" })])
+			.mockResolvedValueOnce([{ id: "u1", username: "user1" }])
+			.mockResolvedValueOnce([])
+			.mockResolvedValueOnce([]);
+		mockDb.insert.mockReturnValue({
+			values: vi.fn(() =>
+				Object.assign(Promise.resolve([]), {
+					onConflictDoNothing: vi.fn(() =>
+						Object.assign(Promise.resolve([]), {
+							returning: vi.fn().mockResolvedValue([{ userId: "u1" }]),
+						}),
+					),
+				}),
+			),
+		});
+
+		const result = await assignUsersToDept("d-1", ["u1"]);
+
+		expect(result).toEqual({ added: 1 });
+		// 关联表插入 + 置主部门
+		expect(mockDb.insert).toHaveBeenCalledTimes(1);
+		expect(mockDb.update).toHaveBeenCalledTimes(1);
+	});
+
+	it("部门不存在时拒绝", async () => {
+		await expect(assignUsersToDept("missing", ["u1"])).rejects.toThrow(
+			"部门不存在或已删除",
+		);
+	});
+});
+
+describe("removeUsersFromDept", () => {
+	it("主部门被移出时升剩余归属中最早加入的一个", async () => {
+		mockRows
+			.mockResolvedValueOnce([{ userId: "u1" }])
+			.mockResolvedValueOnce([{ deptId: "d-2" }]);
+		mockDb.delete.mockReturnValue({
+			where: vi.fn(() =>
+				Object.assign(Promise.resolve([]), {
+					returning: vi.fn().mockResolvedValue([{ userId: "u1" }]),
+				}),
+			),
+		});
+
+		const result = await removeUsersFromDept("d-1", ["u1"]);
+
+		expect(result).toEqual({ removed: 1, promoted: 1 });
+		expect(mockDb.update).toHaveBeenCalledTimes(1);
+	});
+
+	it("主部门未受影响时不提升", async () => {
+		mockRows.mockResolvedValueOnce([]);
+		mockDb.delete.mockReturnValue({
+			where: vi.fn(() =>
+				Object.assign(Promise.resolve([]), {
+					returning: vi.fn().mockResolvedValue([{ userId: "u1" }]),
+				}),
+			),
+		});
+
+		const result = await removeUsersFromDept("d-2", ["u1"]);
+
+		expect(result).toEqual({ removed: 1, promoted: 0 });
+		expect(mockDb.update).not.toHaveBeenCalled();
+	});
+});
+
+describe("setUserPrimaryDept", () => {
+	it("用户不属于该部门时拒绝", async () => {
+		mockRows.mockResolvedValueOnce([]);
+
+		await expect(setUserPrimaryDept("u1", "d-1")).rejects.toThrow(
+			"该用户不属于此部门",
+		);
+	});
+
+	it("成功切换主部门", async () => {
+		mockRows.mockResolvedValueOnce([{ id: "ud-1" }]);
+
+		await setUserPrimaryDept("u1", "d-1");
+
+		// 先全清再置一，避免部分唯一索引冲突
+		expect(mockDb.update).toHaveBeenCalledTimes(2);
 	});
 });

@@ -4,8 +4,11 @@
 export { adminRole } from "./admin-role";
 export { adminUser } from "./admin-user";
 export { captchaCode } from "./captcha-code";
+export { clientDept } from "./client-dept";
+export { clientOrg } from "./client-org";
 export { clientRole } from "./client-role";
 export { clientUser } from "./client-user";
+export { clientUserDept } from "./client-user-dept";
 export { dict, dictItem } from "./dict";
 export {
 	externalCall,

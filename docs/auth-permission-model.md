@@ -498,6 +498,48 @@ sequenceDiagram
 
 ---
 
+## 客户端组织与部门
+
+客户端用户的归属维度：**组织（扁平）→ 部门（组织内的树）→ 用户（关联表存多部门 + 主部门）**。它与 RBAC 正交——权限决定「能做什么」，组织归属决定「属于谁」。
+
+### 归属模型
+
+| 层 | 表 | 关键约束 |
+|----|----|----------|
+| 组织 | `client_org` | `code` 未删除行内唯一；扁平无层级，`sort_order` 控制展示顺序 |
+| 部门 | `client_dept` | 必属某组织（`org_id` NOT NULL）；`parent_id` 自引用成树；`(org_id, code)` 未删除行内唯一；同级 `name` 不重名由**服务层**校验（根级 `parent_id` 为 NULL，普通唯一索引约束不到 NULL） |
+| 归属 | `client_user_dept` | `(user_id, dept_id)` 唯一；`is_primary` 上 `(user_id) WHERE is_primary = true` 部分唯一索引，DB 层保证「每人最多一个主部门」 |
+
+### 物化路径与子树查询
+
+`client_dept.path` 为 `/祖先id/…/自身id/`（uuid 段、含自身、尾斜杠），由此得到三点：**前缀匹配即子树**（一条 `LIKE` 查询，无需递归 CTE）、**段数即层级**（不存冗余 `level` 列）、**拖动换父只需重算自身与全部后代的路径**（同事务）。移动时拒绝移入自身或自身后代，且**不支持跨组织移动**（跨组织会让「用户所属组织」失去唯一含义）。
+
+### 组织归属由主部门推导
+
+`client_user` **不存 `org_id` / `dept_ids` 冗余列**：用户的组织归属恒等于主部门所在组织，列表页批量解析、筛选用子查询命中关联表，因此不存在双写与漂移。同一次归属的所有部门必须属于同一组织（服务层校验）。
+
+### 部门归属可选
+
+本期**不强制**「用户必须有部门」：关联表可为空，此时用户不属任何组织（组织列渲染 `—`）。该约束留待需要时再在服务层补齐；注销用户时其归属行一并物理清理，避免部门删除被残留引用拦死。
+
+### 数据权限（未接入）
+
+`path` + `getClientDeptSubtreeIds()` 已就绪，足以支撑「本部门及下级」范围过滤；`client_role` 的 `dataScope` 字段与业务查询接入属独立立项，本期不做。
+
+### 管理端界面（三处，职责分离）
+
+| 页面 | 职责 |
+|------|------|
+| `/admin/client-orgs` 客户端组织 | 组织的标准列表页 CRUD（编码 / 名称 / 部门数 / 成员数 / 说明 / 操作）；组织数量少，全量展示不分页 |
+| `/admin/client-depts` 客户端部门 | 左栏「组织 → 部门」树（拖拽换序 / 换父 + 节点菜单）+ 右栏节点详情（字段详情与常显的 新建下级 / 编辑 / 删除 / 管理成员）；成员归属在该页「管理成员」抽屉内批量调整 |
+| `/admin/users/clients` 客户端用户 | 左栏组织架构树作侧栏筛选（默认「全部」，选中组织看全组织、选中部门可含下级），右栏用户表；归属可由表单逐人设置 |
+
+组织信息只在「客户端组织」页维护（部门页的树节点菜单不提供组织编辑 / 删除），部门结构只在「客户端部门」页维护。
+
+### 权限码
+
+组织与部门的读写、成员归属调整统一归 `client-org:view|create|edit|delete`（管理端权限码，语义已覆盖「查看组织架构与部门成员」）。客户端用户表单里的部门字段属修改用户资料，仍走既有 `client:edit`——**两处入口均可改归属，区别在入口所属域**。
+
 ## CSRF 保护
 
 在 `src/start.ts` 中注册 `createCsrfMiddleware`：
@@ -539,6 +581,10 @@ const csrfMiddleware = createCsrfMiddleware({
 | `src/permissions/admin-permissions.ts` | 管理端权限码常量（`ADMIN_PERMISSIONS` / `ADMIN_PERMISSIONS_BY_GROUP` / `hasAdminPermission` 等） |
 | `packages/lib/src/match-permission/index.ts` | 权限匹配纯函数（`matchPermission`，`@fsdx/lib/match-permission`） |
 | `src/middleware/admin-auth.ts` | `adminAuthGuard` / `adminPermGuard` / `adminPermRouteGuard` 中间件 |
+| `src/services/client-org/client-org.server.ts` | 组织 CRUD、编码 / 名称查重、同级排序 |
+| `src/services/client-dept/client-dept.server.ts` | 部门树 CRUD、移动（换父 + 路径重算）、成员数聚合、组织→部门合并树 |
+| `src/services/client-dept/client-dept.tree.ts` | 部门树纯函数（路径、层级、子树、全路径），无 DB 依赖 |
+| `src/services/client-user/client-user.server.ts` | 用户 CRUD + 部门归属读写（关联表唯一写者） |
 | `src/middleware/admin-auth.server.ts` | `resolveAdminAuthContext()` 登录校验 + 权限解析 |
 | `src/middleware/client-auth.ts` | `clientAuthGuard` / `clientPermGuard` / `clientPermRouteGuard` 中间件 |
 | `src/services/admin-auth/admin-auth.server.ts` | 管理员登录、当前管理员查询 |

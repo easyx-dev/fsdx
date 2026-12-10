@@ -12,6 +12,8 @@ import {
 	TABLE_BUDGET,
 } from "#/client/components/admin/table-budget";
 import { adminRoleColumns } from "#/client/routes/admin/_admin/admin-roles/-mods/adminRoleColumns";
+import { deptMemberColumns } from "#/client/routes/admin/_admin/client-depts/-mods/deptMemberColumns";
+import { orgColumns } from "#/client/routes/admin/_admin/client-orgs/-mods/orgColumns";
 import { clientRoleColumns } from "#/client/routes/admin/_admin/client-roles/-mods/clientRoleColumns";
 import { configColumns } from "#/client/routes/admin/_admin/config/-mods/configColumns";
 import { dictItemColumns } from "#/client/routes/admin/_admin/dicts/-mods/dictColumns";
@@ -59,7 +61,8 @@ const CASES: {
 	},
 	{
 		name: "客户端用户",
-		budget: TABLE_BUDGET.full,
+		// 双栏右栏：全宽 − 左栏 280 − 栏间距
+		budget: splitPanelBudget(280),
 		create: () => clientUserColumns(stubOptions()),
 	},
 	{
@@ -137,6 +140,17 @@ const CASES: {
 		// 双栏右栏：全宽 − 左栏 180 − 栏间距
 		budget: splitPanelBudget(180),
 		create: () => configColumns(stubOptions()),
+	},
+	{
+		name: "客户端组织",
+		budget: TABLE_BUDGET.full,
+		create: () => orgColumns(stubOptions()),
+	},
+	{
+		name: "部门成员",
+		// 双栏右栏：全宽 − 左栏 200 − 栏间距
+		budget: splitPanelBudget(200),
+		create: () => deptMemberColumns(stubOptions()),
 	},
 	{
 		name: "字典条目",
