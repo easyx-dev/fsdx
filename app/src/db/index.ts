@@ -15,6 +15,15 @@ export type Db = NodePgDatabase;
 /** 事务实例类型（无 relations，传空关系表） */
 export type Tx = NodePgTransaction<Record<string, never>>;
 
+/**
+ * 连接级启动参数：DateStyle 固定为 ISO。
+ * drizzle 1.0.0-rc.6 起要求会话 DateStyle 为 ISO（非 ISO 下时态值直接抛错），
+ * 在此固定而不依赖库 / 角色的默认值，避免外部改动导致查询报错。
+ * 值内不能带空格：libpq 按空格切分 options，`ISO, MDY` 会被截成非法值 `ISO,`；
+ * 省略顺序时沿用默认 MDY
+ */
+const POOL_STARTUP_OPTIONS = "-c DateStyle=ISO";
+
 /** 创建 pg 连接池：参数从环境变量读取，未配置时使用默认值 */
 function createPool(): Pool {
 	return new Pool({
@@ -24,6 +33,7 @@ function createPool(): Pool {
 		connectionTimeoutMillis: Number(
 			process.env.DB_POOL_CONNECTION_TIMEOUT_MS ?? "2000",
 		),
+		options: POOL_STARTUP_OPTIONS,
 	});
 }
 

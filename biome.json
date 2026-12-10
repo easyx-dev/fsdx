@@ -1,5 +1,5 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.5.7/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
 	"vcs": {
 		"enabled": false,
 		"clientKind": "git",
@@ -36,10 +36,11 @@
 	"linter": {
 		"enabled": true,
 		"domains": {
-			"react": "recommended"
+			"react": "recommended",
+			"test": "recommended"
 		},
 		"rules": {
-			"recommended": true,
+			"preset": "recommended",
 			"a11y": {
 				"noLabelWithoutControl": "off",
 				"noAutofocus": "off",

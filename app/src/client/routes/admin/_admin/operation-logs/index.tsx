@@ -242,6 +242,7 @@ function OperationLogsPage() {
 				onChange={list.onTableChange}
 				pagination={list.pagination}
 				expandable={{
+					showExpandAll: true,
 					columnWidth: 50,
 					expandedRowRender: (record: OperationLogEntry) => (
 						<pre

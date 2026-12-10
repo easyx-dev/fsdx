@@ -85,6 +85,10 @@
 
 - **图片编辑支持「覆盖前备份原图」（[infra]）**：`replaceFileContentSFn` 新增 `backup` 入参，覆盖原图前经 `duplicateFile` 把当前原图复制为新的永久文件（文件名在主干后追加 `-backup`，保留 MIME / 尺寸，置 permanent 避免被临时清理并复用原物理文件字节，不二次上传）；备份失败即中断覆盖，避免「原图被覆盖却无备份」。覆盖失败（含并发删除 / 写盘异常）时经新增的 `removeFile`（物理删除，区别于用户侧软删除）回滚刚创建的备份，审计也仅在整体成功后写入，不留「已回滚备份」的脏记录；备份名超长时按 `original_name` 的 `varchar(500)` 上限兜底截断。备份与覆盖分别写 `backup_image` / `overwrite_image` 审计。管理端图片编辑器底部 footer 新增「覆盖前备份原图」勾选项，并优化布局（左侧选项 + 处理体积提示、右侧带图标按钮，间距对齐）。可被衍生项目吸收
 
+- **表格行详情支持「全部展开」（[infra]）**：antd 6.7 新增 `expandable.showExpandAll`，运行日志 / 埋点查询 / 操作日志 / 字典 / 文件管理 5 个行详情表格接入——表头出现一键展开、收起当前页所有可展开行，便于整页比对明细。`ProTable` 原样透传 `expandable`，封装层无需改动；展开只在用户点击后渲染，不增加默认渲染开销。
+
+- **RichEditor 支持自定义表格右键菜单的层级与挂载点（[infra]）**：`@easyx/editor` 2.1.0 新增 `EditorOptions.zIndex` / `appendTo`（表格右键菜单的 z-index 基准与挂载容器）。`RichEditor` 透出 `menuZIndex` / `menuAppendTo`（类型从 `EditorOptions["appendTo"]` 派生，不直接依赖其内部传递包），并去掉容器上原先写死的 `style={{ zIndex: 100 }}` —— 该魔数与编辑器内置默认值重复，且容器自身层级并不决定菜单层级。默认行为不变（菜单仍挂编辑器容器内，在 antd Drawer 中不被遮住）；需要盖住弹层时传 `menuAppendTo: () => document.body` 与更高的 `menuZIndex`。
+
 ### Infrastructure
 
 - **客户端层独立成 `client/`，其余目录平铺 `src/` 根 + 构建期边界保护（[infra]）**：客户端相关代码收敛为唯一独立目录 `client/`（routes + sfn + components + track + theme/styles/assets），服务端与共享代码平铺在 `src/` 根（`services/`、`shared-services/`、`db/`、`middleware/`、`bootstrap.ts`、`utils/`、`constants/`、`types/`、`permissions/`、`validators/`、`i18n/`、`push/`、`test-utils/`）；`router.tsx` / `start.ts` / `server.ts` / `routeTree.gen.ts` 属框架约定位置的装配层，留在 `src/` 根。可被衍生项目吸收
@@ -221,6 +225,14 @@
 
 - **用户标识列可读化：`UserRefCell` + 批量解析（[infra]）**：埋点事件、审计记录等只读数据只存 `client_user.id`，管理端直接展示裸 uuid（埋点查询页「用户 ID」列宽 200 全是 uuid）。新增 `services/client-user/client-user.server.ts` 的 `getClientUserBriefs(ids, { revealContact })`（批量解析、不按 `deleted_at` 过滤，已注销用户仍显示用户名）与共享 SFn `getClientUserBriefsSFn`；新增 `components/admin/UserRefCell.tsx`（用户名 + 悬停资料：邮箱 / 状态字典标签 / 注册时间 / 最近登录 / 可复制完整 ID；解析不到时回退短 id）与 `utils/use-client-user-briefs.ts`（依赖拼接串而非数组引用，带请求序号丢弃过期响应）。埋点查询页已接入。**权限分级**：SFn 只要求登录，无 `CLIENT_VIEW` 时返回空对象→单元格回退短 id，不报 403 也不弹权限提示（查看日志不等于有权看用户资料）。可被衍生项目吸收
 
+- **Biome 开启 `test` 域（[infra]）**：`linter.domains` 补 `test: "recommended"`。此前测试域规则在本项目**从未生效**——Biome 按「项目是否声明 vitest」判定域，而 `vitest` 只在根 `package.json`，`app/` 目录检测不到，`it.only` / `it.skip` 这类漏检能静默进提交（实测在 `app/src` 放 `it.only` 零诊断）。开启后暴露 1 处重复用例标题（`news.test.ts` 两个 `setNewsPublished` describe），已改名收敛。可被衍生项目吸收
+
+- **数据库连接固定会话 `DateStyle=ISO`（[infra]）**：drizzle 1.0.0-rc.6 起要求会话 DateStyle 为 ISO，非 ISO 下时态值直接抛错。`db/index.ts` 的 `Pool` 经启动参数固定 `-c DateStyle=ISO`，不再依赖库 / 角色默认值。**不能写成 `ISO, MDY`**：libpq 按空格切分 `options`，会被截成非法值 `ISO,`，导致连接后所有查询失败（实测踩中）。可被衍生项目吸收
+
+- **Nitro 显式关闭依赖按需安装（[infra]）**：nitro rc 新增 `deps.install`（默认 `true`，`CI=true` 下默认 `false`）。本项目 `Dockerfile` 带 `CI=true`、本地 `pnpm build` 不带，同一构建在两处口径不同——本地自动装包可能掩盖镜像里缺的依赖。`nitro()` 现显式声明 `deps: { install: false }`，缺包即构建失败并给出安装命令。可被衍生项目吸收
+
+- **邮件渠道补发送超时与永久失败归因（[infra]）**：nodemailer 10.5 起 `sendMail` 支持 `signal`、10.2 起 SMTP 错误带 `permanent`（RFC 5321 的 5yz）。邮件适配器此前没有超时（同目录 http / robot 适配器均有），SMTP 卡住会拖住整个投递批次——现补 `AbortSignal.timeout(10s)` 与 HTTP 渠道口径一致；`permanent` 优先判终态（认证错 → `auth`、其余 → `config`），避免对「收件人不存在 / 被策略拒收」做无意义重试；投递记录改记 `serverMessageId`（服务商侧可查）并回退 `messageId`。另获得 10.6.3 的修复：长期复用 transporter 时此前存在「一封邮件的附件泄漏到其后每一封」的隐患。可被衍生项目吸收
+
 ### Refactor
 
 - **SFn 归位客户端层，服务端转为零框架依赖（[infra]）**：13 个 `*.functions.ts` 迁出服务端目录——12 个跨页面共享的进 `src/client/sfns/`，1 个页面专属的（file-explorer）就近 `-mods/`。SFn 属表现层契约而非领域逻辑，归位后服务端目录不再 import `@tanstack/react-start`，可脱离框架测试、可被定时任务与 CLI 直接调用。可被衍生项目吸收
@@ -287,6 +299,10 @@
   - **分区横幅**：23 个文件删除 `// ═══ xxx ═══` / `// ─── xxx ───` / `// ===== xxx =====` 类横幅共 144 行，其中测试文件里与下方 `describe` 同名的横幅纯属重复；横幅下原本就有的 JSDoc 一律保留，分段改由空行承担。
   - **复述函数名的 JSDoc**：删除 95 处（8 处为三行块）——组件名直译（`/** 管理端侧边栏导航组件 */ AdminNav`、`/** 编辑按钮 */ Edit`）、列定义常量（`/** 角色表格列 */ adminRoleColumns`）、CRUD 直译（`/** 创建角色 */ createAdminRole`、`/** 删除消息 */ handleDelete`）、驼峰拆词（`/** 判断是否为文本文件 */ isTextFile`）；凡描述**返回值语义**（`/** 更新字典类型并返回是否成功 */`）、**副作用**（`/** 关闭弹窗并清理表单 */`）、**约束**（`/** 删除角色（软删除） */`、`/** 删除元事件（预置事件不可删除） */`）、**单位 / 范围 / 降级行为**的注释一律保留。
   - **两类注释已回退，不在清理范围**：① 中途一并删掉的 93 处**类型字段**注释（`/** 是否禁用 */ disabled`、`/** 页面浏览数 */ pageViews`）按「TS 类型从宽」判据全部恢复——类型字段是 IDE 悬浮与新人阅读的第一落点，冗余好过缺失；② `packages/lib/src/ms/index.ts` 声明「源码来自 vercel/ms (v3)」，其 `fmtShort` / `fmtLong` 的上游同名注释恢复，并在文件头注明「实现与注释保持与上游一致，便于后续按版本对齐」，避免后续清理误删。
+
+- **`extractRows` 退役，改用 `db.execute(sql, "objects")`（[infra]）**：drizzle 1.0.0-rc.6 为 `db.execute` 补了 `'objects'` / `'arrays'` 两种模式与精确返回类型。此前 node-postgres 驱动返回 `{ rows }` 而类型声明未覆盖，`query-utils.server.ts` 用 `extractRows<T>(unknown)` 单点收敛断言，另有 operation-log 内一份副本，共 6 处 analytics / 系统监控查询各自 unwrap。现全部改为 `db.execute<TRow>(sql, "objects")` 直接拿到 `TRow[]`，两个 `extractRows` 定义一并删除、类型逃逸归零；配套 12 处单测 mock 由 `{ rows: [...] }` 改为数组形态。可被衍生项目吸收
+
+- **antd 6.7 弃用清理：`rowKey` 不再用索引（[infra]）**：升级后控制台出现 `rowKey` 函数第二参 `index` 的弃用警告（运行日志列表与 `AnalyticsRanking` 两处）。日志行本身没有唯一标识，服务端 `queryLogs` 现为每条附加 `id`（`<日期>.log:<行号>`，在关键词筛选**之后**附加——否则搜 `log` 会命中标识本身），前端以 `record.id` 作 key；排行榜按维度名作 key。验证：管理端 9 个数据页面 console 错误归零。可被衍生项目吸收
 
 ### Fix
 
@@ -478,7 +494,33 @@
   - **仅开发 / 构建期，不进产物 10 个**：critical 的 `seroval` 1.5.4（devtools → solid-js；产物内 seroval 为 1.6.9，已是修复版）与 `shell-quote` 1.8.4（devtools-vite → launch-editor）；high 的 `js-yaml` 4.2.0、`browserslist` 4.28.2、`devalue` 5.8.1；moderate 的 `baseline-browser-mapping`、`postcss-selector-parser` 6.0.10；low 的 `esbuild` 0.28.0（仅该版本命中区间）、`dompurify` 3.4.15。
   - 均为既存传递依赖问题，非本轮依赖升级引入；后续如需处置，可用 `pnpm-workspace.yaml` 的 `overrides` 统一提升（其中 `postcss-selector-parser` 跨 major 6→7，需单独评估）。
 
+- **补丁 / 次版本批量升级**：catalog 侧 `antd` `^6.6.6` → `^6.7.3`、`@tanstack/react-router` `^1.170.44` → `^1.171.0`、`@easyx/editor` `^2.0.0` → `^2.1.0`、`monaco-editor` `^0.57.0` → `^0.58.0`；运行时与工具链：`@tanstack/react-start` `^1.169.2` → `^1.170.1`、`router-plugin` `^1.168.46` → `^1.170.1`、`react-router-devtools` `^1.167.2` → `^1.167.5`、`react-form` `^1.33.5` → `^1.33.6`、`react-devtools` `^0.10.13` → `^0.10.15`、`devtools-vite` `^0.8.5` → `^0.8.7`、`tailwindcss` / `@tailwindcss/vite` `^4.3.3` → `^4.3.5`、`jose` `^6.2.12` → `^6.3.0`、`nodemailer` `^10.1.1` → `^10.6.4`、`openai` `^7.34.0` → `^7.71.0`、`vite` `^8.3.4` → `^8.4.1`、`vitest` `^5.0.4` → `^5.1.2`、`@vitejs/plugin-react` `^6.1.2` → `^6.3.1`、`cron` / `dotenv` / `zustand` / `@radix-ui/react-slot` / `tailwind-merge` / `@types/react` 小版本
+  - `@ant-design/cssinjs` **不升版本，改回并锁定 `~2.1.2`**（原 `^2.1.2` 在本次批量升级中会被拉到 2.2.0）：antd 6.7.3 声明 `~2.1.2`、`@ant-design/cssinjs-utils` 声明 `^2.1.2`，不锁定即解析出两份实例，`StyleProvider` 的 `layer` 上下文随实例分裂，antd 部分样式（`es/theme/internal`、`useResetIconStyle`、config-provider 的 `layer` 判定）退回非分层样式表 —— 非分层 CSS 优先级高于所有 `@layer`，Tailwind 工具类将来会压不住。2.1.2 是唯一同时满足两处声明区间的版本，故在 `pnpm-workspace.yaml` 加 `overrides` 硬锁（项目未使用 2.2.0 新增的 `useCSSVarRegister.preserve` / `util.isNumber`）
+  - `lucide-react` `^1.57.0` → `^1.88.0`：跨 32 个 minor，导出名 6455 个逐一比对**零移除**（新旧名以别名共存），项目在用的 11 个图标无需改动
+  - `@playwright/test` `^1.64.1` → `^1.65.2`：升级后须重装 chromium 二进制（`pnpm --filter @fsdx/web exec playwright install chromium`）
+  - `nitro` `3.0.260903-beta` → `3.0.261103-rc`、`@biomejs/biome` `2.5.15` → `2.6.10`：钉死版本，手动改号；两者均带出配套适配（见下）
+
+- **`@types/node` `^24.19.4` → `^26.6.11`，部署镜像同步 `node:24` → `node:26`**：Dockerfile 的 builder / runner 两阶段与 `docs/deployment-ops.md` 一并前移，类型与运行时重新对齐到同一大版本（上一轮「类型留在 24 线对齐 node:24」的口径作废）；`tsc --noEmit` 无新增错误（`IntervalHistogram` → `ELDHistogram` 的类型名解耦在上一轮已完成）。
+
+- **drizzle-orm / drizzle-kit `1.0.0-rc.4` → `1.0.0-rc.6`**：rc.6 要求 snapshot 采用新格式（`version` 8 → 10，新增 `"type": "diff"`，不再内嵌完整 `ddl` 全量快照），存量 10 个迁移的 `snapshot.json` 经 `drizzle-kit up` 就地升级（纯格式重排，`migration.sql` 未动）。
+  - 升级后 `pnpm db:generate` 报 `No schema changes`，证明 rc.6 对现有 schema 的解析与最后一次迁移一致；`pnpm dev` 启动时 bootstrap 的 `runMigrations()` 在存量开发库上执行通过。
+  - **升级动作**：衍生项目切到 rc.6 前须先跑 `drizzle-kit up`，否则 `db:generate` 直接报 `snapshot.json is not of the latest version`。
+
+- **`i18next` `^26.4.5` → `^27.2.11`、`react-i18next` `^17.0.16` → `^18.0.3`**：SSR 每请求新建实例、`resources` 经 init options 传入的既有写法无需改动；单测与 e2e 全绿。
+- `jsdom` `^30.1.2` → `^31.0.1`（仅测试环境）；`@alicloud/dysmsapi20170525` `^4.6.0` → `^5.1.0`：`SendSmsRequest` 构造与响应体读取的类型签名不变，`tsc` 通过，真实下发需在生产渠道验证。
+
+- **AI 栈暂不升 1.x（决策记录）**：`@tanstack/ai` / `ai-react` / `ai-openai` 最新线已到 1.x，但外部包 `@easyx/ai-rich-editor@2.0.0`（当前 latest）内部经 `createChatHook` 调用 `useChat()` 时未传 `threadId`，而 ai-react 1.x 的 `ChatClient` 强制要求 `threadId` 非空 —— 实测页面抛 `ChatClient: threadId is required (a non-empty string)` 并落入错误边界。宿主无法干预包内调用，故保持 0.x 已验证组合（`ai ^0.69.0` / `ai-react ^0.30.4` / `ai-openai` 钉 `0.30.0`），前置条件记在 `pnpm-workspace.yaml` 的 overrides 注释里。
+  - `@tanstack/ai-openai` 由 `^0.30.0` 收为精确 `0.30.0`：0.30.1 起要求 `@tanstack/ai ^0.70.0`，与 `ai-react@0.30.4` 的 `^0.69.0` 互斥（否则 `pnpm peers check` 告警）。
+
+- **构建期静态资源隔离（新增 `stripSsrStaticAssets` vite 插件）**：nitro 升到 rc 后，非 client 环境的构建会把 `new URL('./engine/magick.wasm', import.meta.url)` 这类浏览器资源一并 emit 到 `.output/server/assets/`（beta 不 emit），使服务端产物凭空多出 14 MB wasm，破坏「`.output/server` 不得出现 `.wasm`」的既有约定与回归检查点。插件在非 client 环境丢弃 `.wasm` 产物：浏览器侧仍由 client 环境产出同名副本到 `.output/public/assets/`，服务端从不读该文件（public 资源经 `#nitro/virtual/public-assets` 按 public 路径寻址）。
+
+- **Biome 2.6 配置与规则适配**：`biome.json` 经 `biome migrate` 升级（`$schema` 2.5.7 → 2.6.10、`linter.rules.recommended: true` → `preset: "recommended"`）；新规则 `noComponentHookFactories` 命中两处 —— 测试内的 `Consumer` 组件提到模块层，`ai-rich-editor.tsx` 的懒加载宿主改为「组件定义在模块层 + 包体经 props 注入」（规则允许的高阶组件形态，同时保留 `ClientOnly` + 动态 `import()` 隔离）；`useOptionalChain` 4 处按建议改写为可选链。
+
+- `pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude` 随版本前移同步（`@easyx/editor@2.1.0`、`@tanstack/react-start@1.170.1`、`start-plugin-core@1.173.1`、`i18next@27.2.11`、`lucide-react@1.88.0`、`openai@7.71.0`、`@playwright/test@1.65.2` 等），移除已不再存在的 `@tanstack/ai@0.52.2`。
+
 ### Breaking Changes
+
+- **⚠️ 运行时要求升至 Node 26，drizzle snapshot 换新格式（[infra]）**：Dockerfile 的 builder / runner 两阶段镜像 `node:24-slim` / `node:24-alpine` → `node:26-slim` / `node:26-alpine`，`@types/node` 同步到 26 线，部署环境须提供 Node 26 运行时；切到 drizzle `1.0.0-rc.6` 后，`drizzle/` 下的历史 `snapshot.json` 必须先经 `drizzle-kit up` 升级（`migration.sql` 与已应用迁移记录不受影响）。可被衍生项目吸收
 
 - **⚠️ `app/src` 客户端层独立成 `client/`，其余目录回到 `src/` 根（[infra]）**：客户端相关代码（`routes` / `components` / `styles` / `assets` / `theme` + 新增 `client/sfns` / `client/track`）一律在 `#/client/*` 下；服务端与共享代码平铺 `src/` 根，别名恢复无层级前缀——`#/services/*`、`#/shared-services/*`、`#/db`、`#/middleware/*`、`#/utils/*`、`#/constants`、`#/types/*`、`#/permissions/*`，路由为 `#/client/routes/*`（原 `#/routes/*`）。`#/*` → `./src/*` 的别名映射本身不变。可被衍生项目吸收
   - **迁移范围**：约 1100 处 `#/` 静态 import + 175 处 `vi.mock("#/...")` 字符串 + 8 处动态 `import("#/...")` + 5 处 `?url` / `?inline` 资源导入；手写相对 import 无需改动（实测 446 处全部是模块内引用，无一条跨原顶层目录边界）。

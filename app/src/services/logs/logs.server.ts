@@ -14,6 +14,8 @@ import {
 
 /** SF 安全的日志条目类型（无 index signature） */
 export interface LogEntry {
+	/** 条目标识（`<日期>.log:<行号>`），供列表作稳定 key */
+	id?: string;
 	time?: number | string;
 	level: string;
 	msg?: string;
@@ -38,10 +40,11 @@ function toSerializable(entry: RawLogEntry): LogEntry {
 	const rest = Object.fromEntries(
 		Object.entries(raw).filter(
 			([key]) =>
-				!["time", "level", "msg", "timestamp", "message"].includes(key),
+				!["id", "time", "level", "msg", "timestamp", "message"].includes(key),
 		),
 	);
 	return {
+		id: raw.id as string | undefined,
 		time: raw.time as string | number | undefined,
 		level: normalizeLogLevel(raw.level),
 		msg: raw.msg as string | undefined,

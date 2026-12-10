@@ -330,6 +330,7 @@ function EventListPage() {
 				pagination={list.pagination}
 				locale={{ emptyText: "暂无事件数据" }}
 				expandable={{
+					showExpandAll: true,
 					columnWidth: 50,
 					rowExpandable: (record: TrackEventRecord) =>
 						Object.keys(record.properties).length > 0,

@@ -61,10 +61,14 @@ const config = defineConfig({
 		}),
 		viteReact(),
 		// Nitro 仅负责打包，server.ts 由 Nitro 自动检测作为 server entry
-		nitro(),
+		// deps.install: false —— 缺包即构建失败并给出安装命令；默认值本地为 true、CI 为 false，
+		// 显式关闭可消除「本地自动装、镜像（CI=true）不装」的口径差。用到 nitro 可选能力时须把依赖写进 package.json
+		nitro({ deps: { install: false } }),
 		// 修复：Vite dev server 在 Sec-Fetch-Dest: image 时会将路由当作静态资源拦截，
 		// 导致 <img> 标签加载图片返回 404。此插件在 Vite 内部中间件之前移除该请求头
 		secFetchDestImageFix(),
+		// SSR 产物不携带浏览器侧静态资源（public 已有 client 构建产出的副本）
+		stripSsrStaticAssets(),
 	],
 });
 
@@ -86,6 +90,26 @@ function secFetchDestImageFix(): PluginOption {
 					next();
 				},
 			} as never);
+		},
+	};
+}
+
+/**
+ * 非 client 环境丢弃浏览器侧静态资源产物。
+ * 浏览器用的 wasm / 图片等资源由 client 环境写入 .output/public，ssr / nitro 环境重复 emit
+ * 只会撑大镜像（wasm 引擎单个 14MB）；服务端运行时不读该副本（public 资源经
+ * #nitro/virtual/public-assets 按 public 路径寻址，与 server 目录内的同名文件无关）。
+ */
+function stripSsrStaticAssets(): PluginOption {
+	return {
+		name: "strip-ssr-static-assets",
+		generateBundle(_options, bundle) {
+			if (this.environment?.name === "client") return;
+			for (const [fileName, output] of Object.entries(bundle)) {
+				if (output.type === "asset" && fileName.endsWith(".wasm")) {
+					delete bundle[fileName];
+				}
+			}
 		},
 	};
 }

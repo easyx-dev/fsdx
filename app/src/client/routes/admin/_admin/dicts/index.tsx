@@ -407,6 +407,7 @@ function DictsPage() {
 						pagination={list.pagination}
 						// 扩展配置与时间收进展开面板，条目表只保留高频列
 						expandable={{
+							showExpandAll: true,
 							columnWidth: 50,
 							expandedRowRender: renderDictItemDetailPanel,
 						}}

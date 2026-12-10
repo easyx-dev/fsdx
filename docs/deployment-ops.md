@@ -279,13 +279,13 @@ docker build --build-arg NPM_REGISTRY=https://registry.npmmirror.com -t {项目�
 ```
 多阶段构建
     │
-    ├── builder 阶段 (node:24-slim)
+    ├── builder 阶段 (node:26-slim)
     │   ├── ARG NPM_REGISTRY           # 可选，自定义 npm 镜像源
     │   ├── corepack enable → 启用 pnpm
     │   ├── pnpm install --frozen-lockfile
     │   └── pnpm build → .output/
     │
-    └── runner 阶段 (node:24-alpine)
+    └── runner 阶段 (node:26-alpine)
         ├── 非 root 用户 (nodejs:nodejs)
         ├── HEALTHCHECK → GET /health（每 30s）
         ├── VOLUME /app/data（日志 + 上传文件）

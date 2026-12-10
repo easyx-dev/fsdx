@@ -250,7 +250,7 @@ describe("createNews 分支", () => {
 	});
 });
 
-describe("setNewsPublished", () => {
+describe("setNewsPublished 的 publishedAt 分支", () => {
 	beforeEach(() => vi.clearAllMocks());
 
 	it("首次发布时自动填充 publishedAt", async () => {

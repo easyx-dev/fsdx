@@ -32,6 +32,12 @@ function TestComponent({ testKey }: { testKey: string }) {
 	);
 }
 
+/** Provider 外的消费组件：验证缺少 Provider 时抛出明确错误 */
+function OrphanConsumer() {
+	useGlobalStore();
+	return null;
+}
+
 function renderWithGlobalStore(
 	locale: Locale,
 	translations: Translations,
@@ -84,12 +90,8 @@ describe("useGlobalStore", () => {
 
 	it("未包裹 Provider 时抛出明确错误，不再静默返回 undefined 字段", () => {
 		// 缺少 Provider 属编码错误，对齐 AdminAuthProvider / ClientAuthProvider 的处理
-		const Consumer = () => {
-			useGlobalStore();
-			return null;
-		};
 		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-		expect(() => render(<Consumer />)).toThrow(
+		expect(() => render(<OrphanConsumer />)).toThrow(
 			"useGlobalStore 必须在 GlobalStoreProvider 内部使用",
 		);
 		errorSpy.mockRestore();

@@ -20,9 +20,7 @@ describe("fileIdSchema", () => {
 
 	it("非 uuid 格式失败（避免直落 DB 报 invalid input syntax）", () => {
 		expect(fileIdSchema.safeParse({ id: "f-1" }).success).toBe(false);
-		expect(fileIdSchema.safeParse({ id: "nonexistent" }).success).toBe(
-			false,
-		);
+		expect(fileIdSchema.safeParse({ id: "nonexistent" }).success).toBe(false);
 	});
 
 	it("空 id 失败", () => {

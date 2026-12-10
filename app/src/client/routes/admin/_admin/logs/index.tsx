@@ -215,14 +215,13 @@ function LogsPage() {
 			<ProTable
 				dataSource={list.data.records}
 				columns={columns}
-				rowKey={(record, index) =>
-					`${record.time ?? record.timestamp ?? ""}-${index}`
-				}
+				rowKey={(record) => record.id ?? `${record.timestamp}-${record.level}`}
 				loading={list.loading}
 				locale={{ emptyText: "暂无日志" }}
 				onChange={list.onTableChange}
 				pagination={list.pagination}
 				expandable={{
+					showExpandAll: true,
 					columnWidth: 50,
 					expandedRowRender: (record: LogEntry) => (
 						<pre

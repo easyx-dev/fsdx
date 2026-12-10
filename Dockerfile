@@ -1,5 +1,5 @@
 # 构建阶段
-FROM node:24-slim AS builder
+FROM node:26-slim AS builder
 # 默认与 .npmrc 一致，未显式传参时也走镜像源
 ARG NPM_REGISTRY=https://registry.npmmirror.com
 
@@ -28,7 +28,7 @@ COPY . .
 RUN pnpm --filter @fsdx/web build
 
 # 运行阶段
-FROM node:24-alpine AS runner
+FROM node:26-alpine AS runner
 
 # 统一容器时区为业务时区（Asia/Shanghai）：定时任务、日志切割、业务日期口径一致
 ENV NODE_ENV=production

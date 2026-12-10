@@ -42,29 +42,44 @@ const reportEditorError = (error: Error) => {
 /** 工作台高度：占满管理端内容区 */
 const EDITOR_HEIGHT = "calc(100vh - var(--admin-header-height) - 110px)";
 
-/** 富文本工作台宿主：整块客户端懒加载，内容状态与包内默认值都随包体在客户端就绪 */
+/** 编辑器包体类型：仅作类型引用，静态 import 会把包体拉进服务端图 */
+type EditorModule = typeof import("@easyx/ai-rich-editor");
+
+interface AiRichEditorHostProps {
+	/** 目标 AI 厂商（缺省用默认厂商） */
+	providerId?: string;
+	/** 懒加载取得的编辑器模块（组件与默认内容随包体在客户端就绪） */
+	module: EditorModule;
+}
+
+/** 富文本工作台宿主：定义在模块层以稳定组件身份，包体经懒加载工厂以 props 注入 */
+function AiRichEditorHost({ providerId, module }: AiRichEditorHostProps) {
+	const { AiRichEditor, DEFAULT_HTML } = module;
+	const [html, setHtml] = useState(DEFAULT_HTML);
+	// 厂商选择经查询串透传（OpenAI 协议体不携带该信息），缺省用默认厂商
+	const chat = providerId
+		? `/api/ai-chat?providerId=${encodeURIComponent(providerId)}`
+		: "/api/ai-chat";
+	return (
+		<AiRichEditor
+			value={html}
+			onChange={setHtml}
+			chat={chat}
+			height={EDITOR_HEIGHT}
+			onNotify={notifyEditor}
+			onError={reportEditorError}
+		/>
+	);
+}
+
+/** 富文本工作台：整块客户端懒加载（工厂只执行一次，宿主组件身份随之固定） */
 const LazyAiRichEditor = lazy(async () => {
-	const { AiRichEditor, DEFAULT_HTML } = await import("@easyx/ai-rich-editor");
-
-	function AiRichEditorHost({ providerId }: { providerId?: string }) {
-		const [html, setHtml] = useState(DEFAULT_HTML);
-		// 厂商选择经查询串透传（OpenAI 协议体不携带该信息），缺省用默认厂商
-		const chat = providerId
-			? `/api/ai-chat?providerId=${encodeURIComponent(providerId)}`
-			: "/api/ai-chat";
-		return (
-			<AiRichEditor
-				value={html}
-				onChange={setHtml}
-				chat={chat}
-				height={EDITOR_HEIGHT}
-				onNotify={notifyEditor}
-				onError={reportEditorError}
-			/>
-		);
-	}
-
-	return { default: AiRichEditorHost };
+	const module = await import("@easyx/ai-rich-editor");
+	return {
+		default: (props: { providerId?: string }) => (
+			<AiRichEditorHost providerId={props.providerId} module={module} />
+		),
+	};
 });
 
 /** 编辑器加载中占位（SSR 与懒加载阶段共用） */

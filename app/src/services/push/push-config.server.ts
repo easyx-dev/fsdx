@@ -560,7 +560,7 @@ export async function ensurePushPresets(): Promise<void> {
  */
 export async function checkPushHealth(): Promise<void> {
 	const policy = await getPolicyByCode("email-verify-code");
-	if (!policy || !policy.enabled) {
+	if (!policy?.enabled) {
 		logger.warn(
 			"推送健康检查：邮箱验证码场景未启用，注册与找回密码将无法发送验证码",
 		);

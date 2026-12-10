@@ -80,11 +80,6 @@ export interface OperationLogAnalyticsResult {
 	};
 }
 
-/** 从 db.execute 结果中提取行数组（drizzle v1 返回 { rows } 结构） */
-function extractRows<T>(result: unknown): T[] {
-	return (result as { rows?: T[] }).rows ?? [];
-}
-
 /** 时间桶表达式：按粒度在东八区分组，与埋点分析口径一致 */
 function timeBucketExpr(granularity: OperationAnalyticsGranularity): SQL {
 	const tzTime = sql`${operationLog.createdAt} AT TIME ZONE ${DEFAULT_TASK_TIME_ZONE}`;
@@ -144,20 +139,23 @@ async function getKpis(
 	moduleCount: number;
 }> {
 	const filter = buildFilter(start, end, query);
-	const result = await db.execute(sql`
+	const rows = await db.execute<{
+		total: number;
+		operators: number;
+		high_risk: number;
+		modules: number;
+	}>(
+		sql`
 		SELECT COUNT(*)::int AS total,
 		       COUNT(DISTINCT COALESCE(${operationLog.operatorId}::text, ${operationLog.operatorName}))::int AS operators,
 		       COUNT(*) FILTER (WHERE ${inArray(operationLog.action, HIGH_RISK_ACTIONS)})::int AS high_risk,
 		       COUNT(DISTINCT ${operationLog.module})::int AS modules
 		  FROM ${operationLog}
 		 WHERE ${filter}
-	`);
-	const row = extractRows<{
-		total: number;
-		operators: number;
-		high_risk: number;
-		modules: number;
-	}>(result)[0];
+	`,
+		"objects",
+	);
+	const row = rows[0];
 	return {
 		total: Number(row?.total ?? 0),
 		operators: Number(row?.operators ?? 0),
@@ -178,16 +176,21 @@ async function getTrend(
 		query.breakdown === "module"
 			? sql`${operationLog.module}`
 			: sql`${operationLog.action}`;
-	const result = await db.execute(sql`
+	const rows = await db.execute<{
+		bucket: string;
+		series: string;
+		value: number;
+	}>(
+		sql`
 		SELECT ${bucket} AS bucket, ${series} AS series, COUNT(*)::int AS value
 		  FROM ${operationLog}
 		 WHERE ${filter}
 		 GROUP BY bucket, series
 		 ORDER BY bucket, series
-	`);
-	return extractRows<{ bucket: string; series: string; value: number }>(
-		result,
-	).map((row) => ({
+	`,
+		"objects",
+	);
+	return rows.map((row) => ({
 		date: row.bucket,
 		value: Number(row.value ?? 0),
 		series: row.series,
@@ -203,15 +206,18 @@ async function getDistribution(
 ): Promise<{ name: string; count: number }[]> {
 	const filter = buildFilter(start, end, query);
 	const col = column === "action" ? operationLog.action : operationLog.module;
-	const result = await db.execute(sql`
+	const rows = await db.execute<{ name: string; count: number }>(
+		sql`
 		SELECT ${col} AS name, COUNT(*)::int AS count
 		  FROM ${operationLog}
 		 WHERE ${filter}
 		 GROUP BY ${col}
 		 ORDER BY count DESC
 		 LIMIT 20
-	`);
-	return extractRows<{ name: string; count: number }>(result).map((row) => ({
+	`,
+		"objects",
+	);
+	return rows.map((row) => ({
 		name: row.name,
 		count: Number(row.count ?? 0),
 	}));
@@ -224,15 +230,18 @@ async function getTopOperators(
 	query: OperationLogAnalyticsQuery,
 ): Promise<{ name: string; count: number }[]> {
 	const filter = buildFilter(start, end, query);
-	const result = await db.execute(sql`
+	const rows = await db.execute<{ name: string; count: number }>(
+		sql`
 		SELECT ${operationLog.operatorName} AS name, COUNT(*)::int AS count
 		  FROM ${operationLog}
 		 WHERE ${filter}
 		 GROUP BY ${operationLog.operatorName}
 		 ORDER BY count DESC
 		 LIMIT 10
-	`);
-	return extractRows<{ name: string; count: number }>(result).map((row) => ({
+	`,
+		"objects",
+	);
+	return rows.map((row) => ({
 		name: row.name,
 		count: Number(row.count ?? 0),
 	}));
@@ -252,7 +261,8 @@ export async function getOperationActionCounts(
 
 	const start = toDayRange(startDate).start;
 	const end = toDayRange(endDate).end;
-	const result = await db.execute(sql`
+	const rows = await db.execute<{ name: string; count: number }>(
+		sql`
 		SELECT ${operationLog.action} AS name, COUNT(*)::int AS count
 		  FROM ${operationLog}
 		 WHERE ${operationLog.createdAt} >= ${start}
@@ -260,8 +270,10 @@ export async function getOperationActionCounts(
 		   AND ${inArray(operationLog.action, actions)}
 		 GROUP BY ${operationLog.action}
 		 ORDER BY count DESC
-	`);
-	return extractRows<{ name: string; count: number }>(result).map((row) => ({
+	`,
+		"objects",
+	);
+	return rows.map((row) => ({
 		name: row.name,
 		count: Number(row.count ?? 0),
 	}));

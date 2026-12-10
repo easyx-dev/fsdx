@@ -46,6 +46,9 @@ export interface RichEditorMedia {
 	}) => Promise<{ items: RichEditorMediaItem[]; total: number }>;
 }
 
+/** 表格右键菜单的挂载点类型（派生自 editor 选项，避免直接依赖其内部传递包） */
+type EditorMenuContainer = NonNullable<EditorOptions["appendTo"]>;
+
 export interface RichEditorProps {
 	/** 当前 HTML 内容（兼容 antd Form.Item 注入） */
 	value?: string;
@@ -66,6 +69,14 @@ export interface RichEditorProps {
 	height?: number | "auto" | string;
 	/** 是否启用右下角拖拽手柄调节高度（受 minHeight / maxHeight 约束）；默认开启 */
 	resizable?: boolean;
+	/** 表格右键菜单的层级基准；缺省沿用编辑器默认（100，与编辑器同处一条层叠上下文） */
+	menuZIndex?: number;
+	/**
+	 * 表格右键菜单的挂载点；缺省挂在编辑器容器内（放进弹层不被遮住）。
+	 * 改挂 document.body 等外层时须同时把 menuZIndex 提到高于宿主弹层，
+	 * 且挂载容器不得创建 fixed 包含块（无 transform / filter / contain），否则菜单会被裁剪
+	 */
+	menuAppendTo?: EditorMenuContainer;
 }
 
 /** 编辑器默认高度：抽屉内一屏可见正文 + footer，需要更大时由用户拖拽手柄或宿主覆盖 */
@@ -105,12 +116,28 @@ export function RichEditor({
 	maxHeight = DEFAULT_MAX_HEIGHT,
 	height,
 	resizable = true,
+	menuZIndex,
+	menuAppendTo,
 }: RichEditorProps) {
 	const containerRef = useRef<HTMLDivElement>(null);
 	const editorRef = useRef<EasyxEditorInstance | null>(null);
-	// 高度仅在挂载时生效（编辑器创建参数），ref 承载最新值以满足 hooks 依赖规则
-	const heightRef = useRef({ minHeight, maxHeight, height, resizable });
-	heightRef.current = { minHeight, maxHeight, height, resizable };
+	// 创建期参数（高度与菜单挂载点）仅在挂载时生效，ref 承载最新值以满足 hooks 依赖规则
+	const createOptionsRef = useRef({
+		minHeight,
+		maxHeight,
+		height,
+		resizable,
+		menuZIndex,
+		menuAppendTo,
+	});
+	createOptionsRef.current = {
+		minHeight,
+		maxHeight,
+		height,
+		resizable,
+		menuZIndex,
+		menuAppendTo,
+	};
 	// refs 承载最新回调/值，避免挂载 effect 产生陈旧闭包，同时满足 hooks 依赖规则
 	const onChangeRef = useRef(onChange);
 	const uploadImageRef = useRef(uploadImage);
@@ -136,15 +163,23 @@ export function RichEditor({
 			placeholder: "开始写作...",
 			defaultContent: latestValueRef.current,
 			defaultTheme: isDark() ? "dark" : "light",
-			minHeight: heightRef.current.minHeight,
-			maxHeight: heightRef.current.maxHeight,
-			height: heightRef.current.height,
-			resizable: heightRef.current.resizable,
+			minHeight: createOptionsRef.current.minHeight,
+			maxHeight: createOptionsRef.current.maxHeight,
+			height: createOptionsRef.current.height,
+			resizable: createOptionsRef.current.resizable,
 			onChange: (html) => {
 				lastEmittedRef.current = html;
 				onChangeRef.current?.(html);
 			},
 		};
+
+		// 菜单层级与挂载点仅在有值时覆盖，缺省交由编辑器内置默认（100 / 编辑器容器）
+		if (createOptionsRef.current.menuZIndex !== undefined) {
+			options.zIndex = createOptionsRef.current.menuZIndex;
+		}
+		if (createOptionsRef.current.menuAppendTo) {
+			options.appendTo = createOptionsRef.current.menuAppendTo;
+		}
 
 		const mediaCfg = mediaRef.current;
 		const getList = mediaCfg?.getList;
@@ -223,5 +258,5 @@ export function RichEditor({
 		editor.setHTML(value);
 	}, [value]);
 
-	return <div ref={containerRef} style={{ zIndex: 100 }} />;
+	return <div ref={containerRef} />;
 }

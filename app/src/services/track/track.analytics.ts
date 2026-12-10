@@ -7,7 +7,6 @@ import dayjs from "dayjs";
 import { eq, inArray, type SQL, sql } from "drizzle-orm";
 import { db } from "#/db/index";
 import { trackEvent as trackEventTable, trackPropertyMeta } from "#/db/schema";
-import { extractRows } from "#/shared-services/query/query-utils.server";
 import type {
 	AnalyticsDelta,
 	DimensionDistributionItem,
@@ -149,15 +148,18 @@ async function getAnalyticsKpis(
 	end: Date,
 	eventNames: string[] | undefined,
 ): Promise<{ totalEvents: number; uniqueUsers: number }> {
-	const rows = await db.execute<{ total: number; users: number }>(sql`
+	const rows = await db.execute<{ total: number; users: number }>(
+		sql`
 		SELECT COUNT(*)::int AS total,
 		       COUNT(DISTINCT COALESCE(${trackEventTable.userId}::text, ${trackEventTable.sessionId}))::int AS users
 		  FROM ${trackEventTable}
 		 WHERE ${trackEventTable.time} >= ${start.toISOString()}
 		   AND ${trackEventTable.time} < ${end.toISOString()}
 		   ${eventNameFilter(eventNames)}
-	`);
-	const row = extractRows<{ total: number; users: number }>(rows)[0];
+	`,
+		"objects",
+	);
+	const row = rows[0];
 	return {
 		totalEvents: row?.total ?? 0,
 		uniqueUsers: row?.users ?? 0,
@@ -178,7 +180,12 @@ async function getAnalyticsTrend(
 	const bucket = timeBucketExpr(granularity);
 	const agg = metricAggExpr(metric);
 	const series = seriesExpr(breakdown);
-	const rows = await db.execute(sql`
+	const rows = await db.execute<{
+		date: string;
+		series: string | null;
+		value: number;
+	}>(
+		sql`
 		SELECT ${bucket} AS date, ${series} AS series, ${agg} AS value
 		  FROM ${trackEventTable}
 		 WHERE ${trackEventTable.time} >= ${start.toISOString()}
@@ -186,12 +193,10 @@ async function getAnalyticsTrend(
 		   ${eventNameFilter(eventNames)}
 		 GROUP BY date, series
 		 ORDER BY date, series
-	`);
-	const list = extractRows<{
-		date: string;
-		series: string | null;
-		value: number;
-	}>(rows);
+	`,
+		"objects",
+	);
+	const list = rows;
 	// 单系列（无拆解维度且未多选事件）且开启周期对比时补齐空桶为 0，
 	// 保证 current 与对比窗口桶数一致，前端按索引对齐不致错位
 	const singleSeries = !breakdown && !(eventNames && eventNames.length > 1);
@@ -218,7 +223,8 @@ async function getEventRanking(
 	end: Date,
 	eventNames: string[] | undefined,
 ): Promise<Omit<EventRankingItem, "ratio">[]> {
-	const rows = await db.execute(sql`
+	const list = await db.execute<{ name: string; count: number; users: number }>(
+		sql`
 		SELECT ${trackEventTable.name} AS name,
 		       COUNT(*)::int AS count,
 		       COUNT(DISTINCT COALESCE(${trackEventTable.userId}::text, ${trackEventTable.sessionId}))::int AS users
@@ -229,9 +235,8 @@ async function getEventRanking(
 		 GROUP BY ${trackEventTable.name}
 		 ORDER BY count DESC
 		 LIMIT 30
-	`);
-	const list = extractRows<{ name: string; count: number; users: number }>(
-		rows,
+	`,
+		"objects",
 	);
 	return (list ?? []).map((r) => ({
 		name: r.name,
@@ -250,7 +255,8 @@ async function getDimensionDistributions(
 	const agg = metricAggExpr(metric);
 	const entries = await Promise.all(
 		ANALYTICS_DIMENSION_KEYS.map(async (key) => {
-			const rows = await db.execute(sql`
+			const list = await db.execute<{ dim_value: string; count: number }>(
+				sql`
 				SELECT COALESCE(${trackEventTable.properties}->>(${key}::text), '未知') AS dim_value,
 				       ${agg} AS count
 				  FROM ${trackEventTable}
@@ -260,8 +266,9 @@ async function getDimensionDistributions(
 				 GROUP BY dim_value
 				 ORDER BY count DESC
 				 LIMIT 10
-			`);
-			const list = extractRows<{ dim_value: string; count: number }>(rows);
+			`,
+				"objects",
+			);
 			return [
 				key,
 				(list ?? []).map((r) => ({
@@ -276,7 +283,8 @@ async function getDimensionDistributions(
 
 /** Top 页面：PageView 事件按页面名聚合 */
 async function getTopPages(start: Date, end: Date): Promise<TopPageItem[]> {
-	const rows = await db.execute(sql`
+	const list = await db.execute<{ page_name: string; count: number }>(
+		sql`
 		SELECT COALESCE(${trackEventTable.properties}->>'page_name', '未知页面') AS page_name,
 		       COUNT(*)::int AS count
 		  FROM ${trackEventTable}
@@ -286,8 +294,9 @@ async function getTopPages(start: Date, end: Date): Promise<TopPageItem[]> {
 		 GROUP BY page_name
 		 ORDER BY count DESC
 		 LIMIT 20
-	`);
-	const list = extractRows<{ page_name: string; count: number }>(rows);
+	`,
+		"objects",
+	);
 	return (list ?? []).map((r) => ({ pageName: r.page_name, count: r.count }));
 }
 

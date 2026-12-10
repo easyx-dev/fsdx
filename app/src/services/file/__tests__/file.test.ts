@@ -103,7 +103,9 @@ describe("readFileContent", () => {
 		mockRows.mockResolvedValue([fileRecord]);
 		mockStorage.read.mockResolvedValue(content);
 
-		const result = await readFileContent("11111111-1111-4111-8111-111111111111");
+		const result = await readFileContent(
+			"11111111-1111-4111-8111-111111111111",
+		);
 		expect(result).not.toBeNull();
 		expect(result!.buffer).toEqual(content);
 		expect(result!.record.id).toBe("11111111-1111-4111-8111-111111111111");
@@ -113,7 +115,9 @@ describe("readFileContent", () => {
 	it("文件不存在时返回 null", async () => {
 		mockRows.mockResolvedValue([]);
 
-		const result = await readFileContent("22222222-2222-4222-8222-222222222222");
+		const result = await readFileContent(
+			"22222222-2222-4222-8222-222222222222",
+		);
 		expect(result).toBeNull();
 	});
 
@@ -122,7 +126,9 @@ describe("readFileContent", () => {
 		const enoent = Object.assign(new Error("ENOENT"), { code: "ENOENT" });
 		mockStorage.read.mockRejectedValue(enoent);
 
-		const result = await readFileContent("11111111-1111-4111-8111-111111111111");
+		const result = await readFileContent(
+			"11111111-1111-4111-8111-111111111111",
+		);
 
 		expect(result).toBeNull();
 		expect(vi.mocked(logger.warn)).toHaveBeenCalled();
@@ -134,7 +140,9 @@ describe("readFileContent", () => {
 			Object.assign(new Error("EACCES"), { code: "EACCES" }),
 		);
 
-		await expect(readFileContent("11111111-1111-4111-8111-111111111111")).rejects.toThrow("EACCES");
+		await expect(
+			readFileContent("11111111-1111-4111-8111-111111111111"),
+		).rejects.toThrow("EACCES");
 	});
 });
 
@@ -150,7 +158,11 @@ describe("cleanExpiredFiles", () => {
 
 	it("有过期文件时返回数量并调用 storage.delete", async () => {
 		const expired = [
-			{ ...fileRecord, id: "11111111-1111-4111-8111-111111111111", path: "path1.txt" },
+			{
+				...fileRecord,
+				id: "11111111-1111-4111-8111-111111111111",
+				path: "path1.txt",
+			},
 			{ ...fileRecord, id: "f-2", path: "path2.txt" },
 		];
 		mockRows.mockResolvedValue(expired);
@@ -165,7 +177,13 @@ describe("cleanExpiredFiles", () => {
 	});
 
 	it("storage.delete 报错时被捕获不中断流程", async () => {
-		const expired = [{ ...fileRecord, id: "11111111-1111-4111-8111-111111111111", path: "bad.txt" }];
+		const expired = [
+			{
+				...fileRecord,
+				id: "11111111-1111-4111-8111-111111111111",
+				path: "bad.txt",
+			},
+		];
 		mockRows.mockResolvedValue(expired);
 		mockStorage.delete.mockRejectedValue(new Error("磁盘错误"));
 
@@ -398,11 +416,14 @@ describe("replaceFileContent", () => {
 	it("记录不存在时返回 null 且不落盘", async () => {
 		mockRows.mockResolvedValue([]);
 
-		const result = await replaceFileContent("11111111-1111-4111-8111-111111111111", {
-			buffer,
-			mimeType: "image/png",
-			extension: ".png",
-		});
+		const result = await replaceFileContent(
+			"11111111-1111-4111-8111-111111111111",
+			{
+				buffer,
+				mimeType: "image/png",
+				extension: ".png",
+			},
+		);
 
 		expect(result).toBeNull();
 		expect(mockStorage.save).not.toHaveBeenCalled();
@@ -414,13 +435,16 @@ describe("replaceFileContent", () => {
 		mockStorage.delete.mockResolvedValue(undefined);
 		const setMock = prepareUpdate();
 
-		const result = await replaceFileContent("11111111-1111-4111-8111-111111111111", {
-			buffer,
-			mimeType: "image/png",
-			extension: ".png",
-			width: 800,
-			height: 600,
-		});
+		const result = await replaceFileContent(
+			"11111111-1111-4111-8111-111111111111",
+			{
+				buffer,
+				mimeType: "image/png",
+				extension: ".png",
+				width: 800,
+				height: 600,
+			},
+		);
 
 		expect(result).toEqual({
 			sizeBefore: fileRecord.size,
@@ -482,11 +506,14 @@ describe("replaceFileContent", () => {
 		mockStorage.delete.mockRejectedValue(new Error("EACCES"));
 		prepareUpdate();
 
-		const result = await replaceFileContent("11111111-1111-4111-8111-111111111111", {
-			buffer,
-			mimeType: "image/png",
-			extension: ".png",
-		});
+		const result = await replaceFileContent(
+			"11111111-1111-4111-8111-111111111111",
+			{
+				buffer,
+				mimeType: "image/png",
+				extension: ".png",
+			},
+		);
 
 		expect(result).not.toBeNull();
 		expect(vi.mocked(logger.warn)).toHaveBeenCalled();
@@ -510,7 +537,9 @@ describe("duplicateFile", () => {
 	it("记录或物理文件不存在时返回 null 且不落盘", async () => {
 		mockRows.mockResolvedValue([]);
 
-		expect(await duplicateFile("11111111-1111-4111-8111-111111111111")).toBeNull();
+		expect(
+			await duplicateFile("11111111-1111-4111-8111-111111111111"),
+		).toBeNull();
 		expect(mockStorage.save).not.toHaveBeenCalled();
 		expect(mockDb.insert).not.toHaveBeenCalled();
 	});
@@ -610,7 +639,9 @@ describe("removeFile", () => {
 		mockRows.mockResolvedValue([fileRecord]);
 		mockStorage.delete.mockRejectedValue(new Error("EACCES"));
 
-		await expect(removeFile("11111111-1111-4111-8111-111111111111")).resolves.toBeUndefined();
+		await expect(
+			removeFile("11111111-1111-4111-8111-111111111111"),
+		).resolves.toBeUndefined();
 		expect(vi.mocked(logger.warn)).toHaveBeenCalled();
 	});
 });
@@ -621,21 +652,34 @@ describe("updateFileTags", () => {
 	it("文件不存在时返回 false 且不写库", async () => {
 		mockRows.mockReset().mockResolvedValue([]);
 
-		expect(await updateFileTags("22222222-2222-4222-8222-222222222222", ["产品"])).toBe(false);
+		expect(
+			await updateFileTags("22222222-2222-4222-8222-222222222222", ["产品"]),
+		).toBe(false);
 		expect(mockDb.update).not.toHaveBeenCalled();
 	});
 
 	it("文件存在时写入标签并返回 true", async () => {
-		mockRows.mockReset().mockResolvedValue([{ id: "11111111-1111-4111-8111-111111111111" }]);
+		mockRows
+			.mockReset()
+			.mockResolvedValue([{ id: "11111111-1111-4111-8111-111111111111" }]);
 
-		expect(await updateFileTags("11111111-1111-4111-8111-111111111111", ["产品", "案例"])).toBe(true);
+		expect(
+			await updateFileTags("11111111-1111-4111-8111-111111111111", [
+				"产品",
+				"案例",
+			]),
+		).toBe(true);
 		expect(mockDb.update).toHaveBeenCalled();
 	});
 
 	it("空数组表示清空标签", async () => {
-		mockRows.mockReset().mockResolvedValue([{ id: "11111111-1111-4111-8111-111111111111" }]);
+		mockRows
+			.mockReset()
+			.mockResolvedValue([{ id: "11111111-1111-4111-8111-111111111111" }]);
 
-		expect(await updateFileTags("11111111-1111-4111-8111-111111111111", [])).toBe(true);
+		expect(
+			await updateFileTags("11111111-1111-4111-8111-111111111111", []),
+		).toBe(true);
 		expect(mockDb.update).toHaveBeenCalled();
 	});
 });

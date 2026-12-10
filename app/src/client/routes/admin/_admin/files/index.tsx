@@ -243,6 +243,7 @@ function FilesPage() {
 				pagination={list.pagination}
 				// 列表放不下的内容元信息（MIME / 路径 / 哈希 / 过期与更新时间）收进展开面板
 				expandable={{
+					showExpandAll: true,
 					columnWidth: 50,
 					expandedRowRender: renderFileDetailPanel,
 				}}

@@ -27,6 +27,6 @@
   "dependencies": {
     "clsx": "^2.1.1",
     "dayjs": "catalog:",
-    "tailwind-merge": "^3.7.0"
+    "tailwind-merge": "^3.7.3"
   }
 }

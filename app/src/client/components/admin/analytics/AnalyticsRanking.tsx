@@ -96,7 +96,7 @@ export function AnalyticsRanking({
 
 	return (
 		<Table<AnalyticsRankingItem>
-			rowKey={(record, index) => `${record.name}-${index}`}
+			rowKey={(record) => record.name}
 			columns={columns}
 			dataSource={items}
 			size="small"

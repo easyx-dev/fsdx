@@ -24,11 +24,11 @@ function queueAggregates(rows: {
 	operator: unknown[];
 }) {
 	mockDb.execute
-		.mockResolvedValueOnce({ rows: [rows.kpi] })
-		.mockResolvedValueOnce({ rows: rows.trend })
-		.mockResolvedValueOnce({ rows: rows.action })
-		.mockResolvedValueOnce({ rows: rows.module })
-		.mockResolvedValueOnce({ rows: rows.operator });
+		.mockResolvedValueOnce([rows.kpi])
+		.mockResolvedValueOnce(rows.trend)
+		.mockResolvedValueOnce(rows.action)
+		.mockResolvedValueOnce(rows.module)
+		.mockResolvedValueOnce(rows.operator);
 }
 
 describe("getOperationLogAnalytics", () => {
@@ -70,7 +70,7 @@ describe("getOperationLogAnalytics", () => {
 	});
 
 	it("无数据时返回零值与空数组", async () => {
-		mockDb.execute.mockResolvedValue({ rows: [] });
+		mockDb.execute.mockResolvedValue([]);
 
 		const result = await getOperationLogAnalytics({
 			startDate: "2024-01-01",
@@ -94,9 +94,9 @@ describe("getOperationLogAnalytics", () => {
 			operator: [],
 		});
 		// 第 6 次调用：上一等长窗口的 KPI
-		mockDb.execute.mockResolvedValueOnce({
-			rows: [{ total: 5, operators: 0, high_risk: 0, modules: 1 }],
-		});
+		mockDb.execute.mockResolvedValueOnce([
+			{ total: 5, operators: 0, high_risk: 0, modules: 1 },
+		]);
 
 		const result = await getOperationLogAnalytics({
 			startDate: "2024-01-01",
@@ -136,12 +136,10 @@ describe("getOperationActionCounts", () => {
 	});
 
 	it("按指定动作集合聚合次数", async () => {
-		mockDb.execute.mockResolvedValue({
-			rows: [
-				{ name: "delete", count: 5 },
-				{ name: "reset_pwd", count: 2 },
-			],
-		});
+		mockDb.execute.mockResolvedValue([
+			{ name: "delete", count: 5 },
+			{ name: "reset_pwd", count: 2 },
+		]);
 
 		const result = await getOperationActionCounts("2024-01-01", "2024-01-31", [
 			"delete",

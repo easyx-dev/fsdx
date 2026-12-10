@@ -11,6 +11,9 @@ import { type AdapterInput, type AdapterResult, classifyError } from "./types";
 /** 已创建的 transporter（key = 渠道指纹） */
 const transportCache = new Map<string, Transporter>();
 
+/** 单封发送超时：与 HTTP 渠道默认口径一致，避免 SMTP 卡住整个投递批次 */
+const EMAIL_SEND_TIMEOUT_MS = 10_000;
+
 /** 渠道配置指纹：任一凭据或主机变化都视为不同通道 */
 function fingerprint(input: AdapterInput): string {
 	const config = input.channel.config as EmailChannelConfig;
@@ -83,14 +86,34 @@ export async function sendEmail(input: AdapterInput): Promise<AdapterResult> {
 			to: input.recipient.address,
 			subject: input.title ?? "",
 			html: input.format === "html" ? input.content : textToHtml(input.content),
+			signal: AbortSignal.timeout(EMAIL_SEND_TIMEOUT_MS),
 		});
-		return { ok: true, responseBody: info.messageId };
+		// 优先记 SMTP 服务端返回的消息 ID（服务商侧据此排查），无则回退本地生成值
+		return { ok: true, responseBody: info.serverMessageId ?? info.messageId };
 	} catch (err) {
 		const classified = classifyError(err);
-		// SMTP 认证失败与网络错误的重试策略不同：认证错重试只会再错一次
-		if (/invalid login|authentication|535|534/i.test(classified.error ?? "")) {
+		// nodemailer 10.2 起为 SMTP 错误标记 permanent（对应 RFC 5321 的 5yz 永久失败）：
+		// 凭据错与「收件人不存在 / 被策略拒收」重试都只会再错一次，一律判终态
+		if (isPermanent(err)) {
+			return {
+				...classified,
+				errorKind: isAuthFailure(classified.error) ? "auth" : "config",
+			};
+		}
+		// 认证失败与网络错误的重试策略不同：认证错重试只会再错一次（旧版本无 permanent 标记，正则兜底）
+		if (isAuthFailure(classified.error)) {
 			return { ...classified, errorKind: "auth" };
 		}
 		return classified;
 	}
+}
+
+/** SMTP 永久失败标记（nodemailer 10.2+） */
+function isPermanent(err: unknown): boolean {
+	return (err as { permanent?: boolean }).permanent === true;
+}
+
+/** 认证失败判定：优先信赖 SMTP 应答码，缺失时回退关键词 */
+function isAuthFailure(message: string | undefined): boolean {
+	return /invalid login|authentication|535|534/i.test(message ?? "");
 }

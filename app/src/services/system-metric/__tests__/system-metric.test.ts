@@ -152,7 +152,7 @@ beforeEach(() => {
 	mockHttp.total.mockReturnValue(1000);
 	mockSf.total.mockReturnValue(200);
 	mockSf.value.mockReturnValue(4);
-	mockDb.execute.mockResolvedValue({ rows: [] });
+	mockDb.execute.mockResolvedValue([]);
 });
 
 describe("system-metric.store", () => {
@@ -225,26 +225,24 @@ describe("system-metric.store", () => {
 
 describe("system-metric.db-size", () => {
 	it("读取数据库总大小（bigint 字符串转数字）", async () => {
-		mockDb.execute.mockResolvedValue({ rows: [{ size: "2048" }] });
+		mockDb.execute.mockResolvedValue([{ size: "2048" }]);
 		expect(await getDatabaseTotalBytes()).toBe(2048);
 	});
 
 	it("数据库查询无结果时返回 0", async () => {
-		mockDb.execute.mockResolvedValue({ rows: [] });
+		mockDb.execute.mockResolvedValue([]);
 		expect(await getDatabaseTotalBytes()).toBe(0);
 	});
 
 	it("映射各表占用字段", async () => {
-		mockDb.execute.mockResolvedValue({
-			rows: [
-				{
-					table_name: "news",
-					table_bytes: "100",
-					index_bytes: "20",
-					total_bytes: "120",
-				},
-			],
-		});
+		mockDb.execute.mockResolvedValue([
+			{
+				table_name: "news",
+				table_bytes: "100",
+				index_bytes: "20",
+				total_bytes: "120",
+			},
+		]);
 		expect(await getTableSizes()).toEqual([
 			{ tableName: "news", tableBytes: 100, indexBytes: 20, totalBytes: 120 },
 		]);
@@ -360,17 +358,15 @@ describe("system-metric.inspect", () => {
 	it("聚合数据库库总量与各表", async () => {
 		// Promise.all 依次触发：库总量查询 → 各表查询
 		mockDb.execute
-			.mockResolvedValueOnce({ rows: [{ size: "4096" }] })
-			.mockResolvedValueOnce({
-				rows: [
-					{
-						table_name: "news",
-						table_bytes: "10",
-						index_bytes: "2",
-						total_bytes: "12",
-					},
-				],
-			});
+			.mockResolvedValueOnce([{ size: "4096" }])
+			.mockResolvedValueOnce([
+				{
+					table_name: "news",
+					table_bytes: "10",
+					index_bytes: "2",
+					total_bytes: "12",
+				},
+			]);
 
 		const sizes = await getDatabaseSizes(true);
 		expect(sizes.databaseBytes).toBe(4096);
@@ -391,7 +387,7 @@ describe("system-metric.server", () => {
 	});
 
 	it("数据库中无结果时库总量按 0 计", async () => {
-		mockDb.execute.mockResolvedValue({ rows: [] });
+		mockDb.execute.mockResolvedValue([]);
 		await sampleSystemMetric();
 		const overview = await getSystemOverview();
 		expect(overview.lastSample?.dbTotalBytes).toBe(0);

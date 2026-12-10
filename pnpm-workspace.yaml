@@ -5,12 +5,12 @@ packages:
 # 跨包共用的依赖版本单一事实来源：各包以 "catalog:" 引用，避免同一依赖在多处声明后版本漂移
 catalog:
   "@ant-design/icons": "^6.3.4"
-  "@easyx/editor": "^2.0.0"
-  "@tanstack/react-router": "^1.170.44"
-  antd: "^6.6.6"
+  "@easyx/editor": "^2.1.0"
+  "@tanstack/react-router": "^1.171.0"
+  antd: "^6.7.3"
   dayjs: "^1.11.23"
-  i18next: "^26.4.5"
-  monaco-editor: "^0.57.0"
+  i18next: "^27.2.11"
+  monaco-editor: "^0.58.0"
   react: "^19.3.1"
   react-dom: "^19.3.1"
 
@@ -20,28 +20,27 @@ allowBuilds:
   esbuild: true
 
 minimumReleaseAgeExclude:
-  - '@tanstack/ai@0.52.2'
-  - '@easyx/editor@1.1.1 || 1.1.2 || 2.0.0'
+  - '@easyx/editor@1.1.1 || 1.1.2 || 2.1.0'
   - '@easyx/ai-rich-editor@0.1.0 || 2.0.0'
   - '@easyx/image-toolkit@0.1.0 || 1.0.0'
   - '@easyx/tiptap-table-plus@1.0.1'
-  - '@tanstack/react-start-rsc@0.1.63'
-  - '@tanstack/react-start-server@1.167.50'
-  - '@tanstack/react-start@1.169.2'
-  - '@tanstack/router-generator@1.167.44'
-  - '@tanstack/router-plugin@1.168.46'
-  - '@tanstack/router-utils@1.162.4'
-  - '@tanstack/start-plugin-core@1.171.53'
-  - '@tanstack/start-server-core@1.169.43'
-  - '@playwright/test@1.64.1'
-  - i18next@26.4.5
-  - lucide-react@1.57.0
-  - playwright-core@1.64.1
-  - playwright@1.64.1
+  - '@tanstack/react-start-rsc@0.1.70'
+  - '@tanstack/react-start-server@1.167.53'
+  - '@tanstack/react-start@1.170.1'
+  - '@tanstack/router-generator@1.169.1'
+  - '@tanstack/router-plugin@1.170.1'
+  - '@tanstack/router-utils@1.163.0'
+  - '@tanstack/start-plugin-core@1.173.1'
+  - '@tanstack/start-server-core@1.169.46'
+  - '@playwright/test@1.65.2'
+  - i18next@27.2.11
+  - lucide-react@1.88.0
+  - playwright-core@1.65.2
+  - playwright@1.65.2
   - react-dom@19.3.1
   - react@19.3.1
-  - openai@7.34.0
-  - dotenv@18.0.8
+  - openai@7.71.0
+  - dotenv@18.0.10
 
 onlyBuiltDependencies:
   - esbuild
@@ -49,5 +48,10 @@ onlyBuiltDependencies:
 
 # 外部包 @easyx/ai-rich-editor 自身钉了 @tanstack/ai-react ^0.23，
 # 与宿主统一到同一版本才能保持 AI 栈单实例（其用到的 useChat / createChatHook / ./ui / partsComponents 在 0.30 均保留）
+# 注：ai-react 1.x 起 ChatClient 强制要求 threadId，而该包内部 useChat 未传，故暂不能升级到 1.x
 overrides:
   '@easyx/ai-rich-editor>@tanstack/ai-react': ^0.30.4
+  # antd 声明 @ant-design/cssinjs ~2.1.2，而 @ant-design/cssinjs-utils 声明 ^2.1.2：
+  # 不锁定会解析出 2.1.2 与 2.2.0 两份实例，StyleProvider 的 layer 上下文随实例分裂，
+  # 导致 antd 部分样式退回非分层样式表（优先级高于所有 @layer）。2.1.2 是唯一同时满足两处声明区间的版本
+  '@ant-design/cssinjs': 2.1.2

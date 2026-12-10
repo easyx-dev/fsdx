@@ -229,7 +229,7 @@ export async function send(input: SendInput): Promise<SendResult> {
 	let policyTemplateCode: string | undefined;
 	if (input.channelCode) {
 		const channel = byCode.get(input.channelCode);
-		if (!channel || !channel.enabled) {
+		if (!channel?.enabled) {
 			logger.warn(
 				{ channelCode: input.channelCode, scene: input.scene },
 				"指定渠道不可用，投递跳过",
@@ -245,7 +245,7 @@ export async function send(input: SendInput): Promise<SendResult> {
 		stages = [{ channels: [channel], label: "指定渠道" }];
 	} else {
 		const policy = await getPolicyByCode(input.scene);
-		if (!policy || !policy.enabled) {
+		if (!policy?.enabled) {
 			logger.warn({ scene: input.scene }, "推送场景不存在或已停用，投递跳过");
 			return {
 				batchId,
@@ -482,7 +482,7 @@ export async function retryDueDeliveries(
 		const channel = row.channelId
 			? await getChannelById(row.channelId)
 			: await getChannelBySnapshotCode(row.channelSnapshot.code);
-		if (!channel || !channel.enabled) {
+		if (!channel?.enabled) {
 			await db
 				.update(pushDelivery)
 				.set({

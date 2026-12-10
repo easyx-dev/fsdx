@@ -12,6 +12,8 @@ export function getLogDir(): string {
 
 /** 日志条目 */
 export interface LogEntry {
+	/** 条目标识（`<日期>.log:<行号>`）：同一毫秒同内容的重复行也能区分，供列表稳定 key 使用 */
+	id?: string;
 	timestamp: string;
 	level: string;
 	message: string;
@@ -102,7 +104,7 @@ export async function queryLogs(query: LogQuery = {}): Promise<LogQueryResult> {
 
 	for (const file of logFiles) {
 		const lines = await readLogLines(resolve(getLogDir(), file));
-		for (const line of lines) {
+		for (const [i, line] of lines.entries()) {
 			let entry = parseLogLine(line);
 			if (!entry) {
 				entry = {
@@ -118,7 +120,8 @@ export async function queryLogs(query: LogQuery = {}): Promise<LogQueryResult> {
 			) {
 				continue;
 			}
-			allEntries.push(entry);
+			// id 在筛选之后附加：否则关键词搜索会命中标识本身（如搜 "log" 命中所有行）
+			allEntries.push({ ...entry, id: `${file}:${i + 1}` });
 		}
 	}
 
