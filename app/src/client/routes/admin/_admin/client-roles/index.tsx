@@ -2,13 +2,14 @@
  * 客户端角色管理页面：CRUD + 权限分配
  * 列表骨架 / 查询状态 / 分页排序统一走 AdminListPage + useListQuery
  */
+
 import { PlusOutlined } from "@ant-design/icons";
 import { message } from "@fsdx/ui-spa/antd-static";
 import { ProTable, withDisabledReason } from "@fsdx/ui-spa/table";
 import { createFileRoute } from "@tanstack/react-router";
-import { Button, Form, Input } from "antd";
+import { Button, Form, Input, Select, TreeSelect } from "antd";
 import type { ChangeEvent } from "react";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
 	AdminFilters,
 	AdminFormModal,
@@ -17,6 +18,11 @@ import {
 	PermissionSelector,
 	useAdminAuth,
 } from "#/client/components/admin";
+import {
+	flattenDeptNames,
+	toTreeSelectData,
+} from "#/client/components/admin/org-tree.model";
+import type { DataScopeKind } from "#/db/schema";
 import { ADMIN_PERMISSIONS } from "#/permissions/admin-permissions";
 import { CLIENT_PERMISSIONS_BY_GROUP } from "#/permissions/client-permissions";
 import type { ClientRoleRecord } from "#/services/client-role/client-role.server";
@@ -25,10 +31,12 @@ import { useListQuery } from "#/utils/use-list-query";
 import {
 	createClientRoleSFn,
 	deleteClientRoleSFn,
+	getClientDeptOptionsSFn,
 	getClientRolesSFn,
 	updateClientRoleSFn,
 } from "./-mods/client-roles.functions";
 import { clientRoleColumns } from "./-mods/clientRoleColumns";
+import { DATA_SCOPE_OPTIONS } from "./-mods/data-scope.constants";
 
 const NO_CREATE_PERMISSION = "无「创建客户端角色」权限";
 
@@ -37,19 +45,48 @@ interface ClientRoleFilters {
 	keyword?: string;
 }
 
+/** 表单值：数据范围是嵌套对象，与角色 schema 对齐 */
+interface ClientRoleFormValues {
+	name: string;
+	slug: string;
+	description?: string;
+	permissions: string[];
+	dataScope: {
+		scope: DataScopeKind;
+		deptIds?: string[];
+	};
+}
+
 export const Route = createFileRoute("/admin/_admin/client-roles/")({
 	component: ClientRolesPage,
-	loader: async () => getClientRolesSFn({ data: {} }),
+	loader: async () => {
+		const [list, deptOptions] = await Promise.all([
+			getClientRolesSFn({ data: {} }),
+			getClientDeptOptionsSFn(),
+		]);
+		return { list, deptOptions };
+	},
 });
 
 function ClientRolesPage() {
-	const initialData = Route.useLoaderData();
+	const initial = Route.useLoaderData();
+	const initialData = initial.list;
+	const [deptOptions] = useState(initial.deptOptions);
+	const deptSelectData = useMemo(
+		() => toTreeSelectData(deptOptions),
+		[deptOptions],
+	);
+	const deptNameMap = useMemo(
+		() => flattenDeptNames(deptOptions),
+		[deptOptions],
+	);
 	const { hasPermission } = useAdminAuth();
 	const [keyword, setKeyword] = useState("");
 	const [modalOpen, setModalOpen] = useState(false);
 	const [editingRole, setEditingRole] = useState<ClientRoleRecord | null>(null);
 	const [saving, setSaving] = useState(false);
-	const [form] = Form.useForm();
+	const [form] = Form.useForm<ClientRoleFormValues>();
+	const dataScopeKind = Form.useWatch(["dataScope", "scope"], form);
 
 	const list = useListQuery<ClientRoleRecord, ClientRoleFilters>({
 		initial: initialData,
@@ -89,7 +126,10 @@ function ClientRolesPage() {
 	const handleCreate = () => {
 		setEditingRole(null);
 		form.resetFields();
-		form.setFieldsValue({ permissions: [] });
+		form.setFieldsValue({
+			permissions: [],
+			dataScope: { scope: "all", deptIds: [] },
+		});
 		setModalOpen(true);
 	};
 
@@ -100,6 +140,10 @@ function ClientRolesPage() {
 			slug: record.slug,
 			description: record.description ?? "",
 			permissions: record.permissions ?? [],
+			dataScope: {
+				scope: record.dataScope?.scope ?? "all",
+				deptIds: [...(record.dataScope?.deptIds ?? [])],
+			},
 		});
 		setModalOpen(true);
 	};
@@ -107,14 +151,21 @@ function ClientRolesPage() {
 	const handleSubmit = async () => {
 		try {
 			const values = await form.validateFields();
+			// 非「指定部门」时丢弃残留的 deptIds，避免配置里留下无关引用
+			const dataScope =
+				values.dataScope.scope === "custom_depts"
+					? values.dataScope
+					: { scope: values.dataScope.scope };
 			setSaving(true);
 			if (editingRole) {
 				await callSfn(
-					updateClientRoleSFn({ data: { id: editingRole.id, ...values } }),
+					updateClientRoleSFn({
+						data: { id: editingRole.id, ...values, dataScope },
+					}),
 				);
 				message.success("角色已更新");
 			} else {
-				await callSfn(createClientRoleSFn({ data: values }));
+				await callSfn(createClientRoleSFn({ data: { ...values, dataScope } }));
 				message.success("角色已创建");
 			}
 			setModalOpen(false);
@@ -142,6 +193,7 @@ function ClientRolesPage() {
 		onEdit: handleEdit,
 		onDelete: handleDelete,
 		permissions: { edit: permissions.edit, delete: permissions.delete },
+		deptNameMap,
 	});
 
 	return (
@@ -216,6 +268,31 @@ function ClientRolesPage() {
 					<Form.Item name="permissions" label="权限分配">
 						<PermissionSelector groups={CLIENT_PERMISSIONS_BY_GROUP} />
 					</Form.Item>
+					<Form.Item
+						name={["dataScope", "scope"]}
+						label="数据范围"
+						extra="角色的默认行级范围；表单级配置会覆盖它，「全部数据」表示不限制"
+						rules={[{ required: true, message: "请选择数据范围" }]}
+					>
+						<Select options={DATA_SCOPE_OPTIONS} />
+					</Form.Item>
+					{dataScopeKind === "custom_depts" && (
+						<Form.Item
+							name={["dataScope", "deptIds"]}
+							label="指定部门"
+							extra="提交人主部门命中任一部门即可见"
+							rules={[{ required: true, message: "请选择至少一个部门" }]}
+						>
+							<TreeSelect
+								multiple
+								allowClear
+								treeDefaultExpandAll
+								placeholder="按组织选择部门（可多选）"
+								treeData={deptSelectData}
+								showCheckedStrategy={TreeSelect.SHOW_ALL}
+							/>
+						</Form.Item>
+					)}
 				</Form>
 			</AdminFormModal>
 		</AdminListPage>

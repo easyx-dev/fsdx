@@ -4,8 +4,16 @@
 export { adminRole } from "./admin-role";
 export { adminUser } from "./admin-user";
 export { captchaCode } from "./captcha-code";
-export { clientRole } from "./client-role";
+export { clientDept } from "./client-dept";
+export { clientOrg } from "./client-org";
+export {
+	clientRole,
+	DATA_SCOPE_KINDS,
+	type DataScopeKind,
+	type DataScopeRule,
+} from "./client-role";
 export { clientUser } from "./client-user";
+export { clientUserDept } from "./client-user-dept";
 export { dict, dictItem } from "./dict";
 export {
 	externalCall,

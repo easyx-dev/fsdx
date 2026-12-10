@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	clientRoleCreateSchema,
+	clientRoleDataScopeSchema,
 	clientRoleListSchema,
 	clientRoleUpdateSchema,
 	idSchema,
@@ -31,6 +32,38 @@ describe("clientRoleListSchema", () => {
 		if (result.success) {
 			expect(result.data.pageSize).toBe(50);
 		}
+	});
+});
+
+describe("clientRoleDataScopeSchema", () => {
+	it("合法范围通过校验", () => {
+		expect(clientRoleDataScopeSchema.safeParse({ scope: "dept" }).success).toBe(
+			true,
+		);
+	});
+
+	it("指定部门未给部门时拒绝（避免空集合 fail-closed 误配）", () => {
+		expect(
+			clientRoleDataScopeSchema.safeParse({
+				scope: "custom_depts",
+				deptIds: [],
+			}).success,
+		).toBe(false);
+	});
+
+	it("指定部门带合法部门 id 通过", () => {
+		expect(
+			clientRoleDataScopeSchema.safeParse({
+				scope: "custom_depts",
+				deptIds: ["3f2c1d0e-1111-4222-8333-444455556666"],
+			}).success,
+		).toBe(true);
+	});
+
+	it("非法 scope 拒绝", () => {
+		expect(
+			clientRoleDataScopeSchema.safeParse({ scope: "unknown" }).success,
+		).toBe(false);
 	});
 });
 

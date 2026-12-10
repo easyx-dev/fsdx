@@ -65,6 +65,16 @@ export const NAV_GROUPS: NavGroup[] = [
 			{ key: "/admin/users/admins", label: "管理员", icon: IdcardOutlined },
 			{ key: "/admin/users/clients", label: "客户端用户", icon: TeamOutlined },
 			{
+				key: "/admin/client-orgs",
+				label: "客户端组织",
+				icon: ApartmentOutlined,
+			},
+			{
+				key: "/admin/client-depts",
+				label: "客户端部门",
+				icon: PartitionOutlined,
+			},
+			{
 				key: "/admin/admin-roles",
 				label: "管理端角色",
 				icon: AppstoreOutlined,

@@ -217,7 +217,7 @@ stateDiagram-v2
 | `/admin/external-calls/export` | CSV 导出（与列表同套筛选，上限 1 万行） |
 | `/admin/demo/external-call` | Demo 调试台（§9） |
 
-列宽（预算 1359）：时间 165 + 状态 100 + 外部系统 130 + 操作 160 + 尝试 80 + 耗时 100 + 错误归因 110 + 错误信息 **340（弹性）** + 操作列 `actionsWidth("详情","重试")` 170 = **1355**。
+列宽（预算 1439）：时间 165 + 状态 100 + 外部系统 130 + 操作 160 + 尝试 80 + 耗时 100 + 错误归因 110 + 错误信息 **340（弹性）** + 操作列 `actionsWidth("详情","重试")` 170 = **1355**。
 
 权限码：`external-call:view` / `external-call:retry` / `external-call:export` / `external-call:config`。重试与档案变更均落 `logCrud` 审计。
 

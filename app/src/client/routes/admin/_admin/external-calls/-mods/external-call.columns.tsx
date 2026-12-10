@@ -50,7 +50,7 @@ function retryBlockedReason(record: ExternalCallRecord): string | undefined {
 
 /**
  * 调用记录列：时间 / 状态 / 外部系统 / 操作 / 尝试 / 耗时 / 错误归因 / 错误信息 / 操作
- * Σ = 165 + 100 + 130 + 160 + 80 + 100 + 110 + 340 + 170 = 1355（预算 1359）
+ * Σ = 165 + 100 + 130 + 160 + 80 + 100 + 110 + 340 + 170 = 1355（预算 1439）
  */
 export function externalCallColumns(
 	options: ExternalCallColumnsOptions,

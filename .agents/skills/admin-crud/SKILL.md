@@ -671,7 +671,7 @@ export function ProductForm({
 
 创建 `src/client/routes/admin/_admin/<module-name>/-mods/<moduleName>Columns.tsx`。列定义独立成工厂：通用态（排序权重 / 上架状态）在单元格内联编辑，操作列用 `TableOperate`。
 
-**列宽规则**（详见 [admin-design skill §3](../admin-design/SKILL.md)）：每列显式 `width` + **恰好一列 `elastic: true`**（默认操作列）+ `Σ列宽 ≤ 预算`（参考视口 1600：全宽 1359）。档位列引 `COLUMN_WIDTH.*`，操作列用 `actionsWidth(...)` 按文案实算，其余按「最长文案宽 + 32」并注释依据；`scroll.x` 由 ProTable 推导，**页面不写**。列工厂建好后登记进 `app/src/client/routes/admin/_admin/__tests__/column-budget.test.ts` 的 CASES，即纳入 CI 守门。
+**列宽规则**（详见 [admin-design skill §3](../admin-design/SKILL.md)）：每列显式 `width` + **恰好一列 `elastic: true`**（默认操作列）+ `Σ列宽 ≤ 预算`（参考视口 1680：全宽 1439）。档位列引 `COLUMN_WIDTH.*`，操作列用 `actionsWidth(...)` 按文案实算，其余按「最长文案宽 + 32」并注释依据；`scroll.x` 由 ProTable 推导，**页面不写**。列工厂建好后登记进 `app/src/client/routes/admin/_admin/__tests__/column-budget.test.ts` 的 CASES，即纳入 CI 守门。
 
 ```tsx
 /**
@@ -997,7 +997,7 @@ function ProductListPage() {
 - 筛选变更走 `list.applyFilters(...)`（自动回第 1 页）；增删改 / 内联更新后走 `list.reload()`
 - 主操作放 `AdminListPage` 的 `extra`，筛选控件放 `filters`（页头三段式，无独立筛选行），页面无手写 `AdminPageContent` 间距结构
 - 操作列用 `TableOperate` 容器组件（`Edit` / `Delete` / `Link` / `Custom`），无权限传 `disabled` + `disabledReason`
-- 列宽合计 ≤ 预算（1359）且 1600 视口下无横向滚动；长文本列宽 ≥ 340 且必须 `ellipsis`，余宽归弹性列
+- 列宽合计 ≤ 预算（1439）且 1680 视口下无横向滚动；长文本列宽 ≥ 340 且必须 `ellipsis`，余宽归弹性列
 
 ### 新建 / 编辑：列表页内抽屉
 

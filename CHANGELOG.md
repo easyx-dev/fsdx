@@ -6,6 +6,16 @@
 
 ### Features
 
+- **客户端组织与部门模块（[infra]）**：为客户端用户补齐「组织 → 部门 → 归属」三级维度，管理端新增 `/admin/client-orgs` 一页维护组织架构并按组织看人调人；与 RBAC 正交——权限管「能做什么」，组织归属管「属于谁」。
+  - **三级模型**：`client_org`（扁平，`code` 未删除行内唯一）→ `client_dept`（必属某组织，`parent_id` 自引用成树，`(org_id, code)` 组织内唯一，同级重名由服务层校验）→ `client_user_dept`（关联表，`(user_id, dept_id)` 唯一 + `(user_id) WHERE is_primary` 部分唯一索引，DB 层保证每人最多一个主部门）。
+  - **物化路径**：`client_dept.path` 为 `/祖先id/…/自身id/`，前缀匹配即子树（无需递归 CTE）、段数即层级（不存冗余 `level`）、拖动换父只重算自身与后代路径（同事务）；拒绝移入自身 / 后代与跨组织移动（跨组织会让「用户所属组织」失去唯一含义）。
+  - **组织归属不落冗余列**：用户组织恒由主部门推导，列表批量解析、筛选经子查询命中关联表，无双写无漂移；同一次归属的部门必须同组织，主部门必须属于该部门集合，且主部门标记「先清后置」以避免部分唯一索引冲突。
+  - **部门归属可选**：本期不强制「用户必须有部门」（关联表可空，组织列渲染 `—`）；注销用户时一并物理清理归属行，避免部门删除被残留引用拦死。
+  - **管理端三处界面（职责分离）**：`/admin/client-orgs` 组织标准列表页 CRUD（编码 / 名称 / 部门数 / 成员数 / 说明 / 操作，组织数量少故不分页）；`/admin/client-depts` 部门树管理页（左栏组织→部门树，宽 280 且分隔条可拖拽 / 键盘调整，拖拽换序 / 换父且落点由纯函数 `resolveOrgTreeDrop` 解析并单测覆盖；右栏节点详情含常显的新建下级 / 编辑 / 删除 / 管理成员，成员归属在「管理成员」抽屉内批量调整）；`/admin/users/clients` 以组织架构树作左侧筛选（「全部」为树的虚拟根节点，组织挂其下；选中部门可含下级），左栏宽 280 且可拖拽，右栏为用户表。
+  - **客户端用户页**：组织架构树替代原先的组织 / 部门下拉筛选（树选中即筛选，「全部」为默认），列表保留部门（主部门 + `N`）与「最后登录」列，邮箱 / 组织 / 邮箱验证 / 角色按「详情性内容 → 行展开」收进行展开；表单内多选部门并指定主部门，编辑其他字段时未显式改主部门则保留原主部门，避免静默漂移。
+  - **权限与审计**：新增管理端权限码 `client-org:view|create|edit|delete`（语义含「查看组织架构与部门成员」）；组织 / 部门变更、移动与成员归属调整全部落 `logCrud` 审计。可被衍生项目吸收
+  - **列宽预算档位调整（[infra]）**：`TABLE_BUDGET.full` 的参考视口由 1600 抬到 1680（可用宽 1359 → 1439，双栏 1237 / 1217），使客户端用户表能同时容纳组织、部门与最后登录列；AGENTS / admin-design skill / 清单 / docs 的口径同步更新。代价是 1600 及以下视口该表内横向滚动——沿用「宁可窄屏滚动，也不牺牲大屏信息完整度」的既定取舍。可被衍生项目吸收
+
 - **外部调用可观测服务重做：链路级记录 + 单步重试 + 可视化（[infra]）**：把原先只有「pino 日志 + 两个指标」的 `logExternalRequest`（默认 `LOG_LEVEL=info` 下成功调用被过滤，等于成功不可查）替换为完整可观测域——四张表（`external_target` 档案 / `external_trace` 链路 / `external_call` 步骤 / `external_call_attempt` 每次尝试）串起「一次业务动作 → 链内步骤 → 每次真正发出」，管理端可看瀑布图、能对失败的那一步单独重试。
   - **概念分层**：`external_target` 是策略档案（超时 / 最大尝试 / 可重试归因 / 采集级别 / 失败告警 / 出站头注入），**不是日志**；`trace → call → attempt` 三层日志表只增不改、不软删、90 天硬删。`external_call.last_error` 只留最后一次失败原因，失败时序与「谁点的重试」由 attempt 独立承载。
   - **采集三入口**：新增 `externalFetch()`（自带观测的出站 HTTP 客户端，新调用优先用）、`runExternalCall()`（包裹任意异步体）、`startTrace()` + `scope.call/skip/run/finish`（多步业务动作）；链上下文经独立 AsyncLocalStorage 隐式携带，`recordExternalCall()` 的事后记录也会自动挂进当前链并各自编号为步骤。`transport` 可注入，Demo 与单测因此零网络、零端口依赖。
@@ -90,6 +100,12 @@
 - **RichEditor 支持自定义表格右键菜单的层级与挂载点（[infra]）**：`@easyx/editor` 2.1.0 新增 `EditorOptions.zIndex` / `appendTo`（表格右键菜单的 z-index 基准与挂载容器）。`RichEditor` 透出 `menuZIndex` / `menuAppendTo`（类型从 `EditorOptions["appendTo"]` 派生，不直接依赖其内部传递包），并去掉容器上原先写死的 `style={{ zIndex: 100 }}` —— 该魔数与编辑器内置默认值重复，且容器自身层级并不决定菜单层级。默认行为不变（菜单仍挂编辑器容器内，在 antd Drawer 中不被遮住）；需要盖住弹层时传 `menuAppendTo: () => document.body` 与更高的 `menuZIndex`。
 
 ### Infrastructure
+
+- **客户端认证域补齐行级数据范围与人员汇报线（[infra]）**：把与业务无关、却被业务数据权限与审批人解析依赖的两项通用能力放回基座，并同步补齐变更钩子。
+  - `client_role.data_scope`（jsonb）承载角色默认行级范围，取值与类型在基座本地定义（`DATA_SCOPE_KINDS` / `DataScopeKind` / `DataScopeRule`：全部 / 本部门 / 本部门及下级 / 本人 / 指定部门），基座只定义取值与存储形态、不含任何判定实现；`custom_depts` 时校验部门存在。管理端「客户端角色」新增数据范围下拉与列表列（指定部门悬停展开名称）。
+  - `client_user.leader_user_id`（自引用外键 + 索引）承载人员汇报线，与 `client_dept.leader_user_id`（部门负责人）是两回事；用户表单可维护，注销用户时清空下属指向，并新增 `getClientUserLeaderIds()` / `listClientUsersByRoleIds()` 两个批量查询供宿主解析「上级」「角色成员」。
+  - **补齐三处变更钩子**：`setClientRoleHooks`（`onRoleDataScopeChanged` / `onRoleDeleted`）与 `setClientUserHooks`（`onUserAccessChanged`）与既有 `setClientDeptHooks` 对齐——认证域变更后由宿主失效各自的派生缓存、清理残留引用，认证域本身不反向依赖任何业务模块。
+  - 客户端用户创建/更新新增登录标识唯一性预检与唯一约束冲突文案翻译（命中的是已注销账号时明确说明），避免裸 SQL 错误直抛管理端。可被衍生项目吸收
 
 - **客户端层独立成 `client/`，其余目录平铺 `src/` 根 + 构建期边界保护（[infra]）**：客户端相关代码收敛为唯一独立目录 `client/`（routes + sfn + components + track + theme/styles/assets），服务端与共享代码平铺在 `src/` 根（`services/`、`shared-services/`、`db/`、`middleware/`、`bootstrap.ts`、`utils/`、`constants/`、`types/`、`permissions/`、`validators/`、`i18n/`、`push/`、`test-utils/`）；`router.tsx` / `start.ts` / `server.ts` / `routeTree.gen.ts` 属框架约定位置的装配层，留在 `src/` 根。可被衍生项目吸收
   - **构建期硬隔离**：`vite.config.ts` 的 `importProtection.client.specifiers` 逐条列举服务端专属目录（`#/services/**`、`#/shared-services/**`、`#/db`、`#/db/**`、`#/middleware/**`、`#/bootstrap`）且 `behavior: "error"`——客户端层直接引用服务端代码即**构建失败**；共享物（`#/utils`、`#/constants`、`#/types` 等）不在清单内，客户端层可正常引用。`start.ts`（同构装配入口）与 `*.functions.ts`（handler 由 `createServerFn` 编译时拆入服务端 chunk）经 `ignoreImporters` 豁免。实测客户端产物不含 `drizzle-orm` / `bcryptjs` / `opentype` / `pg-pool`，且注入违规引用时构建如期失败。
@@ -305,6 +321,8 @@
 - **antd 6.7 弃用清理：`rowKey` 不再用索引（[infra]）**：升级后控制台出现 `rowKey` 函数第二参 `index` 的弃用警告（运行日志列表与 `AnalyticsRanking` 两处）。日志行本身没有唯一标识，服务端 `queryLogs` 现为每条附加 `id`（`<日期>.log:<行号>`，在关键词筛选**之后**附加——否则搜 `log` 会命中标识本身），前端以 `record.id` 作 key；排行榜按维度名作 key。验证：管理端 9 个数据页面 console 错误归零。可被衍生项目吸收
 
 ### Fix
+
+- **客户端用户 e2e 断言与页面不同步**： 的「编辑客户端用户信息」仍在主表行内断言邮箱，而邮箱列早已按「详情性内容 → 行展开」收进行展开面板（组织架构上线时收紧主表列宽），断言恒为 0——该用例在基座上是稳定失败，并因串行块连带跳过后续 2 个用例。改为按用户名定位行、展开后再断言邮箱。
 
 - **下载路由的非法路径参数校验（[infra]）**：dev 启动走查发现 `/file/r/$id`（公开访问、无鉴权）传入非 UUID 时，`readFileContent` 把路径参数直接交给 PostgreSQL 的 `uuid` 列，抛 `invalid input syntax for type uuid` → 客户端收到 500，且每次非法请求落一条 error 日志（可被用于刷日志与接口探测）。同类防御缺口在 `logs/download.$id`：`date` 未校验，`../` 可经 `resolve` 穿越读取其它目录的 `.log`（该路由有 `LOG_DOWNLOAD` 权限守卫，风险较低）。可被衍生项目吸收
   - **修复**：`fileIdSchema` 由 `z.string().min(1)` 收紧为 `z.string().uuid()`（所有走它的 SFn 一并生效，非法值在校验层被拒而非落库）；`readFileContent` 入口补 UUID 格式校验（下载路由不经 zod 层，非法直接按未找到返回）；`readLogFileContent` 入口补 `YYYY-MM-DD` 格式校验（阻断路径穿越）。

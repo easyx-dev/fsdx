@@ -6,6 +6,7 @@ import { KeyOutlined } from "@ant-design/icons";
 import {
 	actionsWidth,
 	COLUMN_WIDTH,
+	DetailGrid,
 	ImageCell,
 	StatusTag,
 	type StatusTagOption,
@@ -14,7 +15,7 @@ import {
 } from "@fsdx/ui-spa/table";
 
 import { Button } from "antd";
-import { DictTag } from "#/client/components/admin";
+import { DeptCell, DictTag } from "#/client/components/admin";
 import type { ClientUserListItem } from "#/services/client-user/client-user.server";
 import type { SortProps } from "#/utils/use-list-query";
 
@@ -43,6 +44,43 @@ interface ClientUserColumnsOptions {
 const NO_EDIT_PERMISSION = "无「编辑客户端用户」权限";
 const NO_DELETE_PERMISSION = "无「删除客户端用户」权限";
 
+/**
+ * 行展开面板：列表放不下的组织、邮箱验证与角色
+ * 双栏布局把右栏预算压到双栏实宽后，这三项按「详情性内容 → 行展开」规则搬入展开行
+ */
+export function renderClientUserDetail(record: ClientUserListItem) {
+	return (
+		<DetailGrid
+			items={[
+				{ key: "email", label: "邮箱", value: record.email },
+				{ key: "org", label: "组织", value: record.orgName },
+				{
+					key: "emailVerified",
+					label: "邮箱验证",
+					value: (
+						<StatusTag
+							value={record.emailVerified}
+							options={EMAIL_VERIFIED_OPTIONS}
+						/>
+					),
+				},
+				{
+					key: "roleNames",
+					label: "角色",
+					value:
+						record.roleNames.length > 0 ? record.roleNames.join("、") : null,
+				},
+				{
+					key: "deptNames",
+					label: "全部部门",
+					value:
+						record.deptNames.length > 0 ? record.deptNames.join("、") : null,
+				},
+			]}
+		/>
+	);
+}
+
 export function clientUserColumns(options: ClientUserColumnsOptions) {
 	const { permissions } = options;
 	return [
@@ -64,20 +102,16 @@ export function clientUserColumns(options: ClientUserColumnsOptions) {
 			ellipsis: true,
 		},
 		{
-			title: "邮箱",
-			dataIndex: "email",
-			key: "email",
+			title: "部门",
+			key: "dept",
 			width: COLUMN_WIDTH.shortText,
 			ellipsis: true,
-			...options.sortProps("email"),
-		},
-		{
-			title: "邮箱验证",
-			dataIndex: "emailVerified",
-			key: "emailVerified",
-			width: COLUMN_WIDTH.status,
-			render: (value: boolean) => (
-				<StatusTag value={value} options={EMAIL_VERIFIED_OPTIONS} />
+			render: (_: unknown, record: ClientUserListItem) => (
+				<DeptCell
+					primaryDeptName={record.primaryDeptName}
+					deptNames={record.deptNames}
+					hasPrimary={!!record.primaryDeptId}
+				/>
 			),
 		},
 		{

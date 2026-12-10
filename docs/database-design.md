@@ -23,6 +23,9 @@
 | `news` | UUID | `deleted_at` | 新闻文章，`content` 为 TipTap JSON |
 | `dict` | UUID | `deleted_at` | 字典类型（`name` + `slug`） |
 | `dict_item` | UUID | `deleted_at` | 字典条目，`dict_slug` FK → dict.slug，唯一约束 `(dict_slug, value)` |
+| `client_org` | UUID | `deleted_at` | 客户端组织（扁平），`code` 未删除行内唯一 |
+| `client_dept` | UUID | `deleted_at` | 组织内部门树，自引用 `parent_id` + 物化路径 `path`；`(org_id, code)` 未删除行内唯一 |
+| `client_user_dept` | UUID | —（关系行） | 用户与部门关联（多部门 + `is_primary` 主部门），唯一约束 `(user_id, dept_id)` |
 
 ### 系统表
 
@@ -108,6 +111,41 @@ erDiagram
         timestamp created_at
         timestamp updated_at
         timestamp deleted_at
+    }
+
+    client_org {
+        uuid id PK
+        varchar code "未删除行内唯一"
+        varchar name
+        text description
+        int sort_order
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at
+    }
+
+    client_dept {
+        uuid id PK
+        uuid org_id FK
+        varchar code "(org_id, code) 未删除行内唯一"
+        varchar name
+        uuid parent_id FK "自引用，NULL 为组织内根级"
+        varchar path "物化路径 /祖/…/自身/，支持子树前缀查询"
+        int sort_order
+        uuid leader_user_id FK "部门负责人"
+        text description
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at
+    }
+
+    client_user_dept {
+        uuid id PK
+        uuid user_id FK
+        uuid dept_id FK
+        boolean is_primary "部分唯一索引：每人最多一个主部门"
+        timestamp created_at
+        timestamp updated_at
     }
 
     message {
@@ -282,6 +320,11 @@ erDiagram
     dict ||--o{ dict_item : "dict_slug FK (CASCADE)"
     file ||--o{ news : "cover_image_id FK"
     admin_user ||--o{ news : "created_by_id / updated_by_id FK"
+    client_org ||--o{ client_dept : "org_id FK"
+    client_dept ||--o{ client_dept : "parent_id FK (自引用)"
+    client_user ||--o{ client_dept : "leader_user_id FK (部门负责人)"
+    client_user ||--o{ client_user_dept : "user_id FK"
+    client_dept ||--o{ client_user_dept : "dept_id FK"
 ```
 
 ---
@@ -322,6 +365,11 @@ erDiagram
 | `news` | `slug` | 普通唯一 |
 | `dict` | `slug` | 普通唯一 |
 | `dict_item` | `(dict_slug, value)` | 复合唯一 |
+| `client_org` | `code`（未删除行内） | 部分唯一索引 `WHERE deleted_at IS NULL` |
+| `client_dept` | `(org_id, code)`（未删除行内） | 部分唯一索引 `WHERE deleted_at IS NULL` |
+| `client_dept` | 同级 `name` 不重名 | **服务层校验**（根级 `parent_id` 为 NULL，普通唯一索引约束不到 NULL） |
+| `client_user_dept` | `(user_id, dept_id)` | 复合唯一 |
+| `client_user_dept` | 每个用户最多一个主部门 | 部分唯一索引 `(user_id) WHERE is_primary = true` |
 | `system_config` | `key` | 普通唯一 |
 | `ui_translation` | `(locale, key)` | 复合唯一 |
 | `content_translation` | `(entity_type, entity_id, field_name, locale)` | 复合唯一 |
@@ -329,12 +377,14 @@ erDiagram
 ### 软删除策略
 
 以下表使用 `deleted_at` 软删除：
-`admin_user`、`client_user`、`admin_role`、`client_role`、`message`、`news`、`dict`、`dict_item`、`file`、`system_config`
+`admin_user`、`client_user`、`admin_role`、`client_role`、`client_org`、`client_dept`、`message`、`news`、`dict`、`dict_item`、`file`、`system_config`
 
 查询时通过 `notDeleted(col)` 工具函数过滤（`isNull(deleted_at)`）。
 
 以下表不设软删除（写入后不可删除或仅逻辑删除）：
-`track_event`、`track_event_meta`、`track_property_meta`、`operation_log`、`captcha_code`、`ui_translation`、`content_translation`
+`track_event`、`track_event_meta`、`track_property_meta`、`operation_log`、`captcha_code`、`ui_translation`、`content_translation`、`client_user_dept`
+
+`client_user_dept` 为归属关系行：解除归属即物理删行（软删会与「主部门部分唯一索引」冲突），注销用户时一并清理；删除部门前由服务层校验是否仍有引用。
 
 ### 外键关系
 
