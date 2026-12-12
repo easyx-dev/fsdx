@@ -372,6 +372,12 @@ export const ADMIN_PERMISSIONS = {
 		"管理外部系统",
 		"允许新增、编辑、删除外部系统档案（超时 / 重试 / 采集 / 告警）",
 	),
+	// 开放 API 接入
+	API_CLIENT_MANAGE: definePermission(
+		"api-client:manage",
+		"应用令牌管理",
+		"允许创建、轮换、启停与删除应用令牌（app-only，等价系统管理员权限）",
+	),
 	// 翻译管理
 	TRANSLATION_VIEW: definePermission(
 		"translation:view",

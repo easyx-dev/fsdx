@@ -50,7 +50,7 @@ import type {
 
 /** 链路作用域入参 */
 export interface StartTraceInput {
-	/** 来源模块 code（push / ai / demo …） */
+	/** 来源模块 code（push / ai / open-api / demo …） */
 	source: string;
 	/** 动作名，如 push.send */
 	name?: string;
@@ -58,6 +58,10 @@ export interface StartTraceInput {
 	sourceRef?: string;
 	/** 业务上下文快照（脱敏后 ≤4KB） */
 	context?: Record<string, unknown>;
+	/** 复用上游链路身份（入站开放 API 透传 traceparent 时传入） */
+	traceKey?: string;
+	/** 上游 span-id：作为本链路第一步的父节点 */
+	parentSpanId?: string;
 }
 
 /** 调用回调拿到的上下文 */
@@ -117,7 +121,7 @@ interface TraceState {
 export async function startTrace(
 	input: StartTraceInput,
 ): Promise<ExternalTraceScope> {
-	const traceKey = newTraceKey();
+	const traceKey = input.traceKey ?? newTraceKey();
 	const state: TraceState = {
 		total: 0,
 		success: 0,
@@ -153,6 +157,7 @@ export async function startTrace(
 	const contextBase = {
 		traceId,
 		traceKey,
+		parentSpanId: input.parentSpanId,
 		source: input.source,
 		nextStep: () => {
 			const stepIndex = state.stepIndex++;
