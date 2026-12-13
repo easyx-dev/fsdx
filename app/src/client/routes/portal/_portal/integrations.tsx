@@ -7,6 +7,7 @@ import { message } from "@fsdx/ui-spa/antd-static";
 import {
 	actionsWidth,
 	COLUMN_WIDTH,
+	type ProColumnType,
 	ProTable,
 	TableOperate,
 } from "@fsdx/ui-spa/table";
@@ -160,78 +161,84 @@ function MyIntegrationsPage() {
 					dataSource={rows}
 					pagination={false}
 					locale={{ emptyText: "暂无集成，点击右上角新建" }}
-					columns={[
-						{ title: "名称", dataIndex: "name", width: 220, ellipsis: true },
-						{
-							title: "client_id",
-							dataIndex: "clientId",
-							width: 260,
-							ellipsis: true,
-							copyable: true,
-						},
-						{
-							title: "密钥前缀",
-							dataIndex: "clientSecretPrefix",
-							width: 160,
-							ellipsis: true,
-							render: (value: string) => (
-								<span className="font-mono text-[12px]">{value}…</span>
-							),
-						},
-						{
-							title: "状态",
-							dataIndex: "isEnabled",
-							width: COLUMN_WIDTH.status,
-							render: (value: boolean, row) => (
-								<Switch
-									size="small"
-									checked={value}
-									onChange={(checked) => void toggle(row, checked)}
-								/>
-							),
-						},
-						{
-							title: "最近使用",
-							dataIndex: "lastUsedAt",
-							width: COLUMN_WIDTH.time,
-							valueType: "dateTimeMinute",
-							emptyText: "—",
-						},
-						{
-							title: "操作",
-							key: "actions",
-							width: actionsWidth("查看", "轮换", "删除"),
-							elastic: true,
-							render: (_: unknown, row) => (
-								<TableOperate>
-									<TableOperate.Custom>
-										<Button
-											type="link"
-											size="small"
-											icon={<EyeOutlined />}
-											onClick={() => void reveal(row)}
-										>
-											查看
-										</Button>
-									</TableOperate.Custom>
-									<TableOperate.Custom>
-										<Popconfirm
-											title="轮换后旧密钥立即失效，确定继续？"
-											onConfirm={() => void rotate(row)}
-										>
-											<Button type="link" size="small" icon={<SyncOutlined />}>
-												轮换
-											</Button>
-										</Popconfirm>
-									</TableOperate.Custom>
-									<TableOperate.Delete
-										recordName={row.name}
-										onConfirm={() => remove(row)}
+					columns={
+						[
+							{ title: "名称", dataIndex: "name", width: 220, ellipsis: true },
+							{
+								title: "client_id",
+								dataIndex: "clientId",
+								width: 260,
+								ellipsis: true,
+								copyable: true,
+							},
+							{
+								title: "密钥前缀",
+								dataIndex: "clientSecretPrefix",
+								width: 160,
+								ellipsis: true,
+								render: (value: string) => (
+									<span className="font-mono text-[12px]">{value}…</span>
+								),
+							},
+							{
+								title: "状态",
+								dataIndex: "isEnabled",
+								width: COLUMN_WIDTH.status,
+								render: (value: boolean, row) => (
+									<Switch
+										size="small"
+										checked={value}
+										onChange={(checked) => void toggle(row, checked)}
 									/>
-								</TableOperate>
-							),
-						},
-					]}
+								),
+							},
+							{
+								title: "最近使用",
+								dataIndex: "lastUsedAt",
+								width: COLUMN_WIDTH.time,
+								valueType: "dateTimeMinute",
+								emptyText: "—",
+							},
+							{
+								title: "操作",
+								key: "actions",
+								width: actionsWidth("查看", "轮换", "删除"),
+								elastic: true,
+								render: (_: unknown, row) => (
+									<TableOperate>
+										<TableOperate.Custom>
+											<Button
+												type="link"
+												size="small"
+												icon={<EyeOutlined />}
+												onClick={() => void reveal(row)}
+											>
+												查看
+											</Button>
+										</TableOperate.Custom>
+										<TableOperate.Custom>
+											<Popconfirm
+												title="轮换后旧密钥立即失效，确定继续？"
+												onConfirm={() => void rotate(row)}
+											>
+												<Button
+													type="link"
+													size="small"
+													icon={<SyncOutlined />}
+												>
+													轮换
+												</Button>
+											</Popconfirm>
+										</TableOperate.Custom>
+										<TableOperate.Delete
+											recordName={row.name}
+											onConfirm={() => remove(row)}
+										/>
+									</TableOperate>
+								),
+							},
+						] as ProColumnType<ApiClientRow>[]
+					}
 				/>
 			</Space>
 
