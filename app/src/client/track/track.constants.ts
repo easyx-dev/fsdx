@@ -43,6 +43,7 @@ export const TRACK_PROPERTIES = {
 export const TRACK_TARGETS = {
 	navLink: "nav_link",
 	loginEntry: "login_entry",
+	portalEntry: "portal_entry",
 	messageCenter: "message_center",
 	languageToggle: "language_toggle",
 	mobileMenu: "mobile_menu",
