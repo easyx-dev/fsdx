@@ -62,7 +62,7 @@ packages/
 
 `#/*` 别名仅在 app 内生效（`#/*` → `./src/*`）。跨包引用一律使用 `@fsdx/*` subpath import。
 
-> 每个子包的导出清单、API 与宿主集成约束见各自 README：[lib](packages/lib/README.md) / [ui-ssr](packages/ui-ssr/README.md) / [ui-spa](packages/ui-spa/README.md) / [ai-chat](packages/ai-chat/README.md)，是包边界的权威文档。
+> 每个子包的导出清单、API 与宿主集成约束见各自 README：[lib](packages/lib/README.md) / [ui-ssr](packages/ui-ssr/README.md) / [ui-spa](packages/ui-spa/README.md) / [ai-chat](packages/ai-chat/README.md) / [form-engine](packages/form-engine/README.md) / [approval](packages/approval/README.md)，是包边界的权威文档。业务域的设计文档见 [approval-system](docs/approval-system.md) 与 [approval-engine](docs/approval-engine.md)。
 >
 > AI 富文本工作台（`@easyx/ai-rich-editor`）与图片处理套件（`@easyx/image-toolkit`）已抽离为独立发布的 npm 包，不在本仓库内维护，接入约束见各自包 README（npm 页）。
 

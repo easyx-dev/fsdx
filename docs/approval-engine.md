@@ -2,7 +2,7 @@
 
 > 定位：平台机制类 · 人类阅读
 > 单一事实来源：`packages/approval/src/schema/engine.ts`（推进内核）、`app/src/services/approval/approval-{engine,token}.server.ts`（服务端推进与令牌读写）
-> 引用关系：← 被 [AGENTS.md](../AGENTS.md)「表单引擎/审批」与 [approval-system](approval-system.md) 引用；→ 引用代码单一事实来源
+> 引用关系：← 被 [AGENTS.md](../AGENTS.md)「业务线模块」与 [approval-system](approval-system.md) 引用；→ 引用代码单一事实来源
 > 更新触发：令牌 / 网关 / 汇合 / 回退语义变更时
 
 规则本体见 [AGENTS.md](../AGENTS.md) 与 `.agents/skills/`，系统总览见 [approval-system](approval-system.md)。
