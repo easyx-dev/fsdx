@@ -1,0 +1,45 @@
+{
+	"name": "@fsdx/form-engine",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./schema": "./src/schema/index.ts",
+		"./ai": "./src/ai/index.ts",
+		"./antd": "./src/antd/index.ts",
+		"./designer": "./src/designer/index.ts"
+	},
+	"scripts": {
+		"check": "tsc --noEmit && biome check",
+		"test": "vitest run",
+		"format": "biome format",
+		"lint": "biome lint",
+		"lint:fix": "biome check --write"
+	},
+	"dependencies": {
+		"@dnd-kit/core": "^6.3.1",
+		"@dnd-kit/sortable": "^10.0.0",
+		"@formulajs/formulajs": "catalog:",
+		"@fsdx/ai-chat": "workspace:*",
+		"@fsdx/lib": "workspace:*",
+		"@fsdx/ui-spa": "workspace:*",
+		"dayjs": "catalog:",
+		"jsep": "catalog:",
+		"zod": "catalog:"
+	},
+	"peerDependencies": {
+		"@ant-design/icons": "catalog:",
+		"@easyx/editor": "catalog:",
+		"@tanstack/ai": "catalog:",
+		"@tanstack/ai-react": "catalog:",
+		"antd": "catalog:",
+		"react": "catalog:",
+		"react-dom": "catalog:"
+	},
+	"devDependencies": {
+		"@easyx/editor": "catalog:",
+		"@tanstack/ai": "catalog:",
+		"@tanstack/ai-react": "catalog:",
+		"@types/node": "^26.6.11"
+	}
+}
