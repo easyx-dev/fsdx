@@ -34,6 +34,7 @@ interface SeedRow {
 const SEED_EN: SeedRow[] = [
 	// common
 	{ locale: "en", key: "返回首页", value: "Back to Home" },
+	{ locale: "en", key: "查看详情", value: "View Details" },
 	{ locale: "en", key: "暂无数据", value: "No Data" },
 	{
 		locale: "en",
@@ -186,6 +187,13 @@ const SEED_EN: SeedRow[] = [
 	// header / 用户区
 	{ locale: "en", key: "消息中心", value: "Messages" },
 	{ locale: "en", key: "退出登录", value: "Log out" },
+	{ locale: "en", key: "工作台", value: "Workspace" },
+	{ locale: "en", key: "切换菜单", value: "Toggle Menu" },
+	{ locale: "en", key: "主题", value: "Theme" },
+	{ locale: "en", key: "语言", value: "Language" },
+	{ locale: "en", key: "亮色", value: "Light" },
+	{ locale: "en", key: "暗色", value: "Dark" },
+	{ locale: "en", key: "跟随系统", value: "System" },
 
 	// forgot password
 	{ locale: "en", key: "忘记密码", value: "Forgot Password" },

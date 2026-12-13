@@ -11,7 +11,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@fsdx/ui-ssr/ui";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "#/client/components/providers";
@@ -46,6 +46,30 @@ export const Route = createFileRoute("/messages")({
 
 const PAGE_SIZE = 10;
 
+/**
+ * 消息跳转链接白名单
+ *
+ * 站内只接受单个 `/` 开头的路径（排除 `//host` 协议相对链接），
+ * 外部只接受 http(s)，避免管理员随手填写的 `javascript:` 被当成可点击入口。
+ */
+function resolveMessageLink(
+	link: string | null,
+): { href: string; external: boolean } | null {
+	if (!link) return null;
+	if (link.startsWith("/") && !link.startsWith("//")) {
+		return { href: link, external: false };
+	}
+	try {
+		const url = new URL(link);
+		if (url.protocol === "http:" || url.protocol === "https:") {
+			return { href: url.toString(), external: true };
+		}
+	} catch {
+		// 非法绝对地址按无链接处理
+	}
+	return null;
+}
+
 /** 消息类型点颜色映射 */
 const CATEGORY_DOT_COLORS: Record<string, string> = {
 	system: "bg-neutral-400",
@@ -55,6 +79,7 @@ const CATEGORY_DOT_COLORS: Record<string, string> = {
 
 function MessagesPage() {
 	const { t } = useTranslation();
+	const navigate = useNavigate();
 	const initial = Route.useLoaderData();
 	const [records, setRecords] = useState<MessageRecord[]>(
 		initial.result.records,
@@ -108,6 +133,24 @@ function MessagesPage() {
 			prev.map((r) => (r.id === id ? { ...r, status: "read" } : r)),
 		);
 		await refreshUnread();
+	};
+
+	/** 点击消息：先标记已读，再按链接跳转（站内 SPA，外链新窗口） */
+	const openMessage = async (msg: MessageRecord) => {
+		if (msg.status === "unread") await handleMarkRead(msg.id);
+		const link = resolveMessageLink(msg.relatedLink);
+		if (!link) return;
+		if (link.external) {
+			window.open(link.href, "_blank", "noopener,noreferrer");
+			return;
+		}
+		const url = new URL(link.href, window.location.origin);
+		const search = Object.fromEntries(url.searchParams.entries());
+		await navigate({
+			to: url.pathname,
+			search,
+			hash: url.hash || undefined,
+		} as never);
 	};
 
 	const handleMarkAllRead = async () => {
@@ -173,6 +216,7 @@ function MessagesPage() {
 			{/* 消息列表 */}
 			<div className="space-y-3">
 				{records.map((msg) => {
+					const link = resolveMessageLink(msg.relatedLink);
 					return (
 						<Card
 							key={msg.id}
@@ -180,13 +224,34 @@ function MessagesPage() {
 						>
 							<CardHeader className="pb-2">
 								<div className="flex items-center justify-between gap-3">
-									<CardTitle className="flex items-center gap-2 text-base">
+									<CardTitle className="flex min-w-0 items-center gap-2 text-base">
 										{msg.status === "unread" && (
 											<span
 												className={`h-2 w-2 shrink-0 rounded-full ${CATEGORY_DOT_COLORS[msg.category] ?? "bg-neutral-400"}`}
 											/>
 										)}
-										<span className="truncate">{msg.title}</span>
+										{link ? (
+											<a
+												href={link.href}
+												target={link.external ? "_blank" : undefined}
+												rel={link.external ? "noopener noreferrer" : undefined}
+												className="truncate underline-offset-4 hover:text-primary hover:underline"
+												onClick={(event) => {
+													if (link.external) {
+														if (msg.status === "unread") {
+															void handleMarkRead(msg.id);
+														}
+														return;
+													}
+													event.preventDefault();
+													void openMessage(msg);
+												}}
+											>
+												{msg.title}
+											</a>
+										) : (
+											<span className="truncate">{msg.title}</span>
+										)}
 									</CardTitle>
 									<Badge variant="secondary" className="shrink-0 text-xs">
 										{MESSAGE_CATEGORY_LABELS[msg.category] ?? msg.category}
@@ -204,6 +269,15 @@ function MessagesPage() {
 										{new Date(msg.createdAt).toLocaleString("zh-CN")}
 									</time>
 									<div className="flex items-center gap-2">
+										{link && (
+											<Button
+												variant="ghost"
+												size="sm"
+												onClick={() => void openMessage(msg)}
+											>
+												{t("查看详情")}
+											</Button>
+										)}
 										{msg.status === "unread" && (
 											<Button
 												variant="ghost"

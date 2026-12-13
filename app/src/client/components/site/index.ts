@@ -7,3 +7,8 @@ export { ClientAuthProvider, useClientAuth } from "./ClientAuthProvider";
 export { ClientLogo } from "./ClientLogo";
 export { Footer } from "./Footer";
 export { Header } from "./Header";
+export {
+	type HeaderActionExtraItem,
+	HeaderActions,
+	type HeaderActionsProps,
+} from "./HeaderActions";
