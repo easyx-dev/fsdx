@@ -6,6 +6,7 @@
   "exports": {
     "./ms": "./src/ms/index.ts",
     "./date-format": "./src/date-format/index.ts",
+    "./expression": "./src/expression/index.ts",
     "./format-bytes": "./src/format-bytes/index.ts",
     "./export": "./src/export/index.ts",
     "./cache": "./src/cache/index.ts",
@@ -25,8 +26,10 @@
     "lint:fix": "biome check --write"
   },
   "dependencies": {
+    "@formulajs/formulajs": "catalog:",
     "clsx": "^2.1.1",
     "dayjs": "catalog:",
+    "jsep": "catalog:",
     "tailwind-merge": "^3.7.3"
   }
 }
