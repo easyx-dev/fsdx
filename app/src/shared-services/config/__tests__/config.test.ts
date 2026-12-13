@@ -9,46 +9,29 @@ vi.mock("#/shared-services/logger", () => ({
 	logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
 
-const { mockConfigCache } = vi.hoisted(() => {
-	interface CachedConfig {
-		id: string;
-		key: string;
-		value: string;
-		clientVisible: boolean;
-		isSecret?: boolean;
-	}
-	const store = new Map<string, CachedConfig[]>();
+vi.mock("#/shared-services/config/config.cache", async () => {
+	const { createTestCache } = await import("#/test-utils/cache-mock");
 	return {
-		mockConfigCache: {
-			get: vi.fn((k: string) => store.get(k)),
-			set: vi.fn((k: string, v: CachedConfig[]) => {
-				store.set(k, v);
-			}),
-			delete: vi.fn((k: string) => store.delete(k)),
-			clear: vi.fn(() => store.clear()),
-		},
+		CONFIG_ALL_KEY: "all",
+		configCache: createTestCache(),
+		configTranslationCache: createTestCache(),
 	};
 });
 
-const { mockConfigTranslationCache } = vi.hoisted(() => {
-	const translationStore = new Map<string, Record<string, string>>();
-	return {
-		mockConfigTranslationCache: {
-			get: vi.fn((k: string) => translationStore.get(k)),
-			set: vi.fn((k: string, v: Record<string, string>) => {
-				translationStore.set(k, v);
-			}),
-			delete: vi.fn((k: string) => translationStore.delete(k)),
-			clear: vi.fn(() => translationStore.clear()),
-			keys: vi.fn(() => Array.from(translationStore.keys())),
-		},
-	};
-});
+import {
+	configCache as configCacheMock,
+	configTranslationCache as configTranslationCacheMock,
+} from "#/shared-services/config/config.cache";
+import type { TestCache } from "#/test-utils/cache-mock";
 
-vi.mock("#/shared-services/config/config.cache", () => ({
-	configCache: mockConfigCache,
-	configTranslationCache: mockConfigTranslationCache,
-}));
+const configCache = configCacheMock as unknown as TestCache;
+const configTranslationCache =
+	configTranslationCacheMock as unknown as TestCache;
+
+beforeEach(() => {
+	configCache.reset();
+	configTranslationCache.reset();
+});
 
 const { mockDb, mockRows } = vi.hoisted(() => {
 	const rows = vi.fn().mockResolvedValue([]);
@@ -104,7 +87,7 @@ describe("loadConfigCache", () => {
 			},
 		]);
 		await loadConfigCache();
-		expect(mockConfigCache.set).toHaveBeenCalledWith("all", [
+		expect(configCache.peek("all")).toEqual([
 			{ id: "c-1", key: "site_name", value: "FSDX", clientVisible: true },
 		]);
 	});
@@ -217,7 +200,7 @@ describe("ensurePresetConfigs", () => {
 });
 describe("getConfig", () => {
 	it("从缓存获取配置值", async () => {
-		mockConfigCache.set("all", [
+		configCache.seed("all", [
 			{ id: "c-1", key: "site_name", value: "FSDX", clientVisible: true },
 		]);
 		const value = await getConfig("site_name");
@@ -268,7 +251,7 @@ describe("敏感配置", () => {
 	});
 
 	it("读取敏感配置时解密返回明文", async () => {
-		mockConfigCache.set("all", [
+		configCache.seed("all", [
 			{
 				id: "c-1",
 				key: "smtp_pass",
@@ -291,7 +274,7 @@ describe("敏感配置", () => {
 	});
 
 	it("客户端可见配置排除敏感项", async () => {
-		mockConfigCache.set("all", [
+		configCache.seed("all", [
 			{
 				id: "c-1",
 				key: "smtp_pass",
@@ -394,7 +377,7 @@ describe("createConfig", () => {
 		]);
 		const result = await createConfig({ key: "new_key", value: "val" });
 		expect(result.key).toBe("new_key");
-		expect(mockConfigCache.set).toHaveBeenCalledWith("all", [
+		expect(configCache.peek("all")).toEqual([
 			{ id: "c-1", key: "new_key", value: "val", clientVisible: false },
 		]);
 	});
@@ -409,7 +392,7 @@ describe("deleteConfig", () => {
 			.mockResolvedValue([]);
 		const result = await deleteConfig("c-1");
 		expect(result).toBe(true);
-		expect(mockConfigCache.set).toHaveBeenCalledWith("all", []);
+		expect(configCache.peek("all")).toEqual([]);
 	});
 	it("不存在的配置返回 false", async () => {
 		mockRows.mockReset().mockResolvedValue([]);
@@ -420,7 +403,7 @@ describe("deleteConfig", () => {
 
 describe("getVisibleConfigRows", () => {
 	it("返回 clientVisible=true 的配置行", async () => {
-		mockConfigCache.set("all", [
+		configCache.seed("all", [
 			{ id: "c-1", key: "site_name", value: "FSDX", clientVisible: true },
 			{ id: "c-2", key: "other", value: "val", clientVisible: false },
 		]);
@@ -430,7 +413,7 @@ describe("getVisibleConfigRows", () => {
 	});
 
 	it("无 clientVisible 配置时返回空数组", async () => {
-		mockConfigCache.set("all", [
+		configCache.seed("all", [
 			{ id: "c-1", key: "other", value: "val", clientVisible: false },
 		]);
 		const rows = await getVisibleConfigRows();
@@ -445,17 +428,16 @@ describe("getConfigTranslations", () => {
 	});
 
 	it("缓存命中直接返回", async () => {
-		mockConfigTranslationCache.set("en", { "c-1": "FSDX EN" });
+		configTranslationCache.seed("en", { "c-1": "FSDX EN" });
 		const result = await getConfigTranslations("en");
 		expect(result).toEqual({ "c-1": "FSDX EN" });
 	});
 
 	it("缓存未命中时查询 DB 并写入缓存", async () => {
-		mockConfigTranslationCache.get.mockReturnValueOnce(undefined);
 		mockRows.mockResolvedValue([{ entityId: "c-1", value: "FSDX EN" }]);
 		const result = await getConfigTranslations("en");
 		expect(result).toEqual({ "c-1": "FSDX EN" });
-		expect(mockConfigTranslationCache.set).toHaveBeenCalledWith("en", {
+		expect(configTranslationCache.peek("en")).toEqual({
 			"c-1": "FSDX EN",
 		});
 	});
@@ -525,7 +507,7 @@ describe("updateConfig", () => {
 
 		expect(result).not.toBeNull();
 		expect(result!.value).toBe("new");
-		expect(mockConfigCache.set).toHaveBeenCalled();
+		expect(configCache.setItem).toHaveBeenCalled();
 	});
 
 	it("不存在的配置返回 null 且不刷新缓存", async () => {
@@ -541,7 +523,7 @@ describe("updateConfig", () => {
 		const result = await updateConfig("ghost", { value: "x" });
 
 		expect(result).toBeNull();
-		expect(mockConfigCache.set).not.toHaveBeenCalled();
+		expect(configCache.setItem).not.toHaveBeenCalled();
 	});
 
 	it("value 为 undefined 时不写入 value（敏感配置留空保留原密文）", async () => {
@@ -567,21 +549,22 @@ describe("refreshConfigTranslationCache", () => {
 	beforeEach(() => vi.clearAllMocks());
 
 	it("指定语言时删除缓存并重新加载", async () => {
-		mockConfigTranslationCache.get.mockReturnValueOnce(undefined);
 		mockRows.mockResolvedValue([]);
 
 		await refreshConfigTranslationCache("en");
 
-		expect(mockConfigTranslationCache.delete).toHaveBeenCalledWith("en");
-		expect(mockConfigTranslationCache.set).toHaveBeenCalled();
+		// 失效后立即重新加载：缓存里是新建的空翻译
+		expect(configTranslationCache.removeItem).toHaveBeenCalledWith("en");
+		expect(configTranslationCache.peek("en")).toEqual({});
 	});
 
 	it("不指定语言时清空全部缓存", async () => {
-		mockConfigTranslationCache.keys.mockReturnValue(["en", "zh"]);
+		configTranslationCache.seed("en", { a: "1" });
+		configTranslationCache.seed("zh", { a: "2" });
 
 		await refreshConfigTranslationCache();
 
-		expect(mockConfigTranslationCache.delete).toHaveBeenCalledTimes(2);
+		expect(configTranslationCache.size()).toBe(0);
 		expect(mockDb.select).not.toHaveBeenCalled();
 	});
 });
@@ -618,7 +601,7 @@ describe("importConfigs", () => {
 			configs: [{ key: "new.key", value: "new-value" }],
 		});
 
-		expect(mockConfigCache.set).toHaveBeenCalled();
+		expect(configCache.setItem).toHaveBeenCalled();
 	});
 
 	it("混合导入统计", async () => {

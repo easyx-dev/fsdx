@@ -5,22 +5,31 @@
  * 避免把暴力枚举写进错误日志、也避免无效请求持续打库。
  */
 
-import { tokenAttemptCache } from "./api-client.cache";
+import { runExclusive } from "#/shared-services/cache";
+import {
+	TOKEN_FAILURE_WINDOW_SECONDS,
+	tokenAttemptCache,
+} from "./api-client.cache";
 
 /** 窗口内允许的失败次数 */
 const MAX_FAILURES = 10;
 
 /** 是否已超限 */
-export function isTokenAttemptLimited(key: string): boolean {
-	return (tokenAttemptCache.get(key) ?? 0) >= MAX_FAILURES;
+export async function isTokenAttemptLimited(key: string): Promise<boolean> {
+	return ((await tokenAttemptCache.getItem(key)) ?? 0) >= MAX_FAILURES;
 }
 
-/** 记一次失败 */
-export function recordTokenFailure(key: string): void {
-	tokenAttemptCache.set(key, (tokenAttemptCache.get(key) ?? 0) + 1);
+/** 记一次失败（每次写入重置窗口） */
+export async function recordTokenFailure(key: string): Promise<void> {
+	await runExclusive(`token-attempt:${key}`, async () => {
+		const count = (await tokenAttemptCache.getItem(key)) ?? 0;
+		await tokenAttemptCache.setItem(key, count + 1, {
+			ttl: TOKEN_FAILURE_WINDOW_SECONDS,
+		});
+	});
 }
 
 /** 成功后清零 */
-export function clearTokenFailures(key: string): void {
-	tokenAttemptCache.delete(key);
+export async function clearTokenFailures(key: string): Promise<void> {
+	await tokenAttemptCache.removeItem(key);
 }

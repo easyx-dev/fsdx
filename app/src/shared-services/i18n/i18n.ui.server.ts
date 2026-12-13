@@ -12,6 +12,7 @@ import {
 	type Locale,
 	type TranslationImportResult,
 } from "#/i18n/i18n.types";
+import { clearNamespace } from "#/shared-services/cache";
 import { uiTranslationCache } from "#/shared-services/i18n/i18n.ui.cache";
 import { logger } from "#/shared-services/logger";
 import {
@@ -45,11 +46,13 @@ export async function getUITranslations(
 	// 默认语言即源语言：key 为中文原文，无需翻译资源，直接返回空，免一次查库
 	if (locale === DEFAULT_LOCALE) return {};
 
-	const cached = uiTranslationCache.get(locale);
+	// 值为记录类型，显式给出泛型：unstorage 会把记录类型的键当成条目名
+	const cached =
+		await uiTranslationCache.getItem<Record<string, string>>(locale);
 	if (cached) return cached;
 
 	const result = await loadUITranslations(locale);
-	uiTranslationCache.set(locale, result);
+	await uiTranslationCache.setItem(locale, result);
 	return result;
 }
 
@@ -61,12 +64,10 @@ export async function refreshUITranslationCache(
 	locale?: Locale,
 ): Promise<void> {
 	if (locale) {
-		uiTranslationCache.delete(locale);
+		await uiTranslationCache.removeItem(locale);
 		logger.info({ locale }, "UI 翻译缓存已失效");
 	} else {
-		for (const key of uiTranslationCache.keys()) {
-			uiTranslationCache.delete(key);
-		}
+		await clearNamespace(uiTranslationCache);
 		logger.info("全部 UI 翻译缓存已清理");
 	}
 }

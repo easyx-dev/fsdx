@@ -409,7 +409,7 @@ export async function saveExternalTarget(
 			)
 			.returning();
 		if (!updated) throw new RejectionError("外部系统不存在或已删除");
-		invalidateExternalTargetPolicy(updated.code);
+		await invalidateExternalTargetPolicy(updated.code);
 		logCrud(
 			operator,
 			"external-call",
@@ -437,7 +437,7 @@ export async function saveExternalTarget(
 		.insert(externalTarget)
 		.values({ ...values, isSystem: false })
 		.returning();
-	invalidateExternalTargetPolicy(created.code);
+	await invalidateExternalTargetPolicy(created.code);
 	logCrud(
 		operator,
 		"external-call",
@@ -465,7 +465,7 @@ export async function deleteExternalTarget(
 		.update(externalTarget)
 		.set({ deletedAt: new Date(), enabled: false, updatedAt: new Date() })
 		.where(eq(externalTarget.id, id));
-	invalidateExternalTargetPolicy(row.code);
+	await invalidateExternalTargetPolicy(row.code);
 	logCrud(
 		operator,
 		"external-call",

@@ -692,7 +692,7 @@ export async function updateClientUser(
 	if (record) {
 		// 状态或角色分配变更时清除缓存，避免返回已禁用用户或过期角色列表
 		if (input.status !== undefined || input.clientRoleIds !== undefined) {
-			clearClientUserCache(id);
+			await clearClientUserCache(id);
 		}
 		if (input.deptIds === undefined && input.primaryDeptId) {
 			await setUserPrimaryDept(id, input.primaryDeptId);
@@ -917,8 +917,8 @@ export async function deleteClientUser(id: string): Promise<boolean> {
 			.set({ leaderUserId: null, updatedAt: new Date() })
 			.where(eq(clientUser.leaderUserId, id));
 	});
-	clearClientUserCache(id);
-	clearClientDeptCache();
+	await clearClientUserCache(id);
+	await clearClientDeptCache();
 	hooks.onUserAccessChanged?.();
 	return true;
 }
@@ -972,7 +972,7 @@ export async function resetClientPasswordByEmail(
 		return { success: false, message: "该邮箱未注册" };
 	}
 
-	clearClientUserCache(user.id);
+	await clearClientUserCache(user.id);
 
 	logger.info({ userId: user.id }, "客户端用户密码已重置");
 	return { success: true, message: "密码重置成功" };

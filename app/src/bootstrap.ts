@@ -12,6 +12,7 @@ import {
 	ensurePushPresets,
 } from "#/services/push/push-config.server";
 import { registerAllTasks } from "#/services/tasks/tasks.server";
+import { disposeCacheStorage } from "#/shared-services/cache";
 import {
 	ensurePresetEvents,
 	ensurePresetProperties,
@@ -22,6 +23,7 @@ import { ensurePresetConfigs } from "#/shared-services/config/config.server";
 import {
 	ensurePresetDicts,
 	ensureSeedDicts,
+	loadDictCache,
 } from "#/shared-services/dict/dict.server";
 import {
 	ensureExternalTargetPresets,
@@ -64,6 +66,8 @@ export async function bootstrap() {
 			ensurePushPresets(),
 			ensureExternalTargetPresets(),
 		]);
+		// 字典是可落盘命名空间（CACHE_DRIVER=fs）：启动即全量重载，覆盖可能过期的持久化数据
+		await loadDictCache();
 	} catch (err) {
 		logger.error({ err }, "预置字典 / 业务字典播种 / 系统配置初始化失败");
 	}
@@ -147,6 +151,7 @@ export async function bootstrap() {
 					flushTrackEvents(),
 					flushOperationLogs(),
 					shutdownExternalCallWriter(),
+					disposeCacheStorage(),
 				]),
 				new Promise<void>((_, reject) =>
 					setTimeout(

@@ -19,11 +19,11 @@ import type {
 /** 存储占用遍历的文件数上限，防止超大规模目录拖垮事件循环 */
 const MAX_STORAGE_FILES = 100_000;
 
-/** 存储占用缓存 TTL（毫秒）：目录体积变化慢，且支持手动强制刷新 */
-const STORAGE_USAGE_TTL = 5 * 60_000;
+/** 存储占用缓存 TTL（秒）：目录体积变化慢，且支持手动强制刷新 */
+const STORAGE_USAGE_TTL = 300;
 
-/** 数据库占用缓存 TTL（毫秒） */
-const DATABASE_SIZE_TTL = 60_000;
+/** 数据库占用缓存 TTL（秒） */
+const DATABASE_SIZE_TTL = 60;
 
 /** 单键缓存（仅存一份最新结果） */
 const SINGLE_KEY = "current";
@@ -129,18 +129,20 @@ async function computeStorageUsage(): Promise<StorageUsage> {
 /** 获取 STORAGE_DIR 占用（命中缓存直接返回；force 强制重算） */
 export async function getStorageUsage(force = false): Promise<StorageUsage> {
 	if (!force) {
-		const cached = storageUsageCache.get(SINGLE_KEY);
+		const cached = await storageUsageCache.getItem(SINGLE_KEY);
 		if (cached) return cached;
 	}
 	const value = await computeStorageUsage();
-	storageUsageCache.set(SINGLE_KEY, value, STORAGE_USAGE_TTL);
+	await storageUsageCache.setItem(SINGLE_KEY, value, {
+		ttl: STORAGE_USAGE_TTL,
+	});
 	return value;
 }
 
 /** 获取数据库占用（库总量 + 各表；命中缓存直接返回，force 强制重算） */
 export async function getDatabaseSizes(force = false): Promise<DatabaseSizes> {
 	if (!force) {
-		const cached = databaseSizeCache.get(SINGLE_KEY);
+		const cached = await databaseSizeCache.getItem(SINGLE_KEY);
 		if (cached) return cached;
 	}
 	const [databaseBytes, tables] = await Promise.all([
@@ -152,6 +154,8 @@ export async function getDatabaseSizes(force = false): Promise<DatabaseSizes> {
 		tables,
 		capturedAt: new Date().toISOString(),
 	};
-	databaseSizeCache.set(SINGLE_KEY, value, DATABASE_SIZE_TTL);
+	await databaseSizeCache.setItem(SINGLE_KEY, value, {
+		ttl: DATABASE_SIZE_TTL,
+	});
 	return value;
 }

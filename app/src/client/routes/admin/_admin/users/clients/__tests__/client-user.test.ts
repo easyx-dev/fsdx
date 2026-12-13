@@ -4,6 +4,7 @@
 
 import bcrypt from "bcryptjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { clearNamespace } from "#/shared-services/cache";
 
 vi.mock("#/shared-services/logger", () => ({
 	logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
@@ -71,6 +72,7 @@ vi.mock("#/db", () => ({ db: mockDb }));
 
 import { clientDeptCache } from "#/services/client-dept/client-dept.cache";
 import { clientOrgCache } from "#/services/client-org/client-org.cache";
+
 import {
 	assignUsersToDept,
 	createClientUser,
@@ -108,10 +110,10 @@ function deptRow(partial: {
 	};
 }
 
-beforeEach(() => {
+beforeEach(async () => {
 	vi.clearAllMocks();
-	clientDeptCache.clear();
-	clientOrgCache.clear();
+	await clearNamespace(clientDeptCache);
+	await clearNamespace(clientOrgCache);
 	mockRows.mockReset().mockResolvedValue([]);
 });
 

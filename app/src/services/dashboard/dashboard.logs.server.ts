@@ -4,8 +4,11 @@
  */
 import { DEFAULT_TASK_TIME_ZONE } from "@fsdx/lib/date-format";
 import dayjs from "dayjs";
-import { getLogAnalytics } from "#/services/logs/log-analytics.server";
-import { dashboardErrorSummaryCache } from "./dashboard.cache";
+import { getLogAnalytics } from "#/services/logs/logs.analytics.server";
+import {
+	DASHBOARD_ERROR_SUMMARY_TTL,
+	dashboardErrorSummaryCache,
+} from "./dashboard.cache";
 import type { DashboardErrorSummary, DashboardRange } from "./dashboard.types";
 
 /** 日志分析窗口上限（天）：与运行日志分析页的时间跨度上限对齐，避免大范围文件扫描 */
@@ -35,7 +38,7 @@ export async function getDashboardErrorSummary(
 	force = false,
 ): Promise<DashboardErrorSummary> {
 	if (!force) {
-		const cached = dashboardErrorSummaryCache.get(range);
+		const cached = await dashboardErrorSummaryCache.getItem(range);
 		if (cached) return cached;
 	}
 
@@ -55,6 +58,8 @@ export async function getDashboardErrorSummary(
 		truncated: result.truncated,
 		windowDays,
 	};
-	dashboardErrorSummaryCache.set(range, summary);
+	await dashboardErrorSummaryCache.setItem(range, summary, {
+		ttl: DASHBOARD_ERROR_SUMMARY_TTL,
+	});
 	return summary;
 }

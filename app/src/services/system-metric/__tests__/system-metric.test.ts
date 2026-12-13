@@ -443,14 +443,14 @@ describe("system-metric.server", () => {
 });
 
 describe("跨 bundle 共享状态", () => {
-	it("缓存实例挂载 globalThis，重新加载模块仍复用同一实例", async () => {
+	it("缓存存储挂载 globalThis，重新加载模块仍复用同一份数据", async () => {
 		vi.resetModules();
 		const first = await import("../system-metric.cache");
-		first.latestSampleCache.set("probe", makeSample({ uptime: 42 }));
+		await first.latestSampleCache.setItem("probe", makeSample({ uptime: 42 }));
 
 		// 模拟 Nitro 入口与 SSR bundle 分别打包同一模块的场景
 		vi.resetModules();
 		const second = await import("../system-metric.cache");
-		expect(second.latestSampleCache.get("probe")?.uptime).toBe(42);
+		expect((await second.latestSampleCache.getItem("probe"))?.uptime).toBe(42);
 	});
 });

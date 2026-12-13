@@ -253,7 +253,7 @@ export async function updateAdminUser(id: string, input: UpdateAdminUserInput) {
 	if (record) {
 		// 角色分配变更时清除缓存，避免鉴权读到过期角色列表
 		if (input.adminRoleIds !== undefined || input.status !== undefined) {
-			clearAdminUserCache(id);
+			await clearAdminUserCache(id);
 		}
 	}
 	return record;
@@ -274,7 +274,7 @@ export async function deleteAdminUser(
 		.set({ deletedAt: new Date() })
 		.where(eq(adminUser.id, id));
 	// 清除缓存，避免软删除的管理员在 TTL 内仍保持登录态
-	clearAdminUserCache(id);
+	await clearAdminUserCache(id);
 	return true;
 }
 
@@ -327,7 +327,7 @@ export async function resetAdminPasswordByEmail(
 		return { success: false, message: "该邮箱未注册管理员账号" };
 	}
 
-	clearAdminUserCache(user.id);
+	await clearAdminUserCache(user.id);
 
 	// 密码重置属关键状态变更，补审计（operator 为被重置的管理员自身）
 	logOperation({

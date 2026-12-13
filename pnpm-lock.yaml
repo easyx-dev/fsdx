@@ -380,6 +380,9 @@ importers:
       tw-animate-css:
         specifier: ^1.4.0
         version: 1.4.0
+      unstorage:
+        specifier: 2.0.0-beta.0
+        version: 2.0.0-beta.0
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -4132,6 +4135,9 @@ packages:
         optional: true
       webpack:
         optional: true
+
+  unstorage@2.0.0-beta.0:
+    resolution: {integrity: sha512-VeTY+zQ3ozrNtIFBRQRuSwanHdpuRH+4t/ZzchZIVQO8/oKq2xl7fJ9c+z76tWJDW/BEXSEuzpHOxqoAl6B64A==}
 
   update-browserslist-db@1.4.0:
     resolution: {integrity: sha512-WPJuOnjI9FWDct4fB+ej4Mz8opLaw5CDcZ2t44tFZ0vIQVYWzBhWR3mkixuUj/A7+vY4V9+ApOZ2YYLwdgq46w==}
@@ -7939,6 +7945,8 @@ snapshots:
       esbuild: 0.28.2
       rolldown: 1.3.4
       vite: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)
+
+  unstorage@2.0.0-beta.0: {}
 
   update-browserslist-db@1.4.0(browserslist@4.29.6):
     dependencies:

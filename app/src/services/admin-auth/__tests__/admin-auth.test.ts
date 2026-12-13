@@ -3,6 +3,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { clearNamespace } from "#/shared-services/cache";
 
 vi.mock("#/shared-services/logger", () => ({
 	logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
@@ -68,7 +69,7 @@ describe("adminLogin", () => {
 		deletedAt: null,
 	};
 
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
 	});
 
@@ -141,13 +142,16 @@ describe("getAdminUserForAuth", () => {
 		status: "active",
 	};
 
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
-		adminUserCache.clear();
+		await clearNamespace(adminUserCache);
 	});
 
 	it("缓存命中且未启用时返回 disabled", async () => {
-		adminUserCache.set("admin-1", { ...cachedUser, status: "disabled" });
+		await adminUserCache.setItem("admin-1", {
+			...cachedUser,
+			status: "disabled",
+		});
 
 		const result = await getAdminUserForAuth("admin-1");
 
@@ -156,7 +160,10 @@ describe("getAdminUserForAuth", () => {
 	});
 
 	it("缓存命中且是 root 用户时返回通配权限", async () => {
-		adminUserCache.set("admin-1", { ...cachedUser, isRoot: true });
+		await adminUserCache.setItem("admin-1", {
+			...cachedUser,
+			isRoot: true,
+		});
 
 		const result = await getAdminUserForAuth("admin-1");
 
@@ -169,7 +176,7 @@ describe("getAdminUserForAuth", () => {
 	});
 
 	it("缓存命中且非 root 时合并角色权限并去重", async () => {
-		adminUserCache.set("admin-1", cachedUser);
+		await adminUserCache.setItem("admin-1", cachedUser);
 		mockRows.mockResolvedValue([
 			{ id: "role-1", permissions: ["news:view", "news:create"] },
 			{ id: "role-2", permissions: ["news:view", "dict:view"] },
@@ -188,7 +195,10 @@ describe("getAdminUserForAuth", () => {
 	});
 
 	it("缓存命中且无角色时权限为空数组", async () => {
-		adminUserCache.set("admin-1", { ...cachedUser, adminRoleIds: [] });
+		await adminUserCache.setItem("admin-1", {
+			...cachedUser,
+			adminRoleIds: [],
+		});
 
 		const result = await getAdminUserForAuth("admin-1");
 
@@ -226,7 +236,7 @@ describe("getAdminUserForAuth", () => {
 		if (result.success) {
 			expect(result.rolePermissions).toEqual(["**"]);
 		}
-		expect(adminUserCache.has("admin-1")).toBe(true);
+		expect(await adminUserCache.hasItem("admin-1")).toBe(true);
 		// root 用户只查用户本身，不查询角色表
 		expect(mockDb.select).toHaveBeenCalledTimes(1);
 	});

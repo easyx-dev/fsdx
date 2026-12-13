@@ -33,7 +33,7 @@ description: >
 | `src/push/` | 推送模板占位符解析（纯函数） | `src/push/push-template.ts` |
 | `src/test-utils/` | 测试基础设施 | |
 | **包**（`packages/*`，被源码直引） | | |
-| `packages/lib/` | 纯逻辑库（同构工具 + 通用非单例基础设施，**可原样移植到其他项目**） | `@fsdx/lib/cache`、`@fsdx/lib/ms`、`@fsdx/lib/semaphore` |
+| `packages/lib/` | 纯逻辑库（同构工具 + 通用非单例基础设施，**可原样移植到其他项目**） | `@fsdx/lib/ms`、`@fsdx/lib/semaphore`、`@fsdx/lib/batch-writer` |
 | `packages/ui-ssr/` | shadcn 基础组件（前台 SSR） | `@fsdx/ui-ssr/ui`、`@fsdx/ui-ssr/theme` |
 | `packages/ui-spa/` | antd 管理端组件（antd 单实例） | `@fsdx/ui-spa/table`、`@fsdx/ui-spa/upload` |
 | **装配层**（`src/` 根，框架约定位置，不宜搬迁） | | |
@@ -91,11 +91,11 @@ description: >
 - 操作者身份经 request-context（AsyncLocalStorage）由鉴权中间件注入，无上下文兜底 system；requestId 自动从 ALS 捕获落库（`operation_log.request_id`），实现日志与审计全链路追踪
 - 进程退出时自动刷新缓冲（SIGTERM / SIGINT）
 
-### 内存缓存
+### 缓存（KV）
 
-- `MemoryCache<T>` 在 `@fsdx/lib/cache`，实例按模块拆分在 `src/services/<module>/<module>.cache.ts`
-- 每个实例只能在唯一服务模块中直接操作，禁止跨模块 import 缓存实例
-- 读缓存必须懒加载：cache miss → 查库 → 写缓存 → 返回
+- 内核 unstorage，宿主装配在 `src/shared-services/cache/`（`getCacheStorage` 单例 + `namespaceCache(ns)`）
+- 命名空间实例按模块拆分在 `src/services/<module>/<module>.cache.ts`，每个实例只能在唯一服务模块中直接操作
+- 读缓存必须懒加载：`getItem` 返回 `null` → 查库 → `setItem` → 返回；TTL 用秒
 - 详见 [cache](../cache/SKILL.md)
 
 ### antd 静态方法桥接

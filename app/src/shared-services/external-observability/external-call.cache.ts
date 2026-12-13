@@ -17,17 +17,21 @@ import {
 } from "#/constants/external-call";
 import { db } from "#/db/index";
 import { externalTarget } from "#/db/schema";
+import {
+	CACHE_NAMESPACE,
+	clearNamespace,
+	namespaceCache,
+} from "#/shared-services/cache";
 import { logger } from "#/shared-services/logger";
 import type { ExternalTargetPolicy } from "#/types/external-call";
-import { getObservabilityRegistry } from "./external-call.registry";
 
-/**
- * 策略缓存实例来自跨 bundle 注册表：管理端保存档案（SSR bundle）失效的必须是
- * 定时任务（Nitro 入口 bundle）读到的那一份，否则重试任务会按旧策略跑最多 5 分钟
- */
-function policyCache() {
-	return getObservabilityRegistry().policyCache;
-}
+/** 策略缓存 TTL（秒）：档案是低频配置，管理端保存时走显式失效 */
+const POLICY_CACHE_TTL = 300;
+
+/** 外部系统策略缓存实例（跨 bundle 共用同一存储，入口与 SSR 看到同一份） */
+const policyCache = namespaceCache<ExternalTargetPolicy>(
+	CACHE_NAMESPACE.externalPolicy,
+);
 
 /** 把档案行合并为运行时策略（缺项回落模块常量） */
 function toPolicy(
@@ -64,7 +68,7 @@ function toPolicy(
 export async function getExternalTargetPolicy(
 	system: string,
 ): Promise<ExternalTargetPolicy> {
-	const cached = policyCache().get(system);
+	const cached = await policyCache.getItem(system);
 	if (cached) return cached;
 
 	try {
@@ -78,7 +82,7 @@ export async function getExternalTargetPolicy(
 			row?.enabled && !row.deletedAt
 				? toPolicy(row)
 				: { ...DEFAULT_EXTERNAL_TARGET_POLICY, code: system };
-		policyCache().set(system, policy);
+		await policyCache.setItem(system, policy, { ttl: POLICY_CACHE_TTL });
 		return policy;
 	} catch (err) {
 		// 不缓存失败结果：下次调用重新读库，避免一次抖动把默认值钉住 5 分钟
@@ -88,12 +92,14 @@ export async function getExternalTargetPolicy(
 }
 
 /** 失效策略缓存：传 code 只清该条，不传清空全部（档案批量变更后使用） */
-export function invalidateExternalTargetPolicy(code?: string): void {
+export async function invalidateExternalTargetPolicy(
+	code?: string,
+): Promise<void> {
 	if (code) {
-		policyCache().delete(code);
+		await policyCache.removeItem(code);
 		return;
 	}
-	policyCache().clear();
+	await clearNamespace(policyCache);
 }
 
 /** 已登记且启用的外部系统 code 列表（供管理端筛选下拉与校验） */

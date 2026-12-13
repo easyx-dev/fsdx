@@ -3,6 +3,10 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { dictCache as dictCacheMock } from "#/shared-services/dict/dict.cache";
+import type { TestCache } from "#/test-utils/cache-mock";
+
+const dictCache = dictCacheMock as unknown as TestCache;
 
 vi.mock("#/shared-services/logger", () => ({
 	logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
@@ -27,22 +31,10 @@ vi.mock("#/constants", async (importOriginal) => {
 	};
 });
 
-const { mockDictCache } = vi.hoisted(() => {
-	const store = new Map<string, Record<string, string>>();
-	return {
-		mockDictCache: {
-			get: vi.fn((k: string) => store.get(k)),
-			set: vi.fn((k: string, v: Record<string, string>) => {
-				store.set(k, v);
-			}),
-			clear: vi.fn(() => store.clear()),
-			keys: vi.fn(() => Array.from(store.keys())),
-		},
-	};
+vi.mock("#/shared-services/dict/dict.cache", async () => {
+	const { createTestCache } = await import("#/test-utils/cache-mock");
+	return { dictCache: createTestCache() };
 });
-vi.mock("#/shared-services/dict/dict.cache", () => ({
-	dictCache: mockDictCache,
-}));
 
 const { mockDb, mockRows } = vi.hoisted(() => {
 	const rows = vi.fn().mockResolvedValue([]);
@@ -114,7 +106,7 @@ describe("createDict", () => {
 
 		const result = await createDict({ name: "测试字典", slug: "test_dict" });
 		expect(result.slug).toBe("test_dict");
-		expect(mockDictCache.set).toHaveBeenCalledWith("test_dict", {});
+		expect(dictCache.peek("test_dict")).toEqual({});
 	});
 });
 describe("deleteDict", () => {
@@ -125,7 +117,7 @@ describe("deleteDict", () => {
 			.mockReset()
 			.mockResolvedValueOnce([{ id: "d-1", slug: "old_dict" }])
 			.mockResolvedValue([]);
-		mockDictCache.set("old_dict", {});
+		dictCache.seed("old_dict", {});
 		const result = await deleteDict("d-1");
 		expect(result).toBe(true);
 	});
@@ -139,16 +131,16 @@ describe("deleteDict", () => {
 describe("getAllDictOptions", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		mockDictCache.clear();
+		dictCache.reset();
 	});
 
 	it("按 slug 分组返回字典选项", async () => {
 		// 预置缓存：user_status 两个选项 + order_status 一个选项
-		mockDictCache.set("user_status", {
+		dictCache.seed("user_status", {
 			active: { label: "启用", color: "green" },
 			disabled: { label: "禁用", color: "red" },
 		} as any);
-		mockDictCache.set("order_status", {
+		dictCache.seed("order_status", {
 			paid: { label: "已支付", color: "blue" },
 		} as any);
 		mockRows.mockResolvedValue([]);

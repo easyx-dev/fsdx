@@ -72,7 +72,7 @@ pnpm dev
 | [架构总览](docs/architecture-overview.md) | 系统分层架构、数据流、路由体系 |
 | [数据库设计](docs/database-design.md) | 表清单（以 `src/db/schema/` 为准）、ER 图、列命名约定、约束汇总 |
 | [认证与权限](docs/auth-permission-model.md) | 双用户体系、RBAC、JWT、中间件链路 |
-| [缓存体系](docs/cache-system.md) | MemoryCache 设计、缓存实例清单（以代码为准，部分位 `src/services/`、部分位 `src/shared-services/`）、生命周期 |
+| [缓存体系](docs/cache-system.md) | unstorage KV（driver / mount / 命名空间）、命名空间清单（以代码为准）、生命周期与落盘驱动 |
 | [管理端设计规范](docs/admin-design.md) | 页头三段式、筛选落点、列宽预算、操作列、弹窗与抽屉、表单、状态与反馈、分析页（规则本体见 `.agents/skills/admin-design`） |
 | [国际化](docs/i18n.md) | 两层翻译模型、语言检测链路、缓存与写路径、实体翻译接入 |
 | [事件埋点](docs/event-tracking.md) | 客户端 SDK、服务端校验、缓冲写入、查询分析 |

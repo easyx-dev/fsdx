@@ -7,26 +7,15 @@ vi.mock("#/shared-services/logger", () => ({
 	logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
 
-const { mockCache } = vi.hoisted(() => {
-	const cacheStore = new Map<string, Record<string, string>>();
-	return {
-		mockCache: {
-			get: vi.fn((locale: string) => cacheStore.get(locale)),
-			set: vi.fn((locale: string, data: Record<string, string>) =>
-				cacheStore.set(locale, data),
-			),
-			delete: vi.fn((locale: string) => {
-				cacheStore.delete(locale);
-				return true;
-			}),
-			keys: vi.fn(() => Array.from(cacheStore.keys())),
-		},
-	};
+vi.mock("#/shared-services/i18n/i18n.ui.cache", async () => {
+	const { createTestCache } = await import("#/test-utils/cache-mock");
+	return { uiTranslationCache: createTestCache() };
 });
 
-vi.mock("#/shared-services/i18n/i18n.ui.cache", () => ({
-	uiTranslationCache: mockCache,
-}));
+import { uiTranslationCache as uiTranslationCacheMock } from "#/shared-services/i18n/i18n.ui.cache";
+import type { TestCache } from "#/test-utils/cache-mock";
+
+const uiTranslationCache = uiTranslationCacheMock as unknown as TestCache;
 
 const { mockDb, mockRows, insertValues, onConflictDoUpdate } = vi.hoisted(
 	() => {
@@ -158,7 +147,6 @@ describe("deleteUITranslation", () => {
 	beforeEach(() => vi.clearAllMocks());
 	it("删除存在的翻译", async () => {
 		mockRows.mockResolvedValue([uiRecord]);
-		mockCache.keys.mockReturnValue([]);
 		const result = await deleteUITranslation("u-1");
 		expect(result).toBe(true);
 	});
@@ -248,8 +236,13 @@ describe("loadUITranslations", () => {
 });
 
 describe("getUITranslations", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		uiTranslationCache.reset();
+	});
+
 	it("缓存命中时直接返回", async () => {
-		mockCache.get.mockReturnValue({ "home.title": "Welcome" });
+		uiTranslationCache.seed("en", { "home.title": "Welcome" });
 
 		const result = await getUITranslations("en");
 
@@ -258,33 +251,39 @@ describe("getUITranslations", () => {
 	});
 
 	it("缓存未命中时加载并写入缓存", async () => {
-		mockCache.get.mockReturnValue(undefined);
 		mockRows.mockResolvedValue([uiRecord]);
 
 		const result = await getUITranslations("en");
 
 		expect(result).toEqual({ "home.title": "Welcome" });
-		expect(mockCache.set).toHaveBeenCalledWith("en", {
+		expect(uiTranslationCache.peek("en")).toEqual({
 			"home.title": "Welcome",
 		});
 	});
 });
 
 describe("refreshUITranslationCache", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		uiTranslationCache.reset();
+	});
+
 	it("指定语言时仅失效该语言缓存（懒加载重建）", async () => {
+		uiTranslationCache.seed("en", { "home.title": "Welcome" });
+
 		await refreshUITranslationCache("en");
 
-		expect(mockCache.delete).toHaveBeenCalledWith("en");
-		expect(mockCache.set).not.toHaveBeenCalled();
+		expect(uiTranslationCache.peek("en")).toBeUndefined();
 		expect(mockDb.select).not.toHaveBeenCalled();
 	});
 
 	it("不指定语言时清空全部缓存", async () => {
-		mockCache.keys.mockReturnValue(["en", "zh"]);
+		uiTranslationCache.seed("en", { a: "1" });
+		uiTranslationCache.seed("zh", { a: "2" });
 
 		await refreshUITranslationCache();
 
-		expect(mockCache.delete).toHaveBeenCalledTimes(2);
+		expect(uiTranslationCache.size()).toBe(0);
 		expect(mockDb.select).not.toHaveBeenCalled();
 	});
 });

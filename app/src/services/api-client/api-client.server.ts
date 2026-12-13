@@ -10,7 +10,10 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "#/db/index";
 import { apiClient, type ClientType } from "#/db/schema";
-import { lastUsedWriteCache } from "./api-client.cache";
+import {
+	LAST_USED_WRITE_WINDOW_SECONDS,
+	lastUsedWriteCache,
+} from "./api-client.cache";
 
 /** 凭证行 */
 export type ApiClientRow = typeof apiClient.$inferSelect;
@@ -192,8 +195,10 @@ export async function verifyClientCredentials(
  * 高频调用不每请求写库：同一应用 60 秒内只落一次（内存节流，进程重启后重新计）。
  */
 export async function touchLastUsedAt(id: string): Promise<void> {
-	if (lastUsedWriteCache.get(id)) return;
-	lastUsedWriteCache.set(id, Date.now());
+	if (await lastUsedWriteCache.getItem(id)) return;
+	await lastUsedWriteCache.setItem(id, Date.now(), {
+		ttl: LAST_USED_WRITE_WINDOW_SECONDS,
+	});
 	await db
 		.update(apiClient)
 		.set({ lastUsedAt: new Date() })

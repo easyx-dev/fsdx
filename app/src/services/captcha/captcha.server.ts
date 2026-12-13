@@ -44,7 +44,7 @@ export const CAPTCHA_INVALID_MESSAGE = "验证码错误或已过期";
 export function isCaptchaVerifyLocked(
 	type: "email" | "sms" | "image",
 	target: string,
-): boolean {
+): Promise<boolean> {
 	return isVerifyLocked(type, target);
 }
 
@@ -99,7 +99,7 @@ export async function sendCaptcha(
 	}
 
 	// 目标维度已放行才占 IP 配额：先判后计数，避免被拒的请求白吃共享出口额度
-	if (consumeSendQuota(options.ip)) {
+	if (await consumeSendQuota(options.ip)) {
 		// 被拒请求可被无上限重放，日志只能进 debug（拒绝原因已回给调用方，滥用看图片验证码配额）
 		logger.debug({ type, ip: options.ip }, "验证码发送被来源维度限流拦截");
 		return { success: false, message: "请求过于频繁，请稍后再试" };
@@ -172,7 +172,7 @@ export async function verifyCaptcha(
 	code: string,
 ): Promise<boolean> {
 	// 试错次数达上限：不再查库，直接当失败（窗口过期自然解锁）
-	if (isVerifyLocked(type, target)) return false;
+	if (await isVerifyLocked(type, target)) return false;
 
 	const [record] = await db
 		.select()
@@ -190,7 +190,7 @@ export async function verifyCaptcha(
 		.limit(1);
 
 	if (!record) {
-		recordVerifyFailure(type, target);
+		await recordVerifyFailure(type, target);
 		return false;
 	}
 
@@ -200,7 +200,7 @@ export async function verifyCaptcha(
 		.set({ used: true })
 		.where(eq(captchaCode.id, record.id));
 
-	clearVerifyFailures(type, target);
+	await clearVerifyFailures(type, target);
 	return true;
 }
 
@@ -215,7 +215,7 @@ export async function verifyCaptchaForUser(
 	target: string,
 	code: string,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
-	if (isCaptchaVerifyLocked(type, target)) {
+	if (await isCaptchaVerifyLocked(type, target)) {
 		return { ok: false, message: CAPTCHA_LOCKED_MESSAGE };
 	}
 	if (await verifyCaptcha(type, target, code)) return { ok: true };
@@ -253,7 +253,7 @@ export async function verifyImageCaptcha(
 	imageToken: string,
 	imageCode: string,
 ): Promise<boolean> {
-	if (isVerifyLocked("image", imageToken)) return false;
+	if (await isVerifyLocked("image", imageToken)) return false;
 
 	const [record] = await db
 		.select()
@@ -270,7 +270,7 @@ export async function verifyImageCaptcha(
 		.limit(1);
 
 	if (!record) {
-		recordVerifyFailure("image", imageToken);
+		await recordVerifyFailure("image", imageToken);
 		return false;
 	}
 
@@ -279,7 +279,7 @@ export async function verifyImageCaptcha(
 		.set({ used: true })
 		.where(eq(captchaCode.id, record.id));
 
-	clearVerifyFailures("image", imageToken);
+	await clearVerifyFailures("image", imageToken);
 	logger.debug({ token: imageToken }, "图片验证码校验通过");
 	return true;
 }

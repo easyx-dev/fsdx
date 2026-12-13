@@ -3,6 +3,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { clearNamespace } from "#/shared-services/cache";
 
 vi.mock("#/shared-services/logger", () => ({
 	logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
@@ -233,13 +234,16 @@ describe("getClientUserForAuth", () => {
 		status: "active",
 	};
 
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
-		clientUserCache.clear();
+		await clearNamespace(clientUserCache);
 	});
 
 	it("缓存命中且未启用时返回 disabled", async () => {
-		clientUserCache.set("client-1", { ...cachedUser, status: "disabled" });
+		await clientUserCache.setItem("client-1", {
+			...cachedUser,
+			status: "disabled",
+		});
 
 		const result = await getClientUserForAuth("client-1");
 
@@ -248,7 +252,7 @@ describe("getClientUserForAuth", () => {
 	});
 
 	it("缓存命中时合并角色权限并去重", async () => {
-		clientUserCache.set("client-1", cachedUser);
+		await clientUserCache.setItem("client-1", cachedUser);
 		mockRows.mockResolvedValue([
 			{ id: "role-1", permissions: ["news:view", "news:create"] },
 			{ id: "role-2", permissions: ["news:view", "dict:view"] },
@@ -267,7 +271,10 @@ describe("getClientUserForAuth", () => {
 	});
 
 	it("缓存命中且无角色时权限为空数组", async () => {
-		clientUserCache.set("client-1", { ...cachedUser, clientRoleIds: [] });
+		await clientUserCache.setItem("client-1", {
+			...cachedUser,
+			clientRoleIds: [],
+		});
 
 		const result = await getClientUserForAuth("client-1");
 
@@ -309,6 +316,6 @@ describe("getClientUserForAuth", () => {
 		if (result.success) {
 			expect(result.rolePermissions).toEqual(["news:view"]);
 		}
-		expect(clientUserCache.has("client-1")).toBe(true);
+		expect(await clientUserCache.hasItem("client-1")).toBe(true);
 	});
 });

@@ -3,6 +3,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { clearNamespace } from "#/shared-services/cache";
 
 const { mockDb, mockRows, mockTx } = vi.hoisted(() => {
 	const rows = vi.fn().mockResolvedValue([]);
@@ -43,6 +44,7 @@ const { mockDb, mockRows, mockTx } = vi.hoisted(() => {
 vi.mock("#/db", () => ({ db: mockDb }));
 
 import { clientOrgCache } from "#/services/client-org/client-org.cache";
+
 import {
 	assertClientOrgExists,
 	clearClientOrgCache,
@@ -67,9 +69,9 @@ function orgRow(id: string, code: string, name: string, sortOrder = 0) {
 	};
 }
 
-beforeEach(() => {
+beforeEach(async () => {
 	vi.clearAllMocks();
-	clientOrgCache.clear();
+	await clearNamespace(clientOrgCache);
 	mockRows.mockReset().mockResolvedValue([]);
 });
 
@@ -284,7 +286,7 @@ describe("clearClientOrgCache", () => {
 		mockRows.mockResolvedValue([orgRow("o-1", "HQ", "总部")]);
 		await getAllClientOrgs();
 
-		clearClientOrgCache();
+		await clearClientOrgCache();
 		mockRows.mockResolvedValue([orgRow("o-2", "BR", "分公司")]);
 		const result = await getAllClientOrgs();
 
