@@ -1,12 +1,10 @@
 /**
  * 客户端角色管理：CRUD 操作
  */
-import { and, eq, ilike, isNull, or, sql } from "drizzle-orm";
+import { and, eq, ilike, isNull, or } from "drizzle-orm";
 import type { z } from "zod";
 import { db } from "#/db/index";
-import { clientRole, clientUser } from "#/db/schema";
-import { clearClientUserCache } from "#/services/client-auth/client-auth.server";
-import { logger } from "#/shared-services/logger";
+import { clientRole } from "#/db/schema";
 import {
 	buildSortClause,
 	executePaginatedQuery,
@@ -141,44 +139,13 @@ export async function updateClientRole(
 	return record;
 }
 
-/**
- * 删除角色（软删除）
- *
- * 一并摘除用户对该角色的引用：残留的角色 id 会随用户长期携带，没有其他回收时机。
- */
+/** 删除角色（软删除） */
 export async function deleteClientRole(id: string): Promise<boolean> {
 	const existing = await getClientRole(id);
 	if (!existing) return false;
-
-	let holderIds: string[] = [];
-	await db.transaction(async (tx) => {
-		const holders = await tx
-			.select({ id: clientUser.id, clientRoleIds: clientUser.clientRoleIds })
-			.from(clientUser)
-			.where(
-				sql`${clientUser.clientRoleIds} @> ${JSON.stringify([id])}::jsonb`,
-			);
-		holderIds = holders.map((holder) => holder.id);
-
-		await tx
-			.update(clientRole)
-			.set({ deletedAt: new Date() })
-			.where(eq(clientRole.id, id));
-		for (const holder of holders) {
-			await tx
-				.update(clientUser)
-				.set({
-					clientRoleIds: holder.clientRoleIds.filter((roleId) => roleId !== id),
-					updatedAt: new Date(),
-				})
-				.where(eq(clientUser.id, holder.id));
-		}
-	});
-
-	for (const userId of holderIds) await clearClientUserCache(userId);
-	logger.info(
-		{ roleId: id, detachedUsers: holderIds.length },
-		"删除客户端角色：已摘除用户引用",
-	);
+	await db
+		.update(clientRole)
+		.set({ deletedAt: new Date() })
+		.where(eq(clientRole.id, id));
 	return true;
 }
