@@ -1,78 +1,123 @@
 /**
- * 门户工作台：登录后的落地页
- *
- * 基座只提供账号概览与自助入口；业务模块（表单、审批、待办等）在衍生项目中
- * 追加自己的卡片与导航项。
+ * 门户表单中心：展示已发布表单，进入填写页
  */
-import { ApiOutlined, ArrowRightOutlined } from "@ant-design/icons";
+import { EditOutlined, SearchOutlined } from "@ant-design/icons";
+import { message } from "@fsdx/ui-spa/antd-static";
+import { formatDateTimeValue } from "@fsdx/ui-spa/table";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Card, Col, Descriptions, Row, Space, Typography } from "antd";
-import { PortalPage, useClientAuth } from "#/client/components/portal";
-
+import {
+	Button,
+	Card,
+	Col,
+	Empty,
+	Input,
+	Row,
+	Space,
+	Tag,
+	Typography,
+} from "antd";
+import { useMemo, useState } from "react";
+import { PortalPage } from "#/client/components/portal";
+import { listPortalFormsSFn } from "#/client/sfns/form-engine-portal.functions";
 export const Route = createFileRoute("/portal/_portal/")({
-	component: PortalHomePage,
+	// loader 内错误交由路由 errorComponent 兜底
+	loader: async () => ({ forms: await listPortalFormsSFn() }),
+	component: PortalFormsPage,
 });
 
-const SHORTCUTS = [
-	{
-		key: "integrations",
-		title: "我的集成",
-		description: "创建用户令牌应用，代表本人调用开放 API",
-		icon: <ApiOutlined />,
-		to: "/portal/integrations",
-	},
-];
+interface PortalFormRow {
+	id: string;
+	code: string;
+	name: string;
+	description: string | null;
+	version: number;
+	updatedAt: string | Date;
+}
 
-function PortalHomePage() {
-	const { user } = useClientAuth();
+function PortalFormsPage() {
+	const forms = Route.useLoaderData().forms as PortalFormRow[];
 	const navigate = useNavigate();
+	const [keyword, setKeyword] = useState("");
+
+	const filtered = useMemo(() => {
+		const text = keyword.trim().toLowerCase();
+		if (!text) return forms;
+		return forms.filter(
+			(form) =>
+				form.name.toLowerCase().includes(text) ||
+				form.code.toLowerCase().includes(text),
+		);
+	}, [forms, keyword]);
+
+	const handleFill = (form: PortalFormRow) => {
+		if (!form.id) {
+			message.error("表单数据异常，请刷新重试");
+			return;
+		}
+		void navigate({
+			to: "/portal/form-engine/$id",
+			params: { id: form.id },
+		});
+	};
 
 	return (
 		<PortalPage>
 			<Space orientation="vertical" size={16} style={{ width: "100%" }}>
 				<div>
 					<Typography.Title level={4} style={{ marginBottom: 4 }}>
-						工作台
+						表单中心
 					</Typography.Title>
 					<Typography.Text type="secondary">
-						账号与自助能力入口；业务办理入口由项目按需接入
+						选择表单发起申请；未提交的内容可先存为草稿，之后在「我的数据」继续填写
 					</Typography.Text>
 				</div>
 
-				<Card title="账号信息" styles={{ body: { paddingTop: 16 } }}>
-					<Descriptions column={2} size="small">
-						<Descriptions.Item label="用户名">
-							{user?.username ?? "—"}
-						</Descriptions.Item>
-						<Descriptions.Item label="邮箱">
-							{user?.email ?? "—"}
-						</Descriptions.Item>
-					</Descriptions>
-				</Card>
+				<Input
+					allowClear
+					prefix={<SearchOutlined />}
+					placeholder="搜索表单名称或编码"
+					value={keyword}
+					onChange={(event) => setKeyword(event.target.value)}
+					style={{ maxWidth: 320 }}
+				/>
 
-				<Row gutter={[16, 16]}>
-					{SHORTCUTS.map((item) => (
-						<Col key={item.key} xs={24} md={12} lg={8}>
-							<Card
-								hoverable
-								onClick={() => void navigate({ to: item.to })}
-								styles={{ body: { minHeight: 96 } }}
-							>
-								<Space orientation="vertical" size={4}>
-									<Typography.Text strong>
-										{item.icon} {item.title}
+				{filtered.length === 0 ? (
+					<Empty description="暂无可用表单" />
+				) : (
+					<Row gutter={[16, 16]}>
+						{filtered.map((form) => (
+							<Col key={form.id} xs={24} md={12} lg={8}>
+								<Card
+									title={form.name}
+									extra={<Tag>v{form.version}</Tag>}
+									styles={{ body: { minHeight: 96 } }}
+									actions={[
+										<Button
+											key="fill"
+											type="link"
+											icon={<EditOutlined />}
+											onClick={() => handleFill(form)}
+										>
+											填写
+										</Button>,
+									]}
+								>
+									<Typography.Paragraph
+										type="secondary"
+										ellipsis={{ rows: 2 }}
+										style={{ marginBottom: 8 }}
+									>
+										{form.description || "暂无说明"}
+									</Typography.Paragraph>
+									<Typography.Text type="secondary" style={{ fontSize: 12 }}>
+										编码 {form.code} · 更新于{" "}
+										{formatDateTimeValue(form.updatedAt) ?? "—"}
 									</Typography.Text>
-									<Typography.Text type="secondary">
-										{item.description}
-									</Typography.Text>
-									<Typography.Link>
-										进入 <ArrowRightOutlined />
-									</Typography.Link>
-								</Space>
-							</Card>
-						</Col>
-					))}
-				</Row>
+								</Card>
+							</Col>
+						))}
+					</Row>
+				)}
 			</Space>
 		</PortalPage>
 	);

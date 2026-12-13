@@ -67,6 +67,13 @@ import { Route as AdminAdminSystemMonitorRouteImport } from './client/routes/adm
 import { Route as AdminAdminTrackQueryRouteImport } from './client/routes/admin/_admin/track/query'
 import { Route as AdminAdminTranslationsContentRouteImport } from './client/routes/admin/_admin/translations/content'
 import { Route as AdminAdminTranslationsUiRouteImport } from './client/routes/admin/_admin/translations/ui'
+import { Route as PortalPortalApprovalsIndexRouteImport } from './client/routes/portal/_portal/approvals/index'
+import { Route as PortalPortalApprovalsInstanceIdRouteImport } from './client/routes/portal/_portal/approvals/$instanceId'
+import { Route as PortalPortalFormEngineIdRouteImport } from './client/routes/portal/_portal/form-engine/$id'
+import { Route as PortalPortalInstancesIndexRouteImport } from './client/routes/portal/_portal/instances/index'
+import { Route as PortalPortalManageIndexRouteImport } from './client/routes/portal/_portal/manage/index'
+import { Route as PortalPortalReportsIndexRouteImport } from './client/routes/portal/_portal/reports/index'
+import { Route as PortalPortalTodosIndexRouteImport } from './client/routes/portal/_portal/todos/index'
 import { Route as AdminAdminExternalCallsTracesIndexRouteImport } from './client/routes/admin/_admin/external-calls/traces/index'
 import { Route as AdminAdminExternalCallsTracesIdRouteImport } from './client/routes/admin/_admin/external-calls/traces.$id'
 import { Route as AdminAdminFileExplorerDownloadSplatRouteImport } from './client/routes/admin/_admin/file-explorer/download.$'
@@ -76,6 +83,23 @@ import { Route as AdminAdminTrackEventMetaIndexRouteImport } from './client/rout
 import { Route as AdminAdminTrackPropertyMetaIndexRouteImport } from './client/routes/admin/_admin/track/property-meta/index'
 import { Route as AdminAdminUsersAdminsIndexRouteImport } from './client/routes/admin/_admin/users/admins/index'
 import { Route as AdminAdminUsersClientsIndexRouteImport } from './client/routes/admin/_admin/users/clients/index'
+import { Route as PortalPortalInstancesIdIndexRouteImport } from './client/routes/portal/_portal/instances/$id/index'
+import { Route as PortalPortalInstancesIdEditRouteImport } from './client/routes/portal/_portal/instances/$id/edit'
+import { Route as PortalPortalManageApprovalIndexRouteImport } from './client/routes/portal/_portal/manage/approval/index'
+import { Route as PortalPortalManageApprovalBindingsRouteImport } from './client/routes/portal/_portal/manage/approval/bindings'
+import { Route as PortalPortalManageApprovalCalendarRouteImport } from './client/routes/portal/_portal/manage/approval/calendar'
+import { Route as PortalPortalManageApprovalChainsRouteImport } from './client/routes/portal/_portal/manage/approval/chains'
+import { Route as PortalPortalManageApprovalCommentsRouteImport } from './client/routes/portal/_portal/manage/approval/comments'
+import { Route as PortalPortalManageApprovalInstancesRouteImport } from './client/routes/portal/_portal/manage/approval/instances'
+import { Route as PortalPortalManageFormEngineIndexRouteImport } from './client/routes/portal/_portal/manage/form-engine/index'
+import { Route as PortalPortalManageApprovalIdDesignRouteImport } from './client/routes/portal/_portal/manage/approval/$id/design'
+import { Route as PortalPortalManageFormEngineIdAnalyticsRouteImport } from './client/routes/portal/_portal/manage/form-engine/$id/analytics'
+import { Route as PortalPortalManageFormEngineIdAutomationsRouteImport } from './client/routes/portal/_portal/manage/form-engine/$id/automations'
+import { Route as PortalPortalManageFormEngineIdDataRouteImport } from './client/routes/portal/_portal/manage/form-engine/$id/data'
+import { Route as PortalPortalManageFormEngineIdDesignRouteImport } from './client/routes/portal/_portal/manage/form-engine/$id/design'
+import { Route as PortalPortalManageFormEngineIdImportRouteImport } from './client/routes/portal/_portal/manage/form-engine/$id/import'
+import { Route as PortalPortalManageFormEngineIdPermissionsRouteImport } from './client/routes/portal/_portal/manage/form-engine/$id/permissions'
+import { Route as PortalPortalManageFormEngineIdPrintTemplatesRouteImport } from './client/routes/portal/_portal/manage/form-engine/$id/print-templates'
 
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
@@ -386,6 +410,46 @@ const AdminAdminTranslationsUiRoute =
     path: '/translations/ui',
     getParentRoute: () => AdminAdminRoute,
   } as any)
+const PortalPortalApprovalsIndexRoute =
+  PortalPortalApprovalsIndexRouteImport.update({
+    id: '/approvals/',
+    path: '/approvals/',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalApprovalsInstanceIdRoute =
+  PortalPortalApprovalsInstanceIdRouteImport.update({
+    id: '/approvals/$instanceId',
+    path: '/approvals/$instanceId',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalFormEngineIdRoute =
+  PortalPortalFormEngineIdRouteImport.update({
+    id: '/form-engine/$id',
+    path: '/form-engine/$id',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalInstancesIndexRoute =
+  PortalPortalInstancesIndexRouteImport.update({
+    id: '/instances/',
+    path: '/instances/',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalManageIndexRoute = PortalPortalManageIndexRouteImport.update({
+  id: '/manage/',
+  path: '/manage/',
+  getParentRoute: () => PortalPortalRoute,
+} as any)
+const PortalPortalReportsIndexRoute =
+  PortalPortalReportsIndexRouteImport.update({
+    id: '/reports/',
+    path: '/reports/',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalTodosIndexRoute = PortalPortalTodosIndexRouteImport.update({
+  id: '/todos/',
+  path: '/todos/',
+  getParentRoute: () => PortalPortalRoute,
+} as any)
 const AdminAdminExternalCallsTracesIndexRoute =
   AdminAdminExternalCallsTracesIndexRouteImport.update({
     id: '/external-calls/traces/',
@@ -440,6 +504,108 @@ const AdminAdminUsersClientsIndexRoute =
     path: '/users/clients/',
     getParentRoute: () => AdminAdminRoute,
   } as any)
+const PortalPortalInstancesIdIndexRoute =
+  PortalPortalInstancesIdIndexRouteImport.update({
+    id: '/instances/$id/',
+    path: '/instances/$id/',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalInstancesIdEditRoute =
+  PortalPortalInstancesIdEditRouteImport.update({
+    id: '/instances/$id/edit',
+    path: '/instances/$id/edit',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalManageApprovalIndexRoute =
+  PortalPortalManageApprovalIndexRouteImport.update({
+    id: '/manage/approval/',
+    path: '/manage/approval/',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalManageApprovalBindingsRoute =
+  PortalPortalManageApprovalBindingsRouteImport.update({
+    id: '/manage/approval/bindings',
+    path: '/manage/approval/bindings',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalManageApprovalCalendarRoute =
+  PortalPortalManageApprovalCalendarRouteImport.update({
+    id: '/manage/approval/calendar',
+    path: '/manage/approval/calendar',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalManageApprovalChainsRoute =
+  PortalPortalManageApprovalChainsRouteImport.update({
+    id: '/manage/approval/chains',
+    path: '/manage/approval/chains',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalManageApprovalCommentsRoute =
+  PortalPortalManageApprovalCommentsRouteImport.update({
+    id: '/manage/approval/comments',
+    path: '/manage/approval/comments',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalManageApprovalInstancesRoute =
+  PortalPortalManageApprovalInstancesRouteImport.update({
+    id: '/manage/approval/instances',
+    path: '/manage/approval/instances',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalManageFormEngineIndexRoute =
+  PortalPortalManageFormEngineIndexRouteImport.update({
+    id: '/manage/form-engine/',
+    path: '/manage/form-engine/',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalManageApprovalIdDesignRoute =
+  PortalPortalManageApprovalIdDesignRouteImport.update({
+    id: '/manage/approval/$id/design',
+    path: '/manage/approval/$id/design',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalManageFormEngineIdAnalyticsRoute =
+  PortalPortalManageFormEngineIdAnalyticsRouteImport.update({
+    id: '/manage/form-engine/$id/analytics',
+    path: '/manage/form-engine/$id/analytics',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalManageFormEngineIdAutomationsRoute =
+  PortalPortalManageFormEngineIdAutomationsRouteImport.update({
+    id: '/manage/form-engine/$id/automations',
+    path: '/manage/form-engine/$id/automations',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalManageFormEngineIdDataRoute =
+  PortalPortalManageFormEngineIdDataRouteImport.update({
+    id: '/manage/form-engine/$id/data',
+    path: '/manage/form-engine/$id/data',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalManageFormEngineIdDesignRoute =
+  PortalPortalManageFormEngineIdDesignRouteImport.update({
+    id: '/manage/form-engine/$id/design',
+    path: '/manage/form-engine/$id/design',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalManageFormEngineIdImportRoute =
+  PortalPortalManageFormEngineIdImportRouteImport.update({
+    id: '/manage/form-engine/$id/import',
+    path: '/manage/form-engine/$id/import',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalManageFormEngineIdPermissionsRoute =
+  PortalPortalManageFormEngineIdPermissionsRouteImport.update({
+    id: '/manage/form-engine/$id/permissions',
+    path: '/manage/form-engine/$id/permissions',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
+const PortalPortalManageFormEngineIdPrintTemplatesRoute =
+  PortalPortalManageFormEngineIdPrintTemplatesRouteImport.update({
+    id: '/manage/form-engine/$id/print-templates',
+    path: '/manage/form-engine/$id/print-templates',
+    getParentRoute: () => PortalPortalRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
@@ -484,6 +650,8 @@ export interface FileRoutesByFullPath {
   '/admin/track/query': typeof AdminAdminTrackQueryRoute
   '/admin/translations/content': typeof AdminAdminTranslationsContentRoute
   '/admin/translations/ui': typeof AdminAdminTranslationsUiRoute
+  '/portal/approvals/$instanceId': typeof PortalPortalApprovalsInstanceIdRoute
+  '/portal/form-engine/$id': typeof PortalPortalFormEngineIdRoute
   '/admin/admin-roles/': typeof AdminAdminAdminRolesIndexRoute
   '/admin/ai-providers/': typeof AdminAdminAiProvidersIndexRoute
   '/admin/client-depts/': typeof AdminAdminClientDeptsIndexRoute
@@ -498,15 +666,37 @@ export interface FileRoutesByFullPath {
   '/admin/messages/': typeof AdminAdminMessagesIndexRoute
   '/admin/news/': typeof AdminAdminNewsIndexRoute
   '/admin/operation-logs/': typeof AdminAdminOperationLogsIndexRoute
+  '/portal/approvals/': typeof PortalPortalApprovalsIndexRoute
+  '/portal/instances/': typeof PortalPortalInstancesIndexRoute
+  '/portal/manage/': typeof PortalPortalManageIndexRoute
+  '/portal/reports/': typeof PortalPortalReportsIndexRoute
+  '/portal/todos/': typeof PortalPortalTodosIndexRoute
   '/admin/external-calls/traces/$id': typeof AdminAdminExternalCallsTracesIdRoute
   '/admin/file-explorer/download/$': typeof AdminAdminFileExplorerDownloadSplatRoute
   '/admin/logs/download/$id': typeof AdminAdminLogsDownloadIdRoute
+  '/portal/instances/$id/edit': typeof PortalPortalInstancesIdEditRoute
+  '/portal/manage/approval/bindings': typeof PortalPortalManageApprovalBindingsRoute
+  '/portal/manage/approval/calendar': typeof PortalPortalManageApprovalCalendarRoute
+  '/portal/manage/approval/chains': typeof PortalPortalManageApprovalChainsRoute
+  '/portal/manage/approval/comments': typeof PortalPortalManageApprovalCommentsRoute
+  '/portal/manage/approval/instances': typeof PortalPortalManageApprovalInstancesRoute
   '/admin/external-calls/traces/': typeof AdminAdminExternalCallsTracesIndexRoute
   '/admin/track/analytics/': typeof AdminAdminTrackAnalyticsIndexRoute
   '/admin/track/event-meta/': typeof AdminAdminTrackEventMetaIndexRoute
   '/admin/track/property-meta/': typeof AdminAdminTrackPropertyMetaIndexRoute
   '/admin/users/admins/': typeof AdminAdminUsersAdminsIndexRoute
   '/admin/users/clients/': typeof AdminAdminUsersClientsIndexRoute
+  '/portal/instances/$id/': typeof PortalPortalInstancesIdIndexRoute
+  '/portal/manage/approval/': typeof PortalPortalManageApprovalIndexRoute
+  '/portal/manage/form-engine/': typeof PortalPortalManageFormEngineIndexRoute
+  '/portal/manage/approval/$id/design': typeof PortalPortalManageApprovalIdDesignRoute
+  '/portal/manage/form-engine/$id/analytics': typeof PortalPortalManageFormEngineIdAnalyticsRoute
+  '/portal/manage/form-engine/$id/automations': typeof PortalPortalManageFormEngineIdAutomationsRoute
+  '/portal/manage/form-engine/$id/data': typeof PortalPortalManageFormEngineIdDataRoute
+  '/portal/manage/form-engine/$id/design': typeof PortalPortalManageFormEngineIdDesignRoute
+  '/portal/manage/form-engine/$id/import': typeof PortalPortalManageFormEngineIdImportRoute
+  '/portal/manage/form-engine/$id/permissions': typeof PortalPortalManageFormEngineIdPermissionsRoute
+  '/portal/manage/form-engine/$id/print-templates': typeof PortalPortalManageFormEngineIdPrintTemplatesRoute
 }
 export interface FileRoutesByTo {
   '/admin': typeof AdminAdminIndexRoute
@@ -549,6 +739,8 @@ export interface FileRoutesByTo {
   '/admin/track/query': typeof AdminAdminTrackQueryRoute
   '/admin/translations/content': typeof AdminAdminTranslationsContentRoute
   '/admin/translations/ui': typeof AdminAdminTranslationsUiRoute
+  '/portal/approvals/$instanceId': typeof PortalPortalApprovalsInstanceIdRoute
+  '/portal/form-engine/$id': typeof PortalPortalFormEngineIdRoute
   '/admin/admin-roles': typeof AdminAdminAdminRolesIndexRoute
   '/admin/ai-providers': typeof AdminAdminAiProvidersIndexRoute
   '/admin/client-depts': typeof AdminAdminClientDeptsIndexRoute
@@ -563,15 +755,37 @@ export interface FileRoutesByTo {
   '/admin/messages': typeof AdminAdminMessagesIndexRoute
   '/admin/news': typeof AdminAdminNewsIndexRoute
   '/admin/operation-logs': typeof AdminAdminOperationLogsIndexRoute
+  '/portal/approvals': typeof PortalPortalApprovalsIndexRoute
+  '/portal/instances': typeof PortalPortalInstancesIndexRoute
+  '/portal/manage': typeof PortalPortalManageIndexRoute
+  '/portal/reports': typeof PortalPortalReportsIndexRoute
+  '/portal/todos': typeof PortalPortalTodosIndexRoute
   '/admin/external-calls/traces/$id': typeof AdminAdminExternalCallsTracesIdRoute
   '/admin/file-explorer/download/$': typeof AdminAdminFileExplorerDownloadSplatRoute
   '/admin/logs/download/$id': typeof AdminAdminLogsDownloadIdRoute
+  '/portal/instances/$id/edit': typeof PortalPortalInstancesIdEditRoute
+  '/portal/manage/approval/bindings': typeof PortalPortalManageApprovalBindingsRoute
+  '/portal/manage/approval/calendar': typeof PortalPortalManageApprovalCalendarRoute
+  '/portal/manage/approval/chains': typeof PortalPortalManageApprovalChainsRoute
+  '/portal/manage/approval/comments': typeof PortalPortalManageApprovalCommentsRoute
+  '/portal/manage/approval/instances': typeof PortalPortalManageApprovalInstancesRoute
   '/admin/external-calls/traces': typeof AdminAdminExternalCallsTracesIndexRoute
   '/admin/track/analytics': typeof AdminAdminTrackAnalyticsIndexRoute
   '/admin/track/event-meta': typeof AdminAdminTrackEventMetaIndexRoute
   '/admin/track/property-meta': typeof AdminAdminTrackPropertyMetaIndexRoute
   '/admin/users/admins': typeof AdminAdminUsersAdminsIndexRoute
   '/admin/users/clients': typeof AdminAdminUsersClientsIndexRoute
+  '/portal/instances/$id': typeof PortalPortalInstancesIdIndexRoute
+  '/portal/manage/approval': typeof PortalPortalManageApprovalIndexRoute
+  '/portal/manage/form-engine': typeof PortalPortalManageFormEngineIndexRoute
+  '/portal/manage/approval/$id/design': typeof PortalPortalManageApprovalIdDesignRoute
+  '/portal/manage/form-engine/$id/analytics': typeof PortalPortalManageFormEngineIdAnalyticsRoute
+  '/portal/manage/form-engine/$id/automations': typeof PortalPortalManageFormEngineIdAutomationsRoute
+  '/portal/manage/form-engine/$id/data': typeof PortalPortalManageFormEngineIdDataRoute
+  '/portal/manage/form-engine/$id/design': typeof PortalPortalManageFormEngineIdDesignRoute
+  '/portal/manage/form-engine/$id/import': typeof PortalPortalManageFormEngineIdImportRoute
+  '/portal/manage/form-engine/$id/permissions': typeof PortalPortalManageFormEngineIdPermissionsRoute
+  '/portal/manage/form-engine/$id/print-templates': typeof PortalPortalManageFormEngineIdPrintTemplatesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -619,6 +833,8 @@ export interface FileRoutesById {
   '/admin/_admin/track/query': typeof AdminAdminTrackQueryRoute
   '/admin/_admin/translations/content': typeof AdminAdminTranslationsContentRoute
   '/admin/_admin/translations/ui': typeof AdminAdminTranslationsUiRoute
+  '/portal/_portal/approvals/$instanceId': typeof PortalPortalApprovalsInstanceIdRoute
+  '/portal/_portal/form-engine/$id': typeof PortalPortalFormEngineIdRoute
   '/admin/_admin/admin-roles/': typeof AdminAdminAdminRolesIndexRoute
   '/admin/_admin/ai-providers/': typeof AdminAdminAiProvidersIndexRoute
   '/admin/_admin/client-depts/': typeof AdminAdminClientDeptsIndexRoute
@@ -633,15 +849,37 @@ export interface FileRoutesById {
   '/admin/_admin/messages/': typeof AdminAdminMessagesIndexRoute
   '/admin/_admin/news/': typeof AdminAdminNewsIndexRoute
   '/admin/_admin/operation-logs/': typeof AdminAdminOperationLogsIndexRoute
+  '/portal/_portal/approvals/': typeof PortalPortalApprovalsIndexRoute
+  '/portal/_portal/instances/': typeof PortalPortalInstancesIndexRoute
+  '/portal/_portal/manage/': typeof PortalPortalManageIndexRoute
+  '/portal/_portal/reports/': typeof PortalPortalReportsIndexRoute
+  '/portal/_portal/todos/': typeof PortalPortalTodosIndexRoute
   '/admin/_admin/external-calls/traces/$id': typeof AdminAdminExternalCallsTracesIdRoute
   '/admin/_admin/file-explorer/download/$': typeof AdminAdminFileExplorerDownloadSplatRoute
   '/admin/_admin/logs/download/$id': typeof AdminAdminLogsDownloadIdRoute
+  '/portal/_portal/instances/$id/edit': typeof PortalPortalInstancesIdEditRoute
+  '/portal/_portal/manage/approval/bindings': typeof PortalPortalManageApprovalBindingsRoute
+  '/portal/_portal/manage/approval/calendar': typeof PortalPortalManageApprovalCalendarRoute
+  '/portal/_portal/manage/approval/chains': typeof PortalPortalManageApprovalChainsRoute
+  '/portal/_portal/manage/approval/comments': typeof PortalPortalManageApprovalCommentsRoute
+  '/portal/_portal/manage/approval/instances': typeof PortalPortalManageApprovalInstancesRoute
   '/admin/_admin/external-calls/traces/': typeof AdminAdminExternalCallsTracesIndexRoute
   '/admin/_admin/track/analytics/': typeof AdminAdminTrackAnalyticsIndexRoute
   '/admin/_admin/track/event-meta/': typeof AdminAdminTrackEventMetaIndexRoute
   '/admin/_admin/track/property-meta/': typeof AdminAdminTrackPropertyMetaIndexRoute
   '/admin/_admin/users/admins/': typeof AdminAdminUsersAdminsIndexRoute
   '/admin/_admin/users/clients/': typeof AdminAdminUsersClientsIndexRoute
+  '/portal/_portal/instances/$id/': typeof PortalPortalInstancesIdIndexRoute
+  '/portal/_portal/manage/approval/': typeof PortalPortalManageApprovalIndexRoute
+  '/portal/_portal/manage/form-engine/': typeof PortalPortalManageFormEngineIndexRoute
+  '/portal/_portal/manage/approval/$id/design': typeof PortalPortalManageApprovalIdDesignRoute
+  '/portal/_portal/manage/form-engine/$id/analytics': typeof PortalPortalManageFormEngineIdAnalyticsRoute
+  '/portal/_portal/manage/form-engine/$id/automations': typeof PortalPortalManageFormEngineIdAutomationsRoute
+  '/portal/_portal/manage/form-engine/$id/data': typeof PortalPortalManageFormEngineIdDataRoute
+  '/portal/_portal/manage/form-engine/$id/design': typeof PortalPortalManageFormEngineIdDesignRoute
+  '/portal/_portal/manage/form-engine/$id/import': typeof PortalPortalManageFormEngineIdImportRoute
+  '/portal/_portal/manage/form-engine/$id/permissions': typeof PortalPortalManageFormEngineIdPermissionsRoute
+  '/portal/_portal/manage/form-engine/$id/print-templates': typeof PortalPortalManageFormEngineIdPrintTemplatesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -688,6 +926,8 @@ export interface FileRouteTypes {
     | '/admin/track/query'
     | '/admin/translations/content'
     | '/admin/translations/ui'
+    | '/portal/approvals/$instanceId'
+    | '/portal/form-engine/$id'
     | '/admin/admin-roles/'
     | '/admin/ai-providers/'
     | '/admin/client-depts/'
@@ -702,15 +942,37 @@ export interface FileRouteTypes {
     | '/admin/messages/'
     | '/admin/news/'
     | '/admin/operation-logs/'
+    | '/portal/approvals/'
+    | '/portal/instances/'
+    | '/portal/manage/'
+    | '/portal/reports/'
+    | '/portal/todos/'
     | '/admin/external-calls/traces/$id'
     | '/admin/file-explorer/download/$'
     | '/admin/logs/download/$id'
+    | '/portal/instances/$id/edit'
+    | '/portal/manage/approval/bindings'
+    | '/portal/manage/approval/calendar'
+    | '/portal/manage/approval/chains'
+    | '/portal/manage/approval/comments'
+    | '/portal/manage/approval/instances'
     | '/admin/external-calls/traces/'
     | '/admin/track/analytics/'
     | '/admin/track/event-meta/'
     | '/admin/track/property-meta/'
     | '/admin/users/admins/'
     | '/admin/users/clients/'
+    | '/portal/instances/$id/'
+    | '/portal/manage/approval/'
+    | '/portal/manage/form-engine/'
+    | '/portal/manage/approval/$id/design'
+    | '/portal/manage/form-engine/$id/analytics'
+    | '/portal/manage/form-engine/$id/automations'
+    | '/portal/manage/form-engine/$id/data'
+    | '/portal/manage/form-engine/$id/design'
+    | '/portal/manage/form-engine/$id/import'
+    | '/portal/manage/form-engine/$id/permissions'
+    | '/portal/manage/form-engine/$id/print-templates'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/admin'
@@ -753,6 +1015,8 @@ export interface FileRouteTypes {
     | '/admin/track/query'
     | '/admin/translations/content'
     | '/admin/translations/ui'
+    | '/portal/approvals/$instanceId'
+    | '/portal/form-engine/$id'
     | '/admin/admin-roles'
     | '/admin/ai-providers'
     | '/admin/client-depts'
@@ -767,15 +1031,37 @@ export interface FileRouteTypes {
     | '/admin/messages'
     | '/admin/news'
     | '/admin/operation-logs'
+    | '/portal/approvals'
+    | '/portal/instances'
+    | '/portal/manage'
+    | '/portal/reports'
+    | '/portal/todos'
     | '/admin/external-calls/traces/$id'
     | '/admin/file-explorer/download/$'
     | '/admin/logs/download/$id'
+    | '/portal/instances/$id/edit'
+    | '/portal/manage/approval/bindings'
+    | '/portal/manage/approval/calendar'
+    | '/portal/manage/approval/chains'
+    | '/portal/manage/approval/comments'
+    | '/portal/manage/approval/instances'
     | '/admin/external-calls/traces'
     | '/admin/track/analytics'
     | '/admin/track/event-meta'
     | '/admin/track/property-meta'
     | '/admin/users/admins'
     | '/admin/users/clients'
+    | '/portal/instances/$id'
+    | '/portal/manage/approval'
+    | '/portal/manage/form-engine'
+    | '/portal/manage/approval/$id/design'
+    | '/portal/manage/form-engine/$id/analytics'
+    | '/portal/manage/form-engine/$id/automations'
+    | '/portal/manage/form-engine/$id/data'
+    | '/portal/manage/form-engine/$id/design'
+    | '/portal/manage/form-engine/$id/import'
+    | '/portal/manage/form-engine/$id/permissions'
+    | '/portal/manage/form-engine/$id/print-templates'
   id:
     | '__root__'
     | '/admin'
@@ -822,6 +1108,8 @@ export interface FileRouteTypes {
     | '/admin/_admin/track/query'
     | '/admin/_admin/translations/content'
     | '/admin/_admin/translations/ui'
+    | '/portal/_portal/approvals/$instanceId'
+    | '/portal/_portal/form-engine/$id'
     | '/admin/_admin/admin-roles/'
     | '/admin/_admin/ai-providers/'
     | '/admin/_admin/client-depts/'
@@ -836,15 +1124,37 @@ export interface FileRouteTypes {
     | '/admin/_admin/messages/'
     | '/admin/_admin/news/'
     | '/admin/_admin/operation-logs/'
+    | '/portal/_portal/approvals/'
+    | '/portal/_portal/instances/'
+    | '/portal/_portal/manage/'
+    | '/portal/_portal/reports/'
+    | '/portal/_portal/todos/'
     | '/admin/_admin/external-calls/traces/$id'
     | '/admin/_admin/file-explorer/download/$'
     | '/admin/_admin/logs/download/$id'
+    | '/portal/_portal/instances/$id/edit'
+    | '/portal/_portal/manage/approval/bindings'
+    | '/portal/_portal/manage/approval/calendar'
+    | '/portal/_portal/manage/approval/chains'
+    | '/portal/_portal/manage/approval/comments'
+    | '/portal/_portal/manage/approval/instances'
     | '/admin/_admin/external-calls/traces/'
     | '/admin/_admin/track/analytics/'
     | '/admin/_admin/track/event-meta/'
     | '/admin/_admin/track/property-meta/'
     | '/admin/_admin/users/admins/'
     | '/admin/_admin/users/clients/'
+    | '/portal/_portal/instances/$id/'
+    | '/portal/_portal/manage/approval/'
+    | '/portal/_portal/manage/form-engine/'
+    | '/portal/_portal/manage/approval/$id/design'
+    | '/portal/_portal/manage/form-engine/$id/analytics'
+    | '/portal/_portal/manage/form-engine/$id/automations'
+    | '/portal/_portal/manage/form-engine/$id/data'
+    | '/portal/_portal/manage/form-engine/$id/design'
+    | '/portal/_portal/manage/form-engine/$id/import'
+    | '/portal/_portal/manage/form-engine/$id/permissions'
+    | '/portal/_portal/manage/form-engine/$id/print-templates'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1267,6 +1577,55 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminTranslationsUiRouteImport
       parentRoute: typeof AdminAdminRoute
     }
+    '/portal/_portal/approvals/': {
+      id: '/portal/_portal/approvals/'
+      path: '/approvals'
+      fullPath: '/portal/approvals/'
+      preLoaderRoute: typeof PortalPortalApprovalsIndexRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/approvals/$instanceId': {
+      id: '/portal/_portal/approvals/$instanceId'
+      path: '/approvals/$instanceId'
+      fullPath: '/portal/approvals/$instanceId'
+      preLoaderRoute: typeof PortalPortalApprovalsInstanceIdRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/form-engine/$id': {
+      id: '/portal/_portal/form-engine/$id'
+      path: '/form-engine/$id'
+      fullPath: '/portal/form-engine/$id'
+      preLoaderRoute: typeof PortalPortalFormEngineIdRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/instances/': {
+      id: '/portal/_portal/instances/'
+      path: '/instances'
+      fullPath: '/portal/instances/'
+      preLoaderRoute: typeof PortalPortalInstancesIndexRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/manage/': {
+      id: '/portal/_portal/manage/'
+      path: '/manage'
+      fullPath: '/portal/manage/'
+      preLoaderRoute: typeof PortalPortalManageIndexRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/reports/': {
+      id: '/portal/_portal/reports/'
+      path: '/reports'
+      fullPath: '/portal/reports/'
+      preLoaderRoute: typeof PortalPortalReportsIndexRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/todos/': {
+      id: '/portal/_portal/todos/'
+      path: '/todos'
+      fullPath: '/portal/todos/'
+      preLoaderRoute: typeof PortalPortalTodosIndexRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
     '/admin/_admin/external-calls/traces/': {
       id: '/admin/_admin/external-calls/traces/'
       path: '/external-calls/traces'
@@ -1329,6 +1688,125 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/users/clients/'
       preLoaderRoute: typeof AdminAdminUsersClientsIndexRouteImport
       parentRoute: typeof AdminAdminRoute
+    }
+    '/portal/_portal/instances/$id/': {
+      id: '/portal/_portal/instances/$id/'
+      path: '/instances/$id'
+      fullPath: '/portal/instances/$id/'
+      preLoaderRoute: typeof PortalPortalInstancesIdIndexRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/instances/$id/edit': {
+      id: '/portal/_portal/instances/$id/edit'
+      path: '/instances/$id/edit'
+      fullPath: '/portal/instances/$id/edit'
+      preLoaderRoute: typeof PortalPortalInstancesIdEditRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/manage/approval/': {
+      id: '/portal/_portal/manage/approval/'
+      path: '/manage/approval'
+      fullPath: '/portal/manage/approval/'
+      preLoaderRoute: typeof PortalPortalManageApprovalIndexRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/manage/approval/bindings': {
+      id: '/portal/_portal/manage/approval/bindings'
+      path: '/manage/approval/bindings'
+      fullPath: '/portal/manage/approval/bindings'
+      preLoaderRoute: typeof PortalPortalManageApprovalBindingsRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/manage/approval/calendar': {
+      id: '/portal/_portal/manage/approval/calendar'
+      path: '/manage/approval/calendar'
+      fullPath: '/portal/manage/approval/calendar'
+      preLoaderRoute: typeof PortalPortalManageApprovalCalendarRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/manage/approval/chains': {
+      id: '/portal/_portal/manage/approval/chains'
+      path: '/manage/approval/chains'
+      fullPath: '/portal/manage/approval/chains'
+      preLoaderRoute: typeof PortalPortalManageApprovalChainsRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/manage/approval/comments': {
+      id: '/portal/_portal/manage/approval/comments'
+      path: '/manage/approval/comments'
+      fullPath: '/portal/manage/approval/comments'
+      preLoaderRoute: typeof PortalPortalManageApprovalCommentsRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/manage/approval/instances': {
+      id: '/portal/_portal/manage/approval/instances'
+      path: '/manage/approval/instances'
+      fullPath: '/portal/manage/approval/instances'
+      preLoaderRoute: typeof PortalPortalManageApprovalInstancesRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/manage/form-engine/': {
+      id: '/portal/_portal/manage/form-engine/'
+      path: '/manage/form-engine'
+      fullPath: '/portal/manage/form-engine/'
+      preLoaderRoute: typeof PortalPortalManageFormEngineIndexRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/manage/approval/$id/design': {
+      id: '/portal/_portal/manage/approval/$id/design'
+      path: '/manage/approval/$id/design'
+      fullPath: '/portal/manage/approval/$id/design'
+      preLoaderRoute: typeof PortalPortalManageApprovalIdDesignRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/manage/form-engine/$id/analytics': {
+      id: '/portal/_portal/manage/form-engine/$id/analytics'
+      path: '/manage/form-engine/$id/analytics'
+      fullPath: '/portal/manage/form-engine/$id/analytics'
+      preLoaderRoute: typeof PortalPortalManageFormEngineIdAnalyticsRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/manage/form-engine/$id/automations': {
+      id: '/portal/_portal/manage/form-engine/$id/automations'
+      path: '/manage/form-engine/$id/automations'
+      fullPath: '/portal/manage/form-engine/$id/automations'
+      preLoaderRoute: typeof PortalPortalManageFormEngineIdAutomationsRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/manage/form-engine/$id/data': {
+      id: '/portal/_portal/manage/form-engine/$id/data'
+      path: '/manage/form-engine/$id/data'
+      fullPath: '/portal/manage/form-engine/$id/data'
+      preLoaderRoute: typeof PortalPortalManageFormEngineIdDataRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/manage/form-engine/$id/design': {
+      id: '/portal/_portal/manage/form-engine/$id/design'
+      path: '/manage/form-engine/$id/design'
+      fullPath: '/portal/manage/form-engine/$id/design'
+      preLoaderRoute: typeof PortalPortalManageFormEngineIdDesignRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/manage/form-engine/$id/import': {
+      id: '/portal/_portal/manage/form-engine/$id/import'
+      path: '/manage/form-engine/$id/import'
+      fullPath: '/portal/manage/form-engine/$id/import'
+      preLoaderRoute: typeof PortalPortalManageFormEngineIdImportRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/manage/form-engine/$id/permissions': {
+      id: '/portal/_portal/manage/form-engine/$id/permissions'
+      path: '/manage/form-engine/$id/permissions'
+      fullPath: '/portal/manage/form-engine/$id/permissions'
+      preLoaderRoute: typeof PortalPortalManageFormEngineIdPermissionsRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/manage/form-engine/$id/print-templates': {
+      id: '/portal/_portal/manage/form-engine/$id/print-templates'
+      path: '/manage/form-engine/$id/print-templates'
+      fullPath: '/portal/manage/form-engine/$id/print-templates'
+      preLoaderRoute: typeof PortalPortalManageFormEngineIdPrintTemplatesRouteImport
+      parentRoute: typeof PortalPortalRoute
     }
   }
 }
@@ -1459,12 +1937,73 @@ interface PortalPortalRouteChildren {
   PortalPortalIntegrationsRoute: typeof PortalPortalIntegrationsRoute
   PortalPortalMessagesRoute: typeof PortalPortalMessagesRoute
   PortalPortalIndexRoute: typeof PortalPortalIndexRoute
+  PortalPortalApprovalsInstanceIdRoute: typeof PortalPortalApprovalsInstanceIdRoute
+  PortalPortalFormEngineIdRoute: typeof PortalPortalFormEngineIdRoute
+  PortalPortalApprovalsIndexRoute: typeof PortalPortalApprovalsIndexRoute
+  PortalPortalInstancesIndexRoute: typeof PortalPortalInstancesIndexRoute
+  PortalPortalManageIndexRoute: typeof PortalPortalManageIndexRoute
+  PortalPortalReportsIndexRoute: typeof PortalPortalReportsIndexRoute
+  PortalPortalTodosIndexRoute: typeof PortalPortalTodosIndexRoute
+  PortalPortalInstancesIdEditRoute: typeof PortalPortalInstancesIdEditRoute
+  PortalPortalManageApprovalBindingsRoute: typeof PortalPortalManageApprovalBindingsRoute
+  PortalPortalManageApprovalCalendarRoute: typeof PortalPortalManageApprovalCalendarRoute
+  PortalPortalManageApprovalChainsRoute: typeof PortalPortalManageApprovalChainsRoute
+  PortalPortalManageApprovalCommentsRoute: typeof PortalPortalManageApprovalCommentsRoute
+  PortalPortalManageApprovalInstancesRoute: typeof PortalPortalManageApprovalInstancesRoute
+  PortalPortalInstancesIdIndexRoute: typeof PortalPortalInstancesIdIndexRoute
+  PortalPortalManageApprovalIndexRoute: typeof PortalPortalManageApprovalIndexRoute
+  PortalPortalManageFormEngineIndexRoute: typeof PortalPortalManageFormEngineIndexRoute
+  PortalPortalManageApprovalIdDesignRoute: typeof PortalPortalManageApprovalIdDesignRoute
+  PortalPortalManageFormEngineIdAnalyticsRoute: typeof PortalPortalManageFormEngineIdAnalyticsRoute
+  PortalPortalManageFormEngineIdAutomationsRoute: typeof PortalPortalManageFormEngineIdAutomationsRoute
+  PortalPortalManageFormEngineIdDataRoute: typeof PortalPortalManageFormEngineIdDataRoute
+  PortalPortalManageFormEngineIdDesignRoute: typeof PortalPortalManageFormEngineIdDesignRoute
+  PortalPortalManageFormEngineIdImportRoute: typeof PortalPortalManageFormEngineIdImportRoute
+  PortalPortalManageFormEngineIdPermissionsRoute: typeof PortalPortalManageFormEngineIdPermissionsRoute
+  PortalPortalManageFormEngineIdPrintTemplatesRoute: typeof PortalPortalManageFormEngineIdPrintTemplatesRoute
 }
 
 const PortalPortalRouteChildren: PortalPortalRouteChildren = {
   PortalPortalIntegrationsRoute: PortalPortalIntegrationsRoute,
   PortalPortalMessagesRoute: PortalPortalMessagesRoute,
   PortalPortalIndexRoute: PortalPortalIndexRoute,
+  PortalPortalApprovalsInstanceIdRoute: PortalPortalApprovalsInstanceIdRoute,
+  PortalPortalFormEngineIdRoute: PortalPortalFormEngineIdRoute,
+  PortalPortalApprovalsIndexRoute: PortalPortalApprovalsIndexRoute,
+  PortalPortalInstancesIndexRoute: PortalPortalInstancesIndexRoute,
+  PortalPortalManageIndexRoute: PortalPortalManageIndexRoute,
+  PortalPortalReportsIndexRoute: PortalPortalReportsIndexRoute,
+  PortalPortalTodosIndexRoute: PortalPortalTodosIndexRoute,
+  PortalPortalInstancesIdEditRoute: PortalPortalInstancesIdEditRoute,
+  PortalPortalManageApprovalBindingsRoute:
+    PortalPortalManageApprovalBindingsRoute,
+  PortalPortalManageApprovalCalendarRoute:
+    PortalPortalManageApprovalCalendarRoute,
+  PortalPortalManageApprovalChainsRoute: PortalPortalManageApprovalChainsRoute,
+  PortalPortalManageApprovalCommentsRoute:
+    PortalPortalManageApprovalCommentsRoute,
+  PortalPortalManageApprovalInstancesRoute:
+    PortalPortalManageApprovalInstancesRoute,
+  PortalPortalInstancesIdIndexRoute: PortalPortalInstancesIdIndexRoute,
+  PortalPortalManageApprovalIndexRoute: PortalPortalManageApprovalIndexRoute,
+  PortalPortalManageFormEngineIndexRoute:
+    PortalPortalManageFormEngineIndexRoute,
+  PortalPortalManageApprovalIdDesignRoute:
+    PortalPortalManageApprovalIdDesignRoute,
+  PortalPortalManageFormEngineIdAnalyticsRoute:
+    PortalPortalManageFormEngineIdAnalyticsRoute,
+  PortalPortalManageFormEngineIdAutomationsRoute:
+    PortalPortalManageFormEngineIdAutomationsRoute,
+  PortalPortalManageFormEngineIdDataRoute:
+    PortalPortalManageFormEngineIdDataRoute,
+  PortalPortalManageFormEngineIdDesignRoute:
+    PortalPortalManageFormEngineIdDesignRoute,
+  PortalPortalManageFormEngineIdImportRoute:
+    PortalPortalManageFormEngineIdImportRoute,
+  PortalPortalManageFormEngineIdPermissionsRoute:
+    PortalPortalManageFormEngineIdPermissionsRoute,
+  PortalPortalManageFormEngineIdPrintTemplatesRoute:
+    PortalPortalManageFormEngineIdPrintTemplatesRoute,
 }
 
 const PortalPortalRouteWithChildren = PortalPortalRoute._addFileChildren(

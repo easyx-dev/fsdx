@@ -14,26 +14,14 @@ export const APPROVAL_SUBJECT_TYPES = {
 /** 通配主体类型：不限制绑定到哪一种业务 */
 export const APPROVAL_SUBJECT_ANY = "*";
 
-/** 审批处理页路径 */
-export const APPROVAL_PAGE_PATH = "/portal/approvals";
-
-/** 审批任务链接：带 taskId，避免同一实例多节点同人时定位不到任务 */
-export function approvalTaskLink(instanceId: string, taskId: string): string {
-	return `${APPROVAL_PAGE_PATH}/${instanceId}?task=${taskId}`;
-}
-
-/** 审批实例详情路径（只读） */
-export function approvalInstanceLink(instanceId: string): string {
-	return `${APPROVAL_PAGE_PATH}/${instanceId}`;
-}
-
-/** 门户待办中心路径（催办通知指向这里） */
-export const APPROVAL_TODO_PATH = "/portal/todos";
-
-/** 附件读取地址：审批包只存文件 id，读取链接由宿主注入 */
-export function approvalAttachmentLink(fileId: string): string {
-	return `/file/r/${fileId}`;
-}
+// 路径常量是客户端与服务端共用的（客户端层不允许引用 #/services/**），故定义在 constants
+export {
+	APPROVAL_PAGE_PATH,
+	APPROVAL_TODO_PATH,
+	approvalAttachmentLink,
+	approvalInstanceLink,
+	approvalTaskLink,
+} from "#/constants/approval";
 
 /** 推送/通知场景：审批相关统一前缀，便于渠道策略按场景配置 */
 export const APPROVAL_SCENES = {
@@ -42,3 +30,9 @@ export const APPROVAL_SCENES = {
 	CC: "approval-cc",
 	NUDGE: "approval-nudge",
 } as const;
+
+/** 审批流程设计场景：AI 会话落 ai_conversation 时按此场景隔离 */
+export const APPROVAL_DESIGN_SCENE = "approval.design";
+
+/** 审批流程模板主体类型：会话归属对象是审批流程 id */
+export const APPROVAL_FLOW_SUBJECT = "approval-flow";
