@@ -103,7 +103,8 @@ export function logOperation(params: OperationLogInput): void {
 
 /** CRUD 审计日志的操作用户（结构化入参，避免依赖中间件类型） */
 export interface CrudLogOperator {
-	id: string;
+	/** 操作者 id；应用令牌 / 系统动作没有站内用户时为 null（不可传空串，落库列是 uuid） */
+	id: string | null;
 	username: string;
 }
 
