@@ -25,6 +25,8 @@ import { Route as AdminAdminIntegrationsRouteImport } from './client/routes/admi
 import { Route as AdminForgotPasswordIndexRouteImport } from './client/routes/admin/forgot-password/index'
 import { Route as AdminInitIndexRouteImport } from './client/routes/admin/init/index'
 import { Route as AdminLoginIndexRouteImport } from './client/routes/admin/login/index'
+import { Route as ApiApprovalAiChatRouteImport } from './client/routes/api/approval/ai-chat'
+import { Route as ApiFormEngineAiChatRouteImport } from './client/routes/api/form-engine/ai-chat'
 import { Route as ApiOauthMeRouteImport } from './client/routes/api/oauth/me'
 import { Route as ApiOauthTokenRouteImport } from './client/routes/api/oauth/token'
 import { Route as FileRIdRouteImport } from './client/routes/file/r.$id'
@@ -67,6 +69,8 @@ import { Route as AdminAdminSystemMonitorRouteImport } from './client/routes/adm
 import { Route as AdminAdminTrackQueryRouteImport } from './client/routes/admin/_admin/track/query'
 import { Route as AdminAdminTranslationsContentRouteImport } from './client/routes/admin/_admin/translations/content'
 import { Route as AdminAdminTranslationsUiRouteImport } from './client/routes/admin/_admin/translations/ui'
+import { Route as ApiAppApprovalInstancesRouteImport } from './client/routes/api/app/approval/instances'
+import { Route as ApiUserApprovalInstancesRouteImport } from './client/routes/api/user/approval/instances'
 import { Route as PortalPortalApprovalsIndexRouteImport } from './client/routes/portal/_portal/approvals/index'
 import { Route as PortalPortalApprovalsInstanceIdRouteImport } from './client/routes/portal/_portal/approvals/$instanceId'
 import { Route as PortalPortalFormEngineIdRouteImport } from './client/routes/portal/_portal/form-engine/$id'
@@ -83,6 +87,21 @@ import { Route as AdminAdminTrackEventMetaIndexRouteImport } from './client/rout
 import { Route as AdminAdminTrackPropertyMetaIndexRouteImport } from './client/routes/admin/_admin/track/property-meta/index'
 import { Route as AdminAdminUsersAdminsIndexRouteImport } from './client/routes/admin/_admin/users/admins/index'
 import { Route as AdminAdminUsersClientsIndexRouteImport } from './client/routes/admin/_admin/users/clients/index'
+import { Route as ApiAppApprovalInstancesCancelRouteImport } from './client/routes/api/app/approval/instances.cancel'
+import { Route as ApiAppApprovalInstancesDetailRouteImport } from './client/routes/api/app/approval/instances.detail'
+import { Route as ApiAppApprovalInstancesQueryRouteImport } from './client/routes/api/app/approval/instances.query'
+import { Route as ApiAppApprovalInstancesResumeRouteImport } from './client/routes/api/app/approval/instances.resume'
+import { Route as ApiAppApprovalInstancesSuspendRouteImport } from './client/routes/api/app/approval/instances.suspend'
+import { Route as ApiAppApprovalInstancesWithdrawRouteImport } from './client/routes/api/app/approval/instances.withdraw'
+import { Route as ApiAppApprovalTasksActionRouteImport } from './client/routes/api/app/approval/tasks.action'
+import { Route as ApiAppApprovalTasksActionBatchRouteImport } from './client/routes/api/app/approval/tasks.action-batch'
+import { Route as ApiAppApprovalTasksAllRouteImport } from './client/routes/api/app/approval/tasks.all'
+import { Route as ApiUserApprovalInstancesDetailRouteImport } from './client/routes/api/user/approval/instances.detail'
+import { Route as ApiUserApprovalInstancesQueryRouteImport } from './client/routes/api/user/approval/instances.query'
+import { Route as ApiUserApprovalInstancesWithdrawRouteImport } from './client/routes/api/user/approval/instances.withdraw'
+import { Route as ApiUserApprovalTasksActionRouteImport } from './client/routes/api/user/approval/tasks.action'
+import { Route as ApiUserApprovalTasksActionBatchRouteImport } from './client/routes/api/user/approval/tasks.action-batch'
+import { Route as ApiUserApprovalTasksQueryRouteImport } from './client/routes/api/user/approval/tasks.query'
 import { Route as PortalPortalInstancesIdIndexRouteImport } from './client/routes/portal/_portal/instances/$id/index'
 import { Route as PortalPortalInstancesIdEditRouteImport } from './client/routes/portal/_portal/instances/$id/edit'
 import { Route as PortalPortalManageApprovalIndexRouteImport } from './client/routes/portal/_portal/manage/approval/index'
@@ -179,6 +198,16 @@ const AdminLoginIndexRoute = AdminLoginIndexRouteImport.update({
   id: '/login/',
   path: '/login/',
   getParentRoute: () => AdminRoute,
+} as any)
+const ApiApprovalAiChatRoute = ApiApprovalAiChatRouteImport.update({
+  id: '/api/approval/ai-chat',
+  path: '/api/approval/ai-chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFormEngineAiChatRoute = ApiFormEngineAiChatRouteImport.update({
+  id: '/api/form-engine/ai-chat',
+  path: '/api/form-engine/ai-chat',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiOauthMeRoute = ApiOauthMeRouteImport.update({
   id: '/api/oauth/me',
@@ -410,6 +439,17 @@ const AdminAdminTranslationsUiRoute =
     path: '/translations/ui',
     getParentRoute: () => AdminAdminRoute,
   } as any)
+const ApiAppApprovalInstancesRoute = ApiAppApprovalInstancesRouteImport.update({
+  id: '/api/app/approval/instances',
+  path: '/api/app/approval/instances',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiUserApprovalInstancesRoute =
+  ApiUserApprovalInstancesRouteImport.update({
+    id: '/api/user/approval/instances',
+    path: '/api/user/approval/instances',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const PortalPortalApprovalsIndexRoute =
   PortalPortalApprovalsIndexRouteImport.update({
     id: '/approvals/',
@@ -503,6 +543,95 @@ const AdminAdminUsersClientsIndexRoute =
     id: '/users/clients/',
     path: '/users/clients/',
     getParentRoute: () => AdminAdminRoute,
+  } as any)
+const ApiAppApprovalInstancesCancelRoute =
+  ApiAppApprovalInstancesCancelRouteImport.update({
+    id: '/cancel',
+    path: '/cancel',
+    getParentRoute: () => ApiAppApprovalInstancesRoute,
+  } as any)
+const ApiAppApprovalInstancesDetailRoute =
+  ApiAppApprovalInstancesDetailRouteImport.update({
+    id: '/detail',
+    path: '/detail',
+    getParentRoute: () => ApiAppApprovalInstancesRoute,
+  } as any)
+const ApiAppApprovalInstancesQueryRoute =
+  ApiAppApprovalInstancesQueryRouteImport.update({
+    id: '/query',
+    path: '/query',
+    getParentRoute: () => ApiAppApprovalInstancesRoute,
+  } as any)
+const ApiAppApprovalInstancesResumeRoute =
+  ApiAppApprovalInstancesResumeRouteImport.update({
+    id: '/resume',
+    path: '/resume',
+    getParentRoute: () => ApiAppApprovalInstancesRoute,
+  } as any)
+const ApiAppApprovalInstancesSuspendRoute =
+  ApiAppApprovalInstancesSuspendRouteImport.update({
+    id: '/suspend',
+    path: '/suspend',
+    getParentRoute: () => ApiAppApprovalInstancesRoute,
+  } as any)
+const ApiAppApprovalInstancesWithdrawRoute =
+  ApiAppApprovalInstancesWithdrawRouteImport.update({
+    id: '/withdraw',
+    path: '/withdraw',
+    getParentRoute: () => ApiAppApprovalInstancesRoute,
+  } as any)
+const ApiAppApprovalTasksActionRoute =
+  ApiAppApprovalTasksActionRouteImport.update({
+    id: '/api/app/approval/tasks/action',
+    path: '/api/app/approval/tasks/action',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAppApprovalTasksActionBatchRoute =
+  ApiAppApprovalTasksActionBatchRouteImport.update({
+    id: '/api/app/approval/tasks/action-batch',
+    path: '/api/app/approval/tasks/action-batch',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAppApprovalTasksAllRoute = ApiAppApprovalTasksAllRouteImport.update({
+  id: '/api/app/approval/tasks/all',
+  path: '/api/app/approval/tasks/all',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiUserApprovalInstancesDetailRoute =
+  ApiUserApprovalInstancesDetailRouteImport.update({
+    id: '/detail',
+    path: '/detail',
+    getParentRoute: () => ApiUserApprovalInstancesRoute,
+  } as any)
+const ApiUserApprovalInstancesQueryRoute =
+  ApiUserApprovalInstancesQueryRouteImport.update({
+    id: '/query',
+    path: '/query',
+    getParentRoute: () => ApiUserApprovalInstancesRoute,
+  } as any)
+const ApiUserApprovalInstancesWithdrawRoute =
+  ApiUserApprovalInstancesWithdrawRouteImport.update({
+    id: '/withdraw',
+    path: '/withdraw',
+    getParentRoute: () => ApiUserApprovalInstancesRoute,
+  } as any)
+const ApiUserApprovalTasksActionRoute =
+  ApiUserApprovalTasksActionRouteImport.update({
+    id: '/api/user/approval/tasks/action',
+    path: '/api/user/approval/tasks/action',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiUserApprovalTasksActionBatchRoute =
+  ApiUserApprovalTasksActionBatchRouteImport.update({
+    id: '/api/user/approval/tasks/action-batch',
+    path: '/api/user/approval/tasks/action-batch',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiUserApprovalTasksQueryRoute =
+  ApiUserApprovalTasksQueryRouteImport.update({
+    id: '/api/user/approval/tasks/query',
+    path: '/api/user/approval/tasks/query',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const PortalPortalInstancesIdIndexRoute =
   PortalPortalInstancesIdIndexRouteImport.update({
@@ -618,6 +747,8 @@ export interface FileRoutesByFullPath {
   '/portal/login': typeof PortalLoginRoute
   '/portal/register': typeof PortalRegisterRoute
   '/admin/integrations': typeof AdminAdminIntegrationsRoute
+  '/api/approval/ai-chat': typeof ApiApprovalAiChatRoute
+  '/api/form-engine/ai-chat': typeof ApiFormEngineAiChatRoute
   '/api/oauth/me': typeof ApiOauthMeRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
   '/file/r/$id': typeof FileRIdRoute
@@ -650,6 +781,8 @@ export interface FileRoutesByFullPath {
   '/admin/track/query': typeof AdminAdminTrackQueryRoute
   '/admin/translations/content': typeof AdminAdminTranslationsContentRoute
   '/admin/translations/ui': typeof AdminAdminTranslationsUiRoute
+  '/api/app/approval/instances': typeof ApiAppApprovalInstancesRouteWithChildren
+  '/api/user/approval/instances': typeof ApiUserApprovalInstancesRouteWithChildren
   '/portal/approvals/$instanceId': typeof PortalPortalApprovalsInstanceIdRoute
   '/portal/form-engine/$id': typeof PortalPortalFormEngineIdRoute
   '/admin/admin-roles/': typeof AdminAdminAdminRolesIndexRoute
@@ -674,6 +807,21 @@ export interface FileRoutesByFullPath {
   '/admin/external-calls/traces/$id': typeof AdminAdminExternalCallsTracesIdRoute
   '/admin/file-explorer/download/$': typeof AdminAdminFileExplorerDownloadSplatRoute
   '/admin/logs/download/$id': typeof AdminAdminLogsDownloadIdRoute
+  '/api/app/approval/instances/cancel': typeof ApiAppApprovalInstancesCancelRoute
+  '/api/app/approval/instances/detail': typeof ApiAppApprovalInstancesDetailRoute
+  '/api/app/approval/instances/query': typeof ApiAppApprovalInstancesQueryRoute
+  '/api/app/approval/instances/resume': typeof ApiAppApprovalInstancesResumeRoute
+  '/api/app/approval/instances/suspend': typeof ApiAppApprovalInstancesSuspendRoute
+  '/api/app/approval/instances/withdraw': typeof ApiAppApprovalInstancesWithdrawRoute
+  '/api/app/approval/tasks/action': typeof ApiAppApprovalTasksActionRoute
+  '/api/app/approval/tasks/action-batch': typeof ApiAppApprovalTasksActionBatchRoute
+  '/api/app/approval/tasks/all': typeof ApiAppApprovalTasksAllRoute
+  '/api/user/approval/instances/detail': typeof ApiUserApprovalInstancesDetailRoute
+  '/api/user/approval/instances/query': typeof ApiUserApprovalInstancesQueryRoute
+  '/api/user/approval/instances/withdraw': typeof ApiUserApprovalInstancesWithdrawRoute
+  '/api/user/approval/tasks/action': typeof ApiUserApprovalTasksActionRoute
+  '/api/user/approval/tasks/action-batch': typeof ApiUserApprovalTasksActionBatchRoute
+  '/api/user/approval/tasks/query': typeof ApiUserApprovalTasksQueryRoute
   '/portal/instances/$id/edit': typeof PortalPortalInstancesIdEditRoute
   '/portal/manage/approval/bindings': typeof PortalPortalManageApprovalBindingsRoute
   '/portal/manage/approval/calendar': typeof PortalPortalManageApprovalCalendarRoute
@@ -709,6 +857,8 @@ export interface FileRoutesByTo {
   '/portal/login': typeof PortalLoginRoute
   '/portal/register': typeof PortalRegisterRoute
   '/admin/integrations': typeof AdminAdminIntegrationsRoute
+  '/api/approval/ai-chat': typeof ApiApprovalAiChatRoute
+  '/api/form-engine/ai-chat': typeof ApiFormEngineAiChatRoute
   '/api/oauth/me': typeof ApiOauthMeRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
   '/file/r/$id': typeof FileRIdRoute
@@ -739,6 +889,8 @@ export interface FileRoutesByTo {
   '/admin/track/query': typeof AdminAdminTrackQueryRoute
   '/admin/translations/content': typeof AdminAdminTranslationsContentRoute
   '/admin/translations/ui': typeof AdminAdminTranslationsUiRoute
+  '/api/app/approval/instances': typeof ApiAppApprovalInstancesRouteWithChildren
+  '/api/user/approval/instances': typeof ApiUserApprovalInstancesRouteWithChildren
   '/portal/approvals/$instanceId': typeof PortalPortalApprovalsInstanceIdRoute
   '/portal/form-engine/$id': typeof PortalPortalFormEngineIdRoute
   '/admin/admin-roles': typeof AdminAdminAdminRolesIndexRoute
@@ -763,6 +915,21 @@ export interface FileRoutesByTo {
   '/admin/external-calls/traces/$id': typeof AdminAdminExternalCallsTracesIdRoute
   '/admin/file-explorer/download/$': typeof AdminAdminFileExplorerDownloadSplatRoute
   '/admin/logs/download/$id': typeof AdminAdminLogsDownloadIdRoute
+  '/api/app/approval/instances/cancel': typeof ApiAppApprovalInstancesCancelRoute
+  '/api/app/approval/instances/detail': typeof ApiAppApprovalInstancesDetailRoute
+  '/api/app/approval/instances/query': typeof ApiAppApprovalInstancesQueryRoute
+  '/api/app/approval/instances/resume': typeof ApiAppApprovalInstancesResumeRoute
+  '/api/app/approval/instances/suspend': typeof ApiAppApprovalInstancesSuspendRoute
+  '/api/app/approval/instances/withdraw': typeof ApiAppApprovalInstancesWithdrawRoute
+  '/api/app/approval/tasks/action': typeof ApiAppApprovalTasksActionRoute
+  '/api/app/approval/tasks/action-batch': typeof ApiAppApprovalTasksActionBatchRoute
+  '/api/app/approval/tasks/all': typeof ApiAppApprovalTasksAllRoute
+  '/api/user/approval/instances/detail': typeof ApiUserApprovalInstancesDetailRoute
+  '/api/user/approval/instances/query': typeof ApiUserApprovalInstancesQueryRoute
+  '/api/user/approval/instances/withdraw': typeof ApiUserApprovalInstancesWithdrawRoute
+  '/api/user/approval/tasks/action': typeof ApiUserApprovalTasksActionRoute
+  '/api/user/approval/tasks/action-batch': typeof ApiUserApprovalTasksActionBatchRoute
+  '/api/user/approval/tasks/query': typeof ApiUserApprovalTasksQueryRoute
   '/portal/instances/$id/edit': typeof PortalPortalInstancesIdEditRoute
   '/portal/manage/approval/bindings': typeof PortalPortalManageApprovalBindingsRoute
   '/portal/manage/approval/calendar': typeof PortalPortalManageApprovalCalendarRoute
@@ -801,6 +968,8 @@ export interface FileRoutesById {
   '/portal/login': typeof PortalLoginRoute
   '/portal/register': typeof PortalRegisterRoute
   '/admin/_admin/integrations': typeof AdminAdminIntegrationsRoute
+  '/api/approval/ai-chat': typeof ApiApprovalAiChatRoute
+  '/api/form-engine/ai-chat': typeof ApiFormEngineAiChatRoute
   '/api/oauth/me': typeof ApiOauthMeRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
   '/file/r/$id': typeof FileRIdRoute
@@ -833,6 +1002,8 @@ export interface FileRoutesById {
   '/admin/_admin/track/query': typeof AdminAdminTrackQueryRoute
   '/admin/_admin/translations/content': typeof AdminAdminTranslationsContentRoute
   '/admin/_admin/translations/ui': typeof AdminAdminTranslationsUiRoute
+  '/api/app/approval/instances': typeof ApiAppApprovalInstancesRouteWithChildren
+  '/api/user/approval/instances': typeof ApiUserApprovalInstancesRouteWithChildren
   '/portal/_portal/approvals/$instanceId': typeof PortalPortalApprovalsInstanceIdRoute
   '/portal/_portal/form-engine/$id': typeof PortalPortalFormEngineIdRoute
   '/admin/_admin/admin-roles/': typeof AdminAdminAdminRolesIndexRoute
@@ -857,6 +1028,21 @@ export interface FileRoutesById {
   '/admin/_admin/external-calls/traces/$id': typeof AdminAdminExternalCallsTracesIdRoute
   '/admin/_admin/file-explorer/download/$': typeof AdminAdminFileExplorerDownloadSplatRoute
   '/admin/_admin/logs/download/$id': typeof AdminAdminLogsDownloadIdRoute
+  '/api/app/approval/instances/cancel': typeof ApiAppApprovalInstancesCancelRoute
+  '/api/app/approval/instances/detail': typeof ApiAppApprovalInstancesDetailRoute
+  '/api/app/approval/instances/query': typeof ApiAppApprovalInstancesQueryRoute
+  '/api/app/approval/instances/resume': typeof ApiAppApprovalInstancesResumeRoute
+  '/api/app/approval/instances/suspend': typeof ApiAppApprovalInstancesSuspendRoute
+  '/api/app/approval/instances/withdraw': typeof ApiAppApprovalInstancesWithdrawRoute
+  '/api/app/approval/tasks/action': typeof ApiAppApprovalTasksActionRoute
+  '/api/app/approval/tasks/action-batch': typeof ApiAppApprovalTasksActionBatchRoute
+  '/api/app/approval/tasks/all': typeof ApiAppApprovalTasksAllRoute
+  '/api/user/approval/instances/detail': typeof ApiUserApprovalInstancesDetailRoute
+  '/api/user/approval/instances/query': typeof ApiUserApprovalInstancesQueryRoute
+  '/api/user/approval/instances/withdraw': typeof ApiUserApprovalInstancesWithdrawRoute
+  '/api/user/approval/tasks/action': typeof ApiUserApprovalTasksActionRoute
+  '/api/user/approval/tasks/action-batch': typeof ApiUserApprovalTasksActionBatchRoute
+  '/api/user/approval/tasks/query': typeof ApiUserApprovalTasksQueryRoute
   '/portal/_portal/instances/$id/edit': typeof PortalPortalInstancesIdEditRoute
   '/portal/_portal/manage/approval/bindings': typeof PortalPortalManageApprovalBindingsRoute
   '/portal/_portal/manage/approval/calendar': typeof PortalPortalManageApprovalCalendarRoute
@@ -894,6 +1080,8 @@ export interface FileRouteTypes {
     | '/portal/login'
     | '/portal/register'
     | '/admin/integrations'
+    | '/api/approval/ai-chat'
+    | '/api/form-engine/ai-chat'
     | '/api/oauth/me'
     | '/api/oauth/token'
     | '/file/r/$id'
@@ -926,6 +1114,8 @@ export interface FileRouteTypes {
     | '/admin/track/query'
     | '/admin/translations/content'
     | '/admin/translations/ui'
+    | '/api/app/approval/instances'
+    | '/api/user/approval/instances'
     | '/portal/approvals/$instanceId'
     | '/portal/form-engine/$id'
     | '/admin/admin-roles/'
@@ -950,6 +1140,21 @@ export interface FileRouteTypes {
     | '/admin/external-calls/traces/$id'
     | '/admin/file-explorer/download/$'
     | '/admin/logs/download/$id'
+    | '/api/app/approval/instances/cancel'
+    | '/api/app/approval/instances/detail'
+    | '/api/app/approval/instances/query'
+    | '/api/app/approval/instances/resume'
+    | '/api/app/approval/instances/suspend'
+    | '/api/app/approval/instances/withdraw'
+    | '/api/app/approval/tasks/action'
+    | '/api/app/approval/tasks/action-batch'
+    | '/api/app/approval/tasks/all'
+    | '/api/user/approval/instances/detail'
+    | '/api/user/approval/instances/query'
+    | '/api/user/approval/instances/withdraw'
+    | '/api/user/approval/tasks/action'
+    | '/api/user/approval/tasks/action-batch'
+    | '/api/user/approval/tasks/query'
     | '/portal/instances/$id/edit'
     | '/portal/manage/approval/bindings'
     | '/portal/manage/approval/calendar'
@@ -985,6 +1190,8 @@ export interface FileRouteTypes {
     | '/portal/login'
     | '/portal/register'
     | '/admin/integrations'
+    | '/api/approval/ai-chat'
+    | '/api/form-engine/ai-chat'
     | '/api/oauth/me'
     | '/api/oauth/token'
     | '/file/r/$id'
@@ -1015,6 +1222,8 @@ export interface FileRouteTypes {
     | '/admin/track/query'
     | '/admin/translations/content'
     | '/admin/translations/ui'
+    | '/api/app/approval/instances'
+    | '/api/user/approval/instances'
     | '/portal/approvals/$instanceId'
     | '/portal/form-engine/$id'
     | '/admin/admin-roles'
@@ -1039,6 +1248,21 @@ export interface FileRouteTypes {
     | '/admin/external-calls/traces/$id'
     | '/admin/file-explorer/download/$'
     | '/admin/logs/download/$id'
+    | '/api/app/approval/instances/cancel'
+    | '/api/app/approval/instances/detail'
+    | '/api/app/approval/instances/query'
+    | '/api/app/approval/instances/resume'
+    | '/api/app/approval/instances/suspend'
+    | '/api/app/approval/instances/withdraw'
+    | '/api/app/approval/tasks/action'
+    | '/api/app/approval/tasks/action-batch'
+    | '/api/app/approval/tasks/all'
+    | '/api/user/approval/instances/detail'
+    | '/api/user/approval/instances/query'
+    | '/api/user/approval/instances/withdraw'
+    | '/api/user/approval/tasks/action'
+    | '/api/user/approval/tasks/action-batch'
+    | '/api/user/approval/tasks/query'
     | '/portal/instances/$id/edit'
     | '/portal/manage/approval/bindings'
     | '/portal/manage/approval/calendar'
@@ -1076,6 +1300,8 @@ export interface FileRouteTypes {
     | '/portal/login'
     | '/portal/register'
     | '/admin/_admin/integrations'
+    | '/api/approval/ai-chat'
+    | '/api/form-engine/ai-chat'
     | '/api/oauth/me'
     | '/api/oauth/token'
     | '/file/r/$id'
@@ -1108,6 +1334,8 @@ export interface FileRouteTypes {
     | '/admin/_admin/track/query'
     | '/admin/_admin/translations/content'
     | '/admin/_admin/translations/ui'
+    | '/api/app/approval/instances'
+    | '/api/user/approval/instances'
     | '/portal/_portal/approvals/$instanceId'
     | '/portal/_portal/form-engine/$id'
     | '/admin/_admin/admin-roles/'
@@ -1132,6 +1360,21 @@ export interface FileRouteTypes {
     | '/admin/_admin/external-calls/traces/$id'
     | '/admin/_admin/file-explorer/download/$'
     | '/admin/_admin/logs/download/$id'
+    | '/api/app/approval/instances/cancel'
+    | '/api/app/approval/instances/detail'
+    | '/api/app/approval/instances/query'
+    | '/api/app/approval/instances/resume'
+    | '/api/app/approval/instances/suspend'
+    | '/api/app/approval/instances/withdraw'
+    | '/api/app/approval/tasks/action'
+    | '/api/app/approval/tasks/action-batch'
+    | '/api/app/approval/tasks/all'
+    | '/api/user/approval/instances/detail'
+    | '/api/user/approval/instances/query'
+    | '/api/user/approval/instances/withdraw'
+    | '/api/user/approval/tasks/action'
+    | '/api/user/approval/tasks/action-batch'
+    | '/api/user/approval/tasks/query'
     | '/portal/_portal/instances/$id/edit'
     | '/portal/_portal/manage/approval/bindings'
     | '/portal/_portal/manage/approval/calendar'
@@ -1164,9 +1407,19 @@ export interface RootRouteChildren {
   ApiAiChatRoute: typeof ApiAiChatRoute
   ApiAiChatStreamRoute: typeof ApiAiChatStreamRoute
   ApiMetricsRoute: typeof ApiMetricsRoute
+  ApiApprovalAiChatRoute: typeof ApiApprovalAiChatRoute
+  ApiFormEngineAiChatRoute: typeof ApiFormEngineAiChatRoute
   ApiOauthMeRoute: typeof ApiOauthMeRoute
   ApiOauthTokenRoute: typeof ApiOauthTokenRoute
   FileRIdRoute: typeof FileRIdRoute
+  ApiAppApprovalInstancesRoute: typeof ApiAppApprovalInstancesRouteWithChildren
+  ApiUserApprovalInstancesRoute: typeof ApiUserApprovalInstancesRouteWithChildren
+  ApiAppApprovalTasksActionRoute: typeof ApiAppApprovalTasksActionRoute
+  ApiAppApprovalTasksActionBatchRoute: typeof ApiAppApprovalTasksActionBatchRoute
+  ApiAppApprovalTasksAllRoute: typeof ApiAppApprovalTasksAllRoute
+  ApiUserApprovalTasksActionRoute: typeof ApiUserApprovalTasksActionRoute
+  ApiUserApprovalTasksActionBatchRoute: typeof ApiUserApprovalTasksActionBatchRoute
+  ApiUserApprovalTasksQueryRoute: typeof ApiUserApprovalTasksQueryRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1282,6 +1535,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/login/'
       preLoaderRoute: typeof AdminLoginIndexRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/api/approval/ai-chat': {
+      id: '/api/approval/ai-chat'
+      path: '/api/approval/ai-chat'
+      fullPath: '/api/approval/ai-chat'
+      preLoaderRoute: typeof ApiApprovalAiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/form-engine/ai-chat': {
+      id: '/api/form-engine/ai-chat'
+      path: '/api/form-engine/ai-chat'
+      fullPath: '/api/form-engine/ai-chat'
+      preLoaderRoute: typeof ApiFormEngineAiChatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/oauth/me': {
       id: '/api/oauth/me'
@@ -1577,6 +1844,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminTranslationsUiRouteImport
       parentRoute: typeof AdminAdminRoute
     }
+    '/api/app/approval/instances': {
+      id: '/api/app/approval/instances'
+      path: '/api/app/approval/instances'
+      fullPath: '/api/app/approval/instances'
+      preLoaderRoute: typeof ApiAppApprovalInstancesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/user/approval/instances': {
+      id: '/api/user/approval/instances'
+      path: '/api/user/approval/instances'
+      fullPath: '/api/user/approval/instances'
+      preLoaderRoute: typeof ApiUserApprovalInstancesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/portal/_portal/approvals/': {
       id: '/portal/_portal/approvals/'
       path: '/approvals'
@@ -1688,6 +1969,111 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/users/clients/'
       preLoaderRoute: typeof AdminAdminUsersClientsIndexRouteImport
       parentRoute: typeof AdminAdminRoute
+    }
+    '/api/app/approval/instances/cancel': {
+      id: '/api/app/approval/instances/cancel'
+      path: '/cancel'
+      fullPath: '/api/app/approval/instances/cancel'
+      preLoaderRoute: typeof ApiAppApprovalInstancesCancelRouteImport
+      parentRoute: typeof ApiAppApprovalInstancesRoute
+    }
+    '/api/app/approval/instances/detail': {
+      id: '/api/app/approval/instances/detail'
+      path: '/detail'
+      fullPath: '/api/app/approval/instances/detail'
+      preLoaderRoute: typeof ApiAppApprovalInstancesDetailRouteImport
+      parentRoute: typeof ApiAppApprovalInstancesRoute
+    }
+    '/api/app/approval/instances/query': {
+      id: '/api/app/approval/instances/query'
+      path: '/query'
+      fullPath: '/api/app/approval/instances/query'
+      preLoaderRoute: typeof ApiAppApprovalInstancesQueryRouteImport
+      parentRoute: typeof ApiAppApprovalInstancesRoute
+    }
+    '/api/app/approval/instances/resume': {
+      id: '/api/app/approval/instances/resume'
+      path: '/resume'
+      fullPath: '/api/app/approval/instances/resume'
+      preLoaderRoute: typeof ApiAppApprovalInstancesResumeRouteImport
+      parentRoute: typeof ApiAppApprovalInstancesRoute
+    }
+    '/api/app/approval/instances/suspend': {
+      id: '/api/app/approval/instances/suspend'
+      path: '/suspend'
+      fullPath: '/api/app/approval/instances/suspend'
+      preLoaderRoute: typeof ApiAppApprovalInstancesSuspendRouteImport
+      parentRoute: typeof ApiAppApprovalInstancesRoute
+    }
+    '/api/app/approval/instances/withdraw': {
+      id: '/api/app/approval/instances/withdraw'
+      path: '/withdraw'
+      fullPath: '/api/app/approval/instances/withdraw'
+      preLoaderRoute: typeof ApiAppApprovalInstancesWithdrawRouteImport
+      parentRoute: typeof ApiAppApprovalInstancesRoute
+    }
+    '/api/app/approval/tasks/action': {
+      id: '/api/app/approval/tasks/action'
+      path: '/api/app/approval/tasks/action'
+      fullPath: '/api/app/approval/tasks/action'
+      preLoaderRoute: typeof ApiAppApprovalTasksActionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app/approval/tasks/action-batch': {
+      id: '/api/app/approval/tasks/action-batch'
+      path: '/api/app/approval/tasks/action-batch'
+      fullPath: '/api/app/approval/tasks/action-batch'
+      preLoaderRoute: typeof ApiAppApprovalTasksActionBatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/app/approval/tasks/all': {
+      id: '/api/app/approval/tasks/all'
+      path: '/api/app/approval/tasks/all'
+      fullPath: '/api/app/approval/tasks/all'
+      preLoaderRoute: typeof ApiAppApprovalTasksAllRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/user/approval/instances/detail': {
+      id: '/api/user/approval/instances/detail'
+      path: '/detail'
+      fullPath: '/api/user/approval/instances/detail'
+      preLoaderRoute: typeof ApiUserApprovalInstancesDetailRouteImport
+      parentRoute: typeof ApiUserApprovalInstancesRoute
+    }
+    '/api/user/approval/instances/query': {
+      id: '/api/user/approval/instances/query'
+      path: '/query'
+      fullPath: '/api/user/approval/instances/query'
+      preLoaderRoute: typeof ApiUserApprovalInstancesQueryRouteImport
+      parentRoute: typeof ApiUserApprovalInstancesRoute
+    }
+    '/api/user/approval/instances/withdraw': {
+      id: '/api/user/approval/instances/withdraw'
+      path: '/withdraw'
+      fullPath: '/api/user/approval/instances/withdraw'
+      preLoaderRoute: typeof ApiUserApprovalInstancesWithdrawRouteImport
+      parentRoute: typeof ApiUserApprovalInstancesRoute
+    }
+    '/api/user/approval/tasks/action': {
+      id: '/api/user/approval/tasks/action'
+      path: '/api/user/approval/tasks/action'
+      fullPath: '/api/user/approval/tasks/action'
+      preLoaderRoute: typeof ApiUserApprovalTasksActionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/user/approval/tasks/action-batch': {
+      id: '/api/user/approval/tasks/action-batch'
+      path: '/api/user/approval/tasks/action-batch'
+      fullPath: '/api/user/approval/tasks/action-batch'
+      preLoaderRoute: typeof ApiUserApprovalTasksActionBatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/user/approval/tasks/query': {
+      id: '/api/user/approval/tasks/query'
+      path: '/api/user/approval/tasks/query'
+      fullPath: '/api/user/approval/tasks/query'
+      preLoaderRoute: typeof ApiUserApprovalTasksQueryRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/portal/_portal/instances/$id/': {
       id: '/portal/_portal/instances/$id/'
@@ -2027,6 +2413,49 @@ const PortalRouteChildren: PortalRouteChildren = {
 const PortalRouteWithChildren =
   PortalRoute._addFileChildren(PortalRouteChildren)
 
+interface ApiAppApprovalInstancesRouteChildren {
+  ApiAppApprovalInstancesCancelRoute: typeof ApiAppApprovalInstancesCancelRoute
+  ApiAppApprovalInstancesDetailRoute: typeof ApiAppApprovalInstancesDetailRoute
+  ApiAppApprovalInstancesQueryRoute: typeof ApiAppApprovalInstancesQueryRoute
+  ApiAppApprovalInstancesResumeRoute: typeof ApiAppApprovalInstancesResumeRoute
+  ApiAppApprovalInstancesSuspendRoute: typeof ApiAppApprovalInstancesSuspendRoute
+  ApiAppApprovalInstancesWithdrawRoute: typeof ApiAppApprovalInstancesWithdrawRoute
+}
+
+const ApiAppApprovalInstancesRouteChildren: ApiAppApprovalInstancesRouteChildren =
+  {
+    ApiAppApprovalInstancesCancelRoute: ApiAppApprovalInstancesCancelRoute,
+    ApiAppApprovalInstancesDetailRoute: ApiAppApprovalInstancesDetailRoute,
+    ApiAppApprovalInstancesQueryRoute: ApiAppApprovalInstancesQueryRoute,
+    ApiAppApprovalInstancesResumeRoute: ApiAppApprovalInstancesResumeRoute,
+    ApiAppApprovalInstancesSuspendRoute: ApiAppApprovalInstancesSuspendRoute,
+    ApiAppApprovalInstancesWithdrawRoute: ApiAppApprovalInstancesWithdrawRoute,
+  }
+
+const ApiAppApprovalInstancesRouteWithChildren =
+  ApiAppApprovalInstancesRoute._addFileChildren(
+    ApiAppApprovalInstancesRouteChildren,
+  )
+
+interface ApiUserApprovalInstancesRouteChildren {
+  ApiUserApprovalInstancesDetailRoute: typeof ApiUserApprovalInstancesDetailRoute
+  ApiUserApprovalInstancesQueryRoute: typeof ApiUserApprovalInstancesQueryRoute
+  ApiUserApprovalInstancesWithdrawRoute: typeof ApiUserApprovalInstancesWithdrawRoute
+}
+
+const ApiUserApprovalInstancesRouteChildren: ApiUserApprovalInstancesRouteChildren =
+  {
+    ApiUserApprovalInstancesDetailRoute: ApiUserApprovalInstancesDetailRoute,
+    ApiUserApprovalInstancesQueryRoute: ApiUserApprovalInstancesQueryRoute,
+    ApiUserApprovalInstancesWithdrawRoute:
+      ApiUserApprovalInstancesWithdrawRoute,
+  }
+
+const ApiUserApprovalInstancesRouteWithChildren =
+  ApiUserApprovalInstancesRoute._addFileChildren(
+    ApiUserApprovalInstancesRouteChildren,
+  )
+
 const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   HealthRoute: HealthRoute,
@@ -2034,9 +2463,19 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiChatRoute: ApiAiChatRoute,
   ApiAiChatStreamRoute: ApiAiChatStreamRoute,
   ApiMetricsRoute: ApiMetricsRoute,
+  ApiApprovalAiChatRoute: ApiApprovalAiChatRoute,
+  ApiFormEngineAiChatRoute: ApiFormEngineAiChatRoute,
   ApiOauthMeRoute: ApiOauthMeRoute,
   ApiOauthTokenRoute: ApiOauthTokenRoute,
   FileRIdRoute: FileRIdRoute,
+  ApiAppApprovalInstancesRoute: ApiAppApprovalInstancesRouteWithChildren,
+  ApiUserApprovalInstancesRoute: ApiUserApprovalInstancesRouteWithChildren,
+  ApiAppApprovalTasksActionRoute: ApiAppApprovalTasksActionRoute,
+  ApiAppApprovalTasksActionBatchRoute: ApiAppApprovalTasksActionBatchRoute,
+  ApiAppApprovalTasksAllRoute: ApiAppApprovalTasksAllRoute,
+  ApiUserApprovalTasksActionRoute: ApiUserApprovalTasksActionRoute,
+  ApiUserApprovalTasksActionBatchRoute: ApiUserApprovalTasksActionBatchRoute,
+  ApiUserApprovalTasksQueryRoute: ApiUserApprovalTasksQueryRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
