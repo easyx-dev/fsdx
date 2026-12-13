@@ -217,6 +217,7 @@ packages/
 - `pnpm db:migrate` 走程序化迁移（`src/db/migrate-cli.ts` 调 `runMigrations()`，与 bootstrap 路径一致），不使用 drizzle-kit migrate 命令
 - **迁移目录链是线性的**：drizzle v1 rc 的迁移以 `drizzle/*/snapshot.json` 的 `prevIds` 组成 DAG（无 `meta/_journal.json`），应用顺序与去重按快照链与 `__drizzle_migrations` 记录判定。业务迁移必须**在基座 baseline 之上、按生成顺序串成一条链**——从基座同步新迁移后，业务迁移若与新基座迁移形成分叉（两者都以旧快照为父），必须删掉业务迁移目录并重新 `pnpm db:generate` 让其挂到新链尾，否则重建库时会重复执行或漏执行
 - **业务表**：`form_engine_*`（定义/草稿/版本、实例/修订、取号、自动化、字段权限、数据权限、数据视图、打印模板）、`approval_*`（流程/草稿/版本、主体绑定、实例/节点运行/任务/记录、汇编链与运行日志、外部令牌）、`report_*`（数据集/组件/仪表盘/快照）、`todo_item`；`client_role.data_scope` 与 `client_user.leader_user_id` 属基座认证域的业务侧支撑字段
+- **开发环境种子（`pnpm db:seed`）**：建三档演示账号（`admin` / `manager` / `employee`，口令均 `123456`）与请假审批流程及主体绑定，幂等可反复执行；须先启动过一次服务（预置表单由 bootstrap 播种，脚本缺预置表单时会明确报错）。其中 `client_user.leader_user_id`（直属上级）目前只有服务端支持、管理端无维护入口，而审批「发起人上级」规则依赖它，故这条关系由脚本落地——需要管理端维护入口时再补 UI
 
 > 完整列命名决策表、表定义模板、迁移流程、常见陷阱 → [db-schema](.agents/skills/db-schema/SKILL.md)
 >
@@ -310,6 +311,7 @@ packages/
 | `pnpm test` | 全部包 Vitest 测试（app + lib） |
 | `pnpm e2e` | Playwright e2e 测试（专用隔离库 `{开发库名}_e2e`，webServer 端口 3100；需先 `pnpm --filter @fsdx/web exec playwright install chromium`） |
 | `pnpm db:generate` / `pnpm db:migrate` / `pnpm db:pull` / `pnpm db:studio` | app 数据库迁移流程 |
+| `pnpm db:seed` | 开发环境种子：三档演示账号（`admin` / `manager` / `employee`，口令均 `123456`）+ 请假审批流程与主体绑定；幂等，需先启动过一次服务（预置表单由 bootstrap 播种） |
 | `pnpm --filter @fsdx/lib test` | 仅 lib 包测试 |
 | `/deploy`（`.agents/commands/deploy.md`） | 版本发布：联动提交 → 确定版本（未发布直接用当前版本，已发布则按 SemVer 定号段）→ 更新 CHANGELOG → 打 tag（含 commit 摘要）→ 推送 |
 | `/code-review`（`.agents/commands/code-review.md`） | 全量代码审查：10 维度扫描并输出分级报告 + 一致性/Style Guide |

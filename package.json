@@ -1,34 +1,35 @@
 {
-  "name": "fsdx-web",
-  "private": true,
-  "type": "module",
-  "packageManager": "pnpm@12.4.1",
-  "scripts": {
-    "dev": "pnpm --filter @fsdx/web dev",
-    "dev:mem": "pnpm --filter @fsdx/web dev:mem",
-    "start": "pnpm --filter @fsdx/web start",
-    "build": "pnpm --filter @fsdx/web build",
-    "preview": "pnpm --filter @fsdx/web preview",
-    "test": "pnpm -r --parallel test",
-    "e2e": "pnpm --filter @fsdx/web e2e",
-    "format": "pnpm -r format",
-    "lint": "pnpm -r --parallel lint",
-    "lint:fix": "pnpm -r --parallel lint:fix",
-    "check": "pnpm -r --parallel check",
-    "db:generate": "pnpm --filter @fsdx/web db:generate",
-    "db:migrate": "pnpm --filter @fsdx/web db:migrate",
-    "db:pull": "pnpm --filter @fsdx/web db:pull",
-    "db:studio": "pnpm --filter @fsdx/web db:studio"
-  },
-  "devDependencies": {
-    "@biomejs/biome": "2.6.10",
-    "@testing-library/dom": "^10.4.2",
-    "@testing-library/react": "^16.3.3",
-    "@types/node": "^26.6.11",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
-    "jsdom": "^31.0.1",
-    "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
-  }
+	"name": "fsdx-web",
+	"private": true,
+	"type": "module",
+	"packageManager": "pnpm@12.4.1",
+	"scripts": {
+		"dev": "pnpm --filter @fsdx/web dev",
+		"dev:mem": "pnpm --filter @fsdx/web dev:mem",
+		"start": "pnpm --filter @fsdx/web start",
+		"build": "pnpm --filter @fsdx/web build",
+		"preview": "pnpm --filter @fsdx/web preview",
+		"test": "pnpm -r --parallel test",
+		"e2e": "pnpm --filter @fsdx/web e2e",
+		"format": "pnpm -r format",
+		"lint": "pnpm -r --parallel lint",
+		"lint:fix": "pnpm -r --parallel lint:fix",
+		"check": "pnpm -r --parallel check",
+		"db:generate": "pnpm --filter @fsdx/web db:generate",
+		"db:migrate": "pnpm --filter @fsdx/web db:migrate",
+		"db:pull": "pnpm --filter @fsdx/web db:pull",
+		"db:studio": "pnpm --filter @fsdx/web db:studio",
+		"db:seed": "pnpm --filter @fsdx/web db:seed"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.10",
+		"@testing-library/dom": "^10.4.2",
+		"@testing-library/react": "^16.3.3",
+		"@types/node": "^26.6.11",
+		"@types/react": "^19.3.3",
+		"@types/react-dom": "^19.3.0",
+		"jsdom": "^31.0.1",
+		"typescript": "^7.0.2",
+		"vitest": "^5.1.2"
+	}
 }

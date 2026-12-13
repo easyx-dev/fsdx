@@ -20,6 +20,7 @@
     "check": "tsc --noEmit && biome check",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate-cli.ts",
+    "db:seed": "tsx src/db/seed-cli.ts",
     "db:pull": "drizzle-kit pull",
     "db:studio": "drizzle-kit studio"
   },
