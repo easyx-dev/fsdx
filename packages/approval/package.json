@@ -1,0 +1,38 @@
+{
+	"name": "@fsdx/approval",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./schema": "./src/schema/index.ts",
+		"./ai": "./src/ai/index.ts",
+		"./antd": "./src/antd/index.ts",
+		"./designer": "./src/designer/index.ts"
+	},
+	"scripts": {
+		"check": "tsc --noEmit && biome check",
+		"test": "vitest run",
+		"format": "biome format",
+		"lint": "biome lint",
+		"lint:fix": "biome check --write"
+	},
+	"dependencies": {
+		"@fsdx/ai-chat": "workspace:*",
+		"@fsdx/lib": "workspace:*",
+		"@xyflow/react": "catalog:",
+		"zod": "catalog:"
+	},
+	"peerDependencies": {
+		"@ant-design/icons": "catalog:",
+		"@tanstack/ai": "catalog:",
+		"@tanstack/ai-react": "catalog:",
+		"antd": "catalog:",
+		"react": "catalog:",
+		"react-dom": "catalog:"
+	},
+	"devDependencies": {
+		"@tanstack/ai": "catalog:",
+		"@tanstack/ai-react": "catalog:",
+		"@types/node": "^26.6.11"
+	}
+}

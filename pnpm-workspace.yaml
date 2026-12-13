@@ -10,6 +10,7 @@ catalog:
   "@tanstack/ai": "^0.69.0"
   "@tanstack/ai-react": "^0.30.4"
   "@tanstack/react-router": "^1.171.0"
+  "@xyflow/react": "^13.1.0"
   antd: "^6.7.3"
   dayjs: "^1.11.23"
   i18next: "^27.2.11"
