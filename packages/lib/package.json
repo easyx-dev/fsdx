@@ -15,7 +15,8 @@
     "./storage": "./src/storage/index.ts",
     "./batch-writer": "./src/batch-writer/index.ts",
     "./semaphore": "./src/semaphore/index.ts",
-    "./task-manager": "./src/task-manager/index.ts"
+    "./task-manager": "./src/task-manager/index.ts",
+    "./workday": "./src/workday/index.ts"
   },
   "scripts": {
     "test": "vitest run",
