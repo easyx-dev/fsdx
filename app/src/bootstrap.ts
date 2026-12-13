@@ -2,6 +2,8 @@
  * 服务启动初始化：环境变量加载、错误处理、预置数据、定时任务、优雅关闭
  */
 
+// 业务线接线：把业务模块的启动步骤与定时任务组登记到基座扩展点（须早于步骤执行）
+import "#/bootstrap.business";
 import { listBootstrapSteps } from "#/bootstrap.extensions";
 import { runMigrations } from "#/db/migrate";
 import { registerDemoReplayHandler } from "#/services/external-call/external-call-demo.server";

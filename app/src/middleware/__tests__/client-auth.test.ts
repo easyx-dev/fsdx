@@ -19,6 +19,7 @@ vi.mock("#/services/client-auth/client-auth.server", () => ({
 import { ClientAuthError } from "#/middleware/client-auth";
 import { resolveClientAuthContext } from "#/middleware/client-auth.server";
 import {
+	CLIENT_PERMISSIONS,
 	type ClientPermissionDef,
 	hasClientPermission,
 } from "#/permissions/client-permissions";
@@ -123,17 +124,11 @@ describe("resolveClientAuthContext", () => {
 });
 
 describe("hasClientPermission", () => {
-	// 权限集为空期间只能手工构造夹具，故显式断言到 ClientPermissionDef 保持可编译；
-	// CLIENT_PERMISSIONS 填入权限码后该类型会收窄为字面量联合，届时应从真实定义派生该夹具
-	const required = {
-		code: "demo:view",
-		name: "",
-		desc: "",
-		group: "demo",
-	} as ClientPermissionDef;
+	// 直接取真实权限定义，避免手写夹具与权限码漂移
+	const required: ClientPermissionDef = CLIENT_PERMISSIONS.FORM_ENGINE_MANAGE;
 
 	it("角色权限命中时返回 true", () => {
-		expect(hasClientPermission(["demo:*"], required)).toBe(true);
+		expect(hasClientPermission(["form-engine:*"], required)).toBe(true);
 	});
 
 	it("角色权限不命中时返回 false", () => {

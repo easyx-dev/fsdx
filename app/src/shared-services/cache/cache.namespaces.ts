@@ -55,6 +55,8 @@ export const CACHE_NAMESPACE = {
 	rateLimitCaptchaSend: "ratelimit-send",
 	/** 验证码试错计数 */
 	rateLimitVerify: "ratelimit-verify",
+	/** 表单数据权限解析结果（业务模块登记，基座不感知） */
+	formScope: "form-scope",
 } as const;
 
 /** 缓存命名空间 */
