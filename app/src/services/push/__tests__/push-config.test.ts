@@ -56,6 +56,7 @@ import {
 	deleteChannel,
 	deletePolicy,
 	deleteTemplate,
+	ensurePushPolicyPresets,
 	ensurePushPresets,
 	getChannelByCode,
 	updatePolicy,
@@ -95,6 +96,55 @@ describe("ensurePushPresets", () => {
 		mockDb.insert.mockReturnValue({ values: valuesMock });
 
 		await ensurePushPresets();
+
+		expect(valuesMock).not.toHaveBeenCalled();
+	});
+});
+
+describe("ensurePushPolicyPresets", () => {
+	it("宿主登记的场景按渠道 code 解析为 id 后落库", async () => {
+		// 第一次 select 是「策略是否已存在」，第二次是解析渠道 code
+		mockSelectRows
+			.mockResolvedValueOnce([])
+			.mockResolvedValueOnce([{ id: "ch-1", code: "default-email" }]);
+		const valuesMock = vi.fn().mockResolvedValue(undefined);
+		mockDb.insert.mockReturnValue({ values: valuesMock });
+
+		await ensurePushPolicyPresets([
+			{
+				code: "host:task-assigned",
+				name: "宿主任务指派",
+				stages: [{ channelCodes: ["default-email"], label: "主通道" }],
+				alertOnFailure: false,
+				silenceWindowSeconds: 0,
+				description: "宿主模块的场景到达时通知接收人",
+			},
+		]);
+
+		expect(valuesMock).toHaveBeenCalledWith(
+			expect.objectContaining({
+				code: "host:task-assigned",
+				isSystem: true,
+				stages: [{ channelIds: ["ch-1"], label: "主通道" }],
+			}),
+		);
+	});
+
+	it("策略已存在时跳过，不覆盖运维调整", async () => {
+		mockSelectRows.mockResolvedValue([{ id: "existing" }]);
+		const valuesMock = vi.fn().mockResolvedValue(undefined);
+		mockDb.insert.mockReturnValue({ values: valuesMock });
+
+		await ensurePushPolicyPresets([
+			{
+				code: "host:task-assigned",
+				name: "宿主任务指派",
+				stages: [{ channelCodes: ["default-email"] }],
+				alertOnFailure: false,
+				silenceWindowSeconds: 0,
+				description: "",
+			},
+		]);
 
 		expect(valuesMock).not.toHaveBeenCalled();
 	});

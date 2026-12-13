@@ -19,6 +19,7 @@ import {
 	PRESET_CHANNELS,
 	PRESET_POLICIES,
 	PRESET_TEMPLATES,
+	type PushPolicyPreset,
 } from "./push.constants";
 import type {
 	pushChannelCreateSchema,
@@ -477,6 +478,41 @@ export async function deleteTemplate(id: string): Promise<void> {
 }
 
 /**
+ * 按预置定义幂等创建策略
+ *
+ * 宿主模块自带推送场景时经此登记，避免通用推送模块硬编码业务场景；
+ * 已存在则不覆盖，保留运维在渠道管理里的调整。
+ */
+export async function ensurePushPolicyPresets(
+	presets: readonly PushPolicyPreset[],
+): Promise<void> {
+	for (const preset of presets) {
+		if (await getPolicyByCode(preset.code)) continue;
+		const stages: { channelIds: string[]; label?: string }[] = [];
+		for (const stage of preset.stages) {
+			const channels = await db
+				.select({ id: pushChannel.id, code: pushChannel.code })
+				.from(pushChannel)
+				.where(and(inArray(pushChannel.code, stage.channelCodes), alive()));
+			stages.push({
+				channelIds: channels.map((c) => c.id),
+				label: stage.label,
+			});
+		}
+		await db.insert(pushPolicy).values({
+			code: preset.code,
+			name: preset.name,
+			stages,
+			alertOnFailure: preset.alertOnFailure,
+			silenceWindowSeconds: preset.silenceWindowSeconds,
+			isSystem: true,
+			description: preset.description,
+		});
+		logger.info({ code: preset.code }, "已创建预置推送策略");
+	}
+}
+
+/**
  * 播种预置数据（启动时幂等执行）
  *
  * 已存在则**不覆盖**（保留运维改动）；策略的阶梯在播种时才把渠道 code 解析成 id，
@@ -510,30 +546,7 @@ export async function ensurePushPresets(): Promise<void> {
 	}
 
 	// 策略
-	for (const preset of PRESET_POLICIES) {
-		if (await getPolicyByCode(preset.code)) continue;
-		const stages: { channelIds: string[]; label?: string }[] = [];
-		for (const stage of preset.stages) {
-			const channels = await db
-				.select({ id: pushChannel.id, code: pushChannel.code })
-				.from(pushChannel)
-				.where(and(inArray(pushChannel.code, stage.channelCodes), alive()));
-			stages.push({
-				channelIds: channels.map((c) => c.id),
-				label: stage.label,
-			});
-		}
-		await db.insert(pushPolicy).values({
-			code: preset.code,
-			name: preset.name,
-			stages,
-			alertOnFailure: preset.alertOnFailure,
-			silenceWindowSeconds: preset.silenceWindowSeconds,
-			isSystem: true,
-			description: preset.description,
-		});
-		logger.info({ code: preset.code }, "已创建预置推送策略");
-	}
+	await ensurePushPolicyPresets(PRESET_POLICIES);
 
 	// 模板
 	for (const preset of PRESET_TEMPLATES) {

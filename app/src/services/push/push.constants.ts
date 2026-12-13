@@ -81,16 +81,25 @@ export const PRESET_CHANNELS: {
 	},
 ];
 
-/** 预置策略定义：阶梯用渠道 code 声明，播种时解析为 id */
-export const PRESET_POLICIES: {
-	code: PushScene;
+/**
+ * 推送策略预置定义
+ *
+ * 阶梯用渠道 code 声明，播种时再解析为渠道 id；`code` 是场景键，不限于基座
+ * 内置场景——宿主模块可用自己的场景键经 `ensurePushPolicyPresets()` 登记，
+ * 通用推送模块因此不必硬编码任何业务场景。
+ */
+export interface PushPolicyPreset {
+	code: string;
 	name: string;
 	/** 渠道组序列：每组是渠道 code 列表 */
 	stages: { channelCodes: string[]; label?: string }[];
 	alertOnFailure: boolean;
 	silenceWindowSeconds: number;
 	description: string;
-}[] = [
+}
+
+/** 基座预置策略定义 */
+export const PRESET_POLICIES: PushPolicyPreset[] = [
 	{
 		code: PUSH_SCENES.emailVerifyCode,
 		name: "邮箱验证码",
