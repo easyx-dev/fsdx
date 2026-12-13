@@ -2,6 +2,7 @@
  * 服务启动初始化：环境变量加载、错误处理、预置数据、定时任务、优雅关闭
  */
 
+import { listBootstrapSteps } from "#/bootstrap.extensions";
 import { runMigrations } from "#/db/migrate";
 import { registerDemoReplayHandler } from "#/services/external-call/external-call-demo.server";
 import { notifyOps } from "#/services/notify/notify-ops.server";
@@ -12,13 +13,13 @@ import {
 	ensurePushPresets,
 } from "#/services/push/push-config.server";
 import { registerAllTasks } from "#/services/tasks/tasks.server";
-import { disposeCacheStorage } from "#/shared-services/cache";
 import {
 	ensurePresetEvents,
 	ensurePresetProperties,
 	flushTrackEvents,
 	loadTrackMetaCache,
 } from "#/services/track/track.server";
+import { disposeCacheStorage } from "#/shared-services/cache";
 import { ensurePresetConfigs } from "#/shared-services/config/config.server";
 import {
 	ensurePresetDicts,
@@ -135,6 +136,12 @@ export async function bootstrap() {
 	void checkPushHealth().catch((err) => {
 		logger.error({ err }, "推送健康检查失败");
 	});
+
+	// 宿主扩展步骤：业务模块注册的初始化（预置数据、适配器、钩子接线）在此统一执行
+	for (const step of listBootstrapSteps()) {
+		await step.setup();
+		logger.debug({ step: step.name }, "启动扩展步骤执行完成");
+	}
 
 	// 注册定时任务
 	registerAllTasks();
