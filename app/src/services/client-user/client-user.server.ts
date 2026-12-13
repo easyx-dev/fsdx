@@ -9,7 +9,6 @@ import {
 	ilike,
 	inArray,
 	isNull,
-	ne,
 	notInArray,
 	or,
 	type SQL,
@@ -80,22 +79,6 @@ export type UpdateClientUserInput = Omit<
 /** 客户端用户列表查询参数 */
 export type ClientUserListParams = z.infer<typeof clientUserListSchema>;
 
-/**
- * 用户归属变更钩子：表单数据范围按键「用户」解析且缓存不含角色/部门，
- * 故归属或会员关系变化后需通知宿主失效。本模块不反向依赖表单引擎。
- */
-export interface ClientUserHooks {
-	/** 角色分配、部门归属或账号删除后：缓存的数据范围条件失效 */
-	onUserAccessChanged?: () => void;
-}
-
-let hooks: ClientUserHooks = {};
-
-/** 注入宿主能力（幂等覆盖，不累积） */
-export function setClientUserHooks(next: ClientUserHooks): void {
-	hooks = next;
-}
-
 const clientUserSafeCols = {
 	id: clientUser.id,
 	username: clientUser.username,
@@ -104,8 +87,6 @@ const clientUserSafeCols = {
 	clientRoleIds: clientUser.clientRoleIds,
 	status: clientUser.status,
 	emailVerified: clientUser.emailVerified,
-	/** 直属上级（人员汇报线）：表单人员类函数与审批人解析需要 */
-	leaderUserId: clientUser.leaderUserId,
 	lastLoginAt: clientUser.lastLoginAt,
 	createdAt: clientUser.createdAt,
 	updatedAt: clientUser.updatedAt,
@@ -132,78 +113,6 @@ async function assertClientRolesExist(roleIds: string[]): Promise<void> {
 	if (invalid.length > 0) {
 		throw new Error("存在无效或已删除的角色");
 	}
-}
-
-/**
- * 校验用户名 / 邮箱未被占用（二者都是登录标识，表上为全局唯一约束）
- *
- * 查询刻意不过滤软删除：唯一约束覆盖已注销行，账号注销后仍占着原用户名 / 邮箱，
- * 若只按未删除行判断，管理员在列表里看不到冲突账号却始终无法创建。命中已注销账号时
- * 提示中明说，避免反复重试。并发下预检仍可能漏判，由 `translateClientUserConflict` 兜底。
- */
-async function assertClientUserIdentityAvailable(
-	input: { username?: string; email?: string },
-	excludeId?: string,
-): Promise<void> {
-	const conditions: SQL[] = [];
-	if (input.username !== undefined) {
-		conditions.push(eq(clientUser.username, input.username));
-	}
-	if (input.email !== undefined) {
-		conditions.push(eq(clientUser.email, input.email));
-	}
-	if (conditions.length === 0) return;
-
-	const identityMatch = or(...conditions);
-	const where = excludeId
-		? and(identityMatch, ne(clientUser.id, excludeId))
-		: identityMatch;
-	const rows = await db
-		.select({
-			username: clientUser.username,
-			email: clientUser.email,
-			deletedAt: clientUser.deletedAt,
-		})
-		.from(clientUser)
-		.where(where);
-
-	const emailConflict =
-		input.email === undefined
-			? undefined
-			: rows.find((row) => row.email === input.email);
-	if (emailConflict) {
-		const owner = emailConflict.deletedAt ? "已注销账号" : "其他账号";
-		throw new Error(`邮箱「${input.email}」已被${owner}使用`);
-	}
-	const usernameConflict =
-		input.username === undefined
-			? undefined
-			: rows.find((row) => row.username === input.username);
-	if (usernameConflict) {
-		const owner = usernameConflict.deletedAt ? "已注销账号" : "其他账号";
-		throw new Error(`用户名「${input.username}」已被${owner}使用`);
-	}
-}
-
-/**
- * 把唯一约束冲突翻译成业务文案：预检与写入之间存在窗口，并发创建同邮箱 / 用户名时
- * 仍会撞库，裸 SQL 错误不能直接抛给管理端
- */
-function translateClientUserConflict(
-	error: unknown,
-	input: { username?: string; email?: string },
-): never {
-	const cause = (error as { cause?: { code?: string; constraint?: string } })
-		?.cause;
-	if (cause?.code === "23505") {
-		if (cause.constraint === "client_user_email_key" && input.email) {
-			throw new Error(`邮箱「${input.email}」已被其他账号使用`);
-		}
-		if (cause.constraint === "client_user_username_key" && input.username) {
-			throw new Error(`用户名「${input.username}」已被其他账号使用`);
-		}
-	}
-	throw error;
 }
 
 /** 单个用户的部门归属（不含展示名称） */
@@ -602,12 +511,7 @@ export async function getClientUserBriefs(
 
 export async function createClientUser(input: CreateClientUserInput) {
 	const roleIds = input.clientRoleIds ?? [];
-	await assertClientUserIdentityAvailable({
-		username: input.username,
-		email: input.email,
-	});
 	await assertClientRolesExist(roleIds);
-	await assertClientLeaderValid(input.leaderUserId ?? null, null);
 	const membership = await resolveMembership(
 		input.deptIds ?? [],
 		input.primaryDeptId,
@@ -615,44 +519,30 @@ export async function createClientUser(input: CreateClientUserInput) {
 	const passwordHash = await bcrypt.hash(input.password, 12);
 
 	// 用户与部门归属同事务落库：归属失败不应留下「半配置」的账号
-	try {
-		return await db.transaction(async (tx) => {
-			const [record] = await tx
-				.insert(clientUser)
-				.values({
-					username: input.username,
-					email: input.email,
-					passwordHash,
-					status: "active",
-					clientRoleIds: roleIds,
-					leaderUserId: input.leaderUserId ?? null,
-				})
-				.returning(clientUserSafeCols);
-			if (record && membership.deptIds.length > 0) {
-				await syncUserDeptMemberships(tx, record.id, membership);
-			}
-			return record;
-		});
-	} catch (error) {
-		translateClientUserConflict(error, input);
-	}
+	return db.transaction(async (tx) => {
+		const [record] = await tx
+			.insert(clientUser)
+			.values({
+				username: input.username,
+				email: input.email,
+				passwordHash,
+				status: "active",
+				clientRoleIds: roleIds,
+			})
+			.returning(clientUserSafeCols);
+		if (record && membership.deptIds.length > 0) {
+			await syncUserDeptMemberships(tx, record.id, membership);
+		}
+		return record;
+	});
 }
 
 export async function updateClientUser(
 	id: string,
 	input: UpdateClientUserInput,
 ) {
-	if (input.username !== undefined || input.email !== undefined) {
-		await assertClientUserIdentityAvailable(
-			{ username: input.username, email: input.email },
-			id,
-		);
-	}
 	if (input.clientRoleIds !== undefined) {
 		await assertClientRolesExist(input.clientRoleIds);
-	}
-	if (input.leaderUserId !== undefined) {
-		await assertClientLeaderValid(input.leaderUserId, id);
 	}
 
 	// deptIds 给出即整体替换归属；仅给主部门时走单独的主部门切换
@@ -673,21 +563,16 @@ export async function updateClientUser(
 	if (input.clientRoleIds !== undefined) {
 		setData.clientRoleIds = input.clientRoleIds;
 	}
-	if (input.leaderUserId !== undefined) {
-		setData.leaderUserId = input.leaderUserId;
-	}
 
-	const record = await db
-		.transaction(async (tx) => {
-			const [row] = await tx
-				.update(clientUser)
-				.set(setData)
-				.where(and(eq(clientUser.id, id), notDeleted(clientUser.deletedAt)))
-				.returning(clientUserSafeCols);
-			if (row && membership) await syncUserDeptMemberships(tx, id, membership);
-			return row;
-		})
-		.catch((error) => translateClientUserConflict(error, input));
+	const record = await db.transaction(async (tx) => {
+		const [row] = await tx
+			.update(clientUser)
+			.set(setData)
+			.where(and(eq(clientUser.id, id), notDeleted(clientUser.deletedAt)))
+			.returning(clientUserSafeCols);
+		if (row && membership) await syncUserDeptMemberships(tx, id, membership);
+		return row;
+	});
 
 	if (record) {
 		// 状态或角色分配变更时清除缓存，避免返回已禁用用户或过期角色列表
@@ -696,14 +581,6 @@ export async function updateClientUser(
 		}
 		if (input.deptIds === undefined && input.primaryDeptId) {
 			await setUserPrimaryDept(id, input.primaryDeptId);
-		}
-		// 角色或部门归属变化会改变数据范围解析结果（缓存 key 不含角色/部门）
-		if (
-			input.clientRoleIds !== undefined ||
-			input.deptIds !== undefined ||
-			input.primaryDeptId !== undefined
-		) {
-			hooks.onUserAccessChanged?.();
 		}
 	}
 	return record;
@@ -763,7 +640,7 @@ export async function assignUsersToDept(
 	const dept = await assertClientDeptExists(deptId);
 	const uniqueUserIds = await assertAssignableToDept(dept, userIds);
 
-	const result = await db.transaction(async (tx) => {
+	return db.transaction(async (tx) => {
 		// 已存在的归属被唯一约束吞掉，重复加入因此幂等
 		const inserted = await tx
 			.insert(clientUserDept)
@@ -796,8 +673,6 @@ export async function assignUsersToDept(
 
 		return { added: inserted.length };
 	});
-	hooks.onUserAccessChanged?.();
-	return result;
 }
 
 /**
@@ -812,7 +687,7 @@ export async function removeUsersFromDept(
 ): Promise<{ removed: number; promoted: number }> {
 	const uniqueUserIds = [...new Set(userIds)];
 
-	const result = await db.transaction(async (tx) => {
+	return db.transaction(async (tx) => {
 		// 先记录主部门受影响的用户，删除后无法再分辨
 		const primaryOwners = await tx
 			.select({ userId: clientUserDept.userId })
@@ -858,8 +733,6 @@ export async function removeUsersFromDept(
 
 		return { removed: removed.length, promoted };
 	});
-	hooks.onUserAccessChanged?.();
-	return result;
 }
 
 /** 切换某用户的主部门（须为其已归属部门之一） */
@@ -891,7 +764,6 @@ export async function setUserPrimaryDept(
 				),
 			);
 	});
-	hooks.onUserAccessChanged?.();
 }
 
 /** 删除客户端用户（软删除） */
@@ -911,15 +783,9 @@ export async function deleteClientUser(id: string): Promise<boolean> {
 			.update(clientDept)
 			.set({ leaderUserId: null, updatedAt: new Date() })
 			.where(eq(clientDept.leaderUserId, id));
-		// 下属的直属上级也不应指向已注销账号
-		await tx
-			.update(clientUser)
-			.set({ leaderUserId: null, updatedAt: new Date() })
-			.where(eq(clientUser.leaderUserId, id));
 	});
 	await clearClientUserCache(id);
 	await clearClientDeptCache();
-	hooks.onUserAccessChanged?.();
 	return true;
 }
 
@@ -976,68 +842,4 @@ export async function resetClientPasswordByEmail(
 
 	logger.info({ userId: user.id }, "客户端用户密码已重置");
 	return { success: true, message: "密码重置成功" };
-}
-
-/** 批量取直属上级 id（审批「发起人上级」规则用；已注销上级的引用由调用方容错） */
-export async function getClientUserLeaderIds(
-	ids: string[],
-): Promise<Record<string, string | null>> {
-	if (ids.length === 0) return {};
-	const rows = await db
-		.select({ id: clientUser.id, leaderUserId: clientUser.leaderUserId })
-		.from(clientUser)
-		.where(inArray(clientUser.id, ids));
-	const result: Record<string, string | null> = {};
-	for (const row of rows) result[row.id] = row.leaderUserId ?? null;
-	return result;
-}
-
-/**
- * 按角色取用户 id 集合
- *
- * 角色以 jsonb 数组存在 client_user.client_role_ids 上（无关联表），
- * 因此用包含判据查询；仅在用（未禁用、未注销）用户参与审批人解析。
- */
-export async function listClientUsersByRoleIds(
-	roleIds: string[],
-): Promise<string[]> {
-	if (roleIds.length === 0) return [];
-	const clauses = roleIds.map(
-		(roleId) =>
-			sql`${clientUser.clientRoleIds} @> ${JSON.stringify([roleId])}::jsonb`,
-	);
-	const rows = await db
-		.select({ id: clientUser.id })
-		.from(clientUser)
-		.where(
-			and(
-				notDeleted(clientUser.deletedAt),
-				eq(clientUser.status, "active"),
-				or(...clauses),
-			),
-		);
-	return rows.map((row) => row.id);
-}
-
-/**
- * 校验直属上级：必须存在、在用，且不能指向自己
- * 不校验成环（A→B→A）：汇报线的环由人工维护避免，审批解析时按层级兜底。
- */
-async function assertClientLeaderValid(
-	leaderUserId: string | null,
-	selfId: string | null,
-): Promise<void> {
-	if (!leaderUserId) return;
-	if (selfId && leaderUserId === selfId) {
-		throw new Error("直属上级不能是自己");
-	}
-	const [leader] = await db
-		.select({ id: clientUser.id, status: clientUser.status })
-		.from(clientUser)
-		.where(
-			and(eq(clientUser.id, leaderUserId), notDeleted(clientUser.deletedAt)),
-		)
-		.limit(1);
-	if (!leader) throw new Error("直属上级不存在或已注销");
-	if (leader.status !== "active") throw new Error("直属上级账号已停用");
 }
