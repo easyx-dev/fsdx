@@ -101,6 +101,8 @@
 
 ### Infrastructure
 
+- **门户权限自省与主题域无关图表变体（[infra]）**：`getPortalPermissionsSFn`（`clientAuthGuard` 保护，返回当前客户端用户的生效权限码并集）供门户判断入口可见性——服务端 `clientPermGuard` 仍是唯一权威；`AnalyticsChartBase` 从 `AnalyticsChart` 中析出，允许非管理端主题域（员工门户）显式传 `isDark`，此前图表只能读管理端主题，门户下会与页面配色相反。可被衍生项目吸收
+
 - **客户端认证域补齐行级数据范围与人员汇报线（[infra]）**：把与业务无关、却被业务数据权限与审批人解析依赖的两项通用能力放回基座，并同步补齐变更钩子。
   - `client_role.data_scope`（jsonb）承载角色默认行级范围，取值与类型在基座本地定义（`DATA_SCOPE_KINDS` / `DataScopeKind` / `DataScopeRule`：全部 / 本部门 / 本部门及下级 / 本人 / 指定部门），基座只定义取值与存储形态、不含任何判定实现；`custom_depts` 时校验部门存在。管理端「客户端角色」新增数据范围下拉与列表列（指定部门悬停展开名称）。
   - `client_user.leader_user_id`（自引用外键 + 索引）承载人员汇报线，与 `client_dept.leader_user_id`（部门负责人）是两回事；用户表单可维护，注销用户时清空下属指向，并新增 `getClientUserLeaderIds()` / `listClientUsersByRoleIds()` 两个批量查询供宿主解析「上级」「角色成员」。
