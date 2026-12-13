@@ -52,7 +52,12 @@ vi.mock("#/shared-services/metrics", () => ({
 	pushDeliveryTotal: { inc: mockMetricsInc },
 }));
 
-import { notify, notifyMany } from "#/services/notify/notify.server";
+import {
+	deliverNotification,
+	deliverNotificationMany,
+	notify,
+	notifyMany,
+} from "#/services/notify/notify.server";
 import {
 	notifyOps,
 	resetOpsSilenceWindows,
@@ -130,6 +135,76 @@ describe("notify", () => {
 		expect(mockPushSend).toHaveBeenCalledWith(
 			expect.objectContaining({ scene: "email-verify-code" }),
 		);
+	});
+});
+
+describe("deliverNotification", () => {
+	it("只做外发，不写站内信（站内信由调用方在业务事务内写入）", async () => {
+		mockGetClientUser.mockResolvedValue({ email: "client@test.com" });
+
+		const result = await deliverNotification({
+			user: { type: "client", id: "u-1" },
+			title: "宿主待办",
+			scene: "host:task-assigned",
+		});
+
+		expect(mockWriteInbox).not.toHaveBeenCalled();
+		expect(mockWriteInboxBatch).not.toHaveBeenCalled();
+		expect(mockPushSend).toHaveBeenCalledWith(
+			expect.objectContaining({
+				scene: "host:task-assigned",
+				recipients: [{ kind: "email", address: "client@test.com" }],
+			}),
+		);
+		expect(result).toEqual({ delivered: 1, failed: 0, skipped: 0 });
+	});
+
+	it("用户没有邮箱时直接跳过外发", async () => {
+		mockGetAdminUser.mockResolvedValue({ email: "" });
+
+		const result = await deliverNotification({
+			user: { type: "admin", id: "a-1" },
+			title: "宿主待办",
+		});
+
+		expect(mockPushSend).not.toHaveBeenCalled();
+		expect(result).toEqual({ delivered: 0, failed: 0, skipped: 1 });
+	});
+});
+
+describe("deliverNotificationMany", () => {
+	it("批量只外发：一次策略解析、一个批次", async () => {
+		mockGetClientUser.mockResolvedValue({ email: "c@test.com" });
+		mockPushSend.mockResolvedValue({
+			delivered: 2,
+			failed: 0,
+			recipientsFailed: 0,
+			skipped: 0,
+		});
+
+		const result = await deliverNotificationMany({
+			users: [
+				{ type: "client", id: "u-1" },
+				{ type: "client", id: "u-2" },
+			],
+			title: "宿主待办",
+		});
+
+		expect(mockWriteInboxBatch).not.toHaveBeenCalled();
+		expect(mockPushSend).toHaveBeenCalledTimes(1);
+		expect(result).toEqual({ delivered: 2, failed: 0, skipped: 0 });
+	});
+
+	it("全部接收人都没有邮箱时不发起外发", async () => {
+		mockGetClientUser.mockResolvedValue({ email: null });
+
+		const result = await deliverNotificationMany({
+			users: [{ type: "client", id: "u-1" }],
+			title: "宿主待办",
+		});
+
+		expect(mockPushSend).not.toHaveBeenCalled();
+		expect(result).toEqual({ delivered: 0, failed: 0, skipped: 1 });
 	});
 });
 
