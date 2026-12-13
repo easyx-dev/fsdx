@@ -8,13 +8,19 @@ import { StyleProvider } from "@ant-design/cssinjs";
 import { AntdStaticBridge, message } from "@fsdx/ui-spa/antd-static";
 import { enableColumnBudgetWarning } from "@fsdx/ui-spa/table";
 import { useThemeMode } from "@fsdx/ui-ssr/theme";
+import { useLocation } from "@tanstack/react-router";
 import { App, theme as antdTheme, ConfigProvider } from "antd";
 import zhCN from "antd/locale/zh_CN";
 import { useEffect, useMemo } from "react";
 import { SfnErrorNotice } from "#/client/components/SfnErrorNotice";
-import { ClientAuthProvider } from "#/client/components/site";
 import { CLIENT_THEME } from "#/client/theme/themes";
+import {
+	startRouteTracking,
+	stopRouteTracking,
+	init as trackInit,
+} from "#/client/track/track";
 import { registerSfnNotifier } from "#/utils/sfn-error";
+import { ClientAuthProvider } from "./ClientAuthProvider";
 import { PortalLayout } from "./PortalLayout";
 import { PortalThemeContext } from "./portal-theme";
 
@@ -23,6 +29,13 @@ if (import.meta.env.DEV) {
 	enableColumnBudgetWarning();
 }
 
+/** 独立窗口路由：登录 / 注册 / 找回密码不套门户公共顶栏 */
+const STANDALONE_PATHS = [
+	"/portal/login",
+	"/portal/register",
+	"/portal/forgot-password",
+];
+
 export function PortalProvider({
 	children,
 	siteName = "FSDX",
@@ -30,6 +43,8 @@ export function PortalProvider({
 	children: React.ReactNode;
 	siteName?: string;
 }) {
+	const pathname = useLocation().pathname;
+	const isStandalone = STANDALONE_PATHS.includes(pathname);
 	const { mode, setMode, isDark, scheme } = useThemeMode(CLIENT_THEME);
 
 	// 门户错误提示走 antd message（与前台 sonner 分开，避免 SPA 内两套提示并存）
@@ -48,6 +63,13 @@ export function PortalProvider({
 		() => ({ mode, setMode, isDark }),
 		[mode, setMode, isDark],
 	);
+
+	// 客户端埋点 SDK：门户是唯一的浏览器侧业务入口，启动即接管 PageView 与路由切换
+	useEffect(() => {
+		trackInit({ autoPageView: true });
+		startRouteTracking();
+		return stopRouteTracking;
+	}, []);
 
 	return (
 		<StyleProvider layer>
@@ -74,7 +96,11 @@ export function PortalProvider({
 					<App message={{ duration: 5 }} notification={{ duration: 5 }}>
 						<AntdStaticBridge />
 						<ClientAuthProvider>
-							<PortalLayout siteName={siteName}>{children}</PortalLayout>
+							{isStandalone ? (
+								children
+							) : (
+								<PortalLayout siteName={siteName}>{children}</PortalLayout>
+							)}
 						</ClientAuthProvider>
 					</App>
 				</ConfigProvider>

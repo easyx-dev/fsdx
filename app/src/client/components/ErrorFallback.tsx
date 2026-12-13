@@ -73,7 +73,7 @@ export function DefaultErrorFallback({
 						</button>
 					)}
 					<Link
-						to="/"
+						to="/portal"
 						className="inline-flex items-center gap-1.5 rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background shadow-sm hover:bg-foreground-secondary"
 					>
 						<Home size={14} />
@@ -108,7 +108,7 @@ export function NotFoundFallback() {
 						返回上页
 					</button>
 					<Link
-						to="/"
+						to="/portal"
 						className="inline-flex items-center gap-1.5 rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background shadow-sm hover:bg-foreground-secondary"
 					>
 						<Home size={14} />

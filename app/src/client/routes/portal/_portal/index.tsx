@@ -7,8 +7,7 @@
 import { ApiOutlined, ArrowRightOutlined } from "@ant-design/icons";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Card, Col, Descriptions, Row, Space, Typography } from "antd";
-import { PortalPage } from "#/client/components/portal";
-import { useClientAuth } from "#/client/components/site";
+import { PortalPage, useClientAuth } from "#/client/components/portal";
 
 export const Route = createFileRoute("/portal/_portal/")({
 	component: PortalHomePage,

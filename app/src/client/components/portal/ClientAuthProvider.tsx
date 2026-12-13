@@ -59,26 +59,21 @@ export function ClientAuthProvider({ children }: { children: ReactNode }) {
 	}, [loadUser]);
 
 	const logout = useCallback(async () => {
-		const [, err] = await sfnUnwrap(clientLogoutSFn());
-		if (err) return;
+		await sfnUnwrap(clientLogoutSFn(), { silent: true });
 		setUser(null);
 	}, []);
 
+	const value = { user, isLoading, refetch, logout };
 	return (
-		<ClientAuthContext.Provider value={{ user, isLoading, refetch, logout }}>
+		<ClientAuthContext.Provider value={value}>
 			{children}
 		</ClientAuthContext.Provider>
 	);
 }
 
-/**
- * 获取当前客户端认证状态
- * 必须在 ClientAuthProvider 内部使用
- */
+/** 获取客户端认证状态，必须在 ClientAuthProvider 内使用 */
 export function useClientAuth(): ClientAuthContextType {
-	const context = useContext(ClientAuthContext);
-	if (!context) {
-		throw new Error("useClientAuth 必须在 ClientAuthProvider 内部使用");
-	}
-	return context;
+	const ctx = useContext(ClientAuthContext);
+	if (!ctx) throw new Error("useClientAuth 必须在 ClientAuthProvider 内使用");
+	return ctx;
 }

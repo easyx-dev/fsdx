@@ -5,11 +5,11 @@
  * 右侧账号操作区复用前台 HeaderActions（同一套消息入口、主题与账号菜单）。
  * 业务导航项由衍生项目在此追加（基座只保留工作台与自助集成两个入口）。
  */
-import { ApiOutlined, HomeOutlined, ProfileOutlined } from "@ant-design/icons";
+import { ApiOutlined, ProfileOutlined } from "@ant-design/icons";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Layout, Menu, theme } from "antd";
 import type { ReactNode } from "react";
-import { HeaderActions } from "#/client/components/site";
+import { AccountActions } from "./AccountActions";
 
 interface PortalLayoutProps {
 	children: ReactNode;
@@ -36,16 +36,6 @@ export function PortalLayout({
 	const { token } = theme.useToken();
 	const navigate = useNavigate();
 	const pathname = useLocation().pathname;
-
-	/** 账号菜单附加项：门户多一个「返回前台」入口 */
-	const accountExtras = [
-		{
-			key: "home",
-			label: "返回前台",
-			icon: <HomeOutlined />,
-			onSelect: () => void navigate({ to: "/" }),
-		},
-	];
 
 	return (
 		<Layout style={{ minHeight: "100vh" }}>
@@ -80,10 +70,12 @@ export function PortalLayout({
 						background: "transparent",
 					}}
 				/>
-				<HeaderActions
-					extraItems={accountExtras}
+				<AccountActions
 					onLoggedOut={() =>
-						void navigate({ to: "/login", search: { redirect: "/portal" } })
+						void navigate({
+							to: "/portal/login",
+							search: { redirect: undefined },
+						})
 					}
 				/>
 			</Layout.Header>

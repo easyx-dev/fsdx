@@ -9,23 +9,17 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './client/routes/__root'
-import { Route as IndexRouteImport } from './client/routes/index'
-import { Route as AboutRouteImport } from './client/routes/about'
 import { Route as AdminRouteImport } from './client/routes/admin'
 import { Route as HealthRouteImport } from './client/routes/health'
-import { Route as MessagesRouteImport } from './client/routes/messages'
 import { Route as PortalRouteImport } from './client/routes/portal'
 import { Route as AdminAdminRouteImport } from './client/routes/admin/_admin'
 import { Route as ApiAiChatRouteImport } from './client/routes/api/ai-chat'
 import { Route as ApiAiChatStreamRouteImport } from './client/routes/api/ai-chat-stream'
 import { Route as ApiMetricsRouteImport } from './client/routes/api/metrics'
-import { Route as DemoErrorHandlingRouteImport } from './client/routes/demo/error-handling'
-import { Route as ForgotPasswordIndexRouteImport } from './client/routes/forgot-password/index'
-import { Route as LoginIndexRouteImport } from './client/routes/login/index'
-import { Route as NewsIndexRouteImport } from './client/routes/news/index'
-import { Route as NewsSlugRouteImport } from './client/routes/news/$slug'
 import { Route as PortalPortalRouteImport } from './client/routes/portal/_portal'
-import { Route as RegisterIndexRouteImport } from './client/routes/register/index'
+import { Route as PortalForgotPasswordRouteImport } from './client/routes/portal/forgot-password'
+import { Route as PortalLoginRouteImport } from './client/routes/portal/login'
+import { Route as PortalRegisterRouteImport } from './client/routes/portal/register'
 import { Route as AdminAdminIndexRouteImport } from './client/routes/admin/_admin/index'
 import { Route as AdminAdminIntegrationsRouteImport } from './client/routes/admin/_admin/integrations'
 import { Route as AdminForgotPasswordIndexRouteImport } from './client/routes/admin/forgot-password/index'
@@ -36,6 +30,7 @@ import { Route as ApiOauthTokenRouteImport } from './client/routes/api/oauth/tok
 import { Route as FileRIdRouteImport } from './client/routes/file/r.$id'
 import { Route as PortalPortalIndexRouteImport } from './client/routes/portal/_portal/index'
 import { Route as PortalPortalIntegrationsRouteImport } from './client/routes/portal/_portal/integrations'
+import { Route as PortalPortalMessagesRouteImport } from './client/routes/portal/_portal/messages'
 import { Route as AdminAdminAdminRolesIndexRouteImport } from './client/routes/admin/_admin/admin-roles/index'
 import { Route as AdminAdminAiProvidersIndexRouteImport } from './client/routes/admin/_admin/ai-providers/index'
 import { Route as AdminAdminClientDeptsIndexRouteImport } from './client/routes/admin/_admin/client-depts/index'
@@ -82,16 +77,6 @@ import { Route as AdminAdminTrackPropertyMetaIndexRouteImport } from './client/r
 import { Route as AdminAdminUsersAdminsIndexRouteImport } from './client/routes/admin/_admin/users/admins/index'
 import { Route as AdminAdminUsersClientsIndexRouteImport } from './client/routes/admin/_admin/users/clients/index'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AboutRoute = AboutRouteImport.update({
-  id: '/about',
-  path: '/about',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -100,11 +85,6 @@ const AdminRoute = AdminRouteImport.update({
 const HealthRoute = HealthRouteImport.update({
   id: '/health',
   path: '/health',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MessagesRoute = MessagesRouteImport.update({
-  id: '/messages',
-  path: '/messages',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PortalRoute = PortalRouteImport.update({
@@ -131,39 +111,24 @@ const ApiMetricsRoute = ApiMetricsRouteImport.update({
   path: '/api/metrics',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DemoErrorHandlingRoute = DemoErrorHandlingRouteImport.update({
-  id: '/demo/error-handling',
-  path: '/demo/error-handling',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ForgotPasswordIndexRoute = ForgotPasswordIndexRouteImport.update({
-  id: '/forgot-password/',
-  path: '/forgot-password/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoginIndexRoute = LoginIndexRouteImport.update({
-  id: '/login/',
-  path: '/login/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const NewsIndexRoute = NewsIndexRouteImport.update({
-  id: '/news/',
-  path: '/news/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const NewsSlugRoute = NewsSlugRouteImport.update({
-  id: '/news/$slug',
-  path: '/news/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const PortalPortalRoute = PortalPortalRouteImport.update({
   id: '/_portal',
   getParentRoute: () => PortalRoute,
 } as any)
-const RegisterIndexRoute = RegisterIndexRouteImport.update({
-  id: '/register/',
-  path: '/register/',
-  getParentRoute: () => rootRouteImport,
+const PortalForgotPasswordRoute = PortalForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalLoginRoute = PortalLoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalRegisterRoute = PortalRegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => PortalRoute,
 } as any)
 const AdminAdminIndexRoute = AdminAdminIndexRouteImport.update({
   id: '/',
@@ -217,6 +182,11 @@ const PortalPortalIntegrationsRoute =
     path: '/integrations',
     getParentRoute: () => PortalPortalRoute,
   } as any)
+const PortalPortalMessagesRoute = PortalPortalMessagesRouteImport.update({
+  id: '/messages',
+  path: '/messages',
+  getParentRoute: () => PortalPortalRoute,
+} as any)
 const AdminAdminAdminRolesIndexRoute =
   AdminAdminAdminRolesIndexRouteImport.update({
     id: '/admin-roles/',
@@ -472,26 +442,21 @@ const AdminAdminUsersClientsIndexRoute =
   } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/health': typeof HealthRoute
-  '/messages': typeof MessagesRoute
   '/portal': typeof PortalRouteWithChildren
   '/api/ai-chat': typeof ApiAiChatRoute
   '/api/ai-chat-stream': typeof ApiAiChatStreamRoute
   '/api/metrics': typeof ApiMetricsRoute
-  '/demo/error-handling': typeof DemoErrorHandlingRoute
-  '/news/$slug': typeof NewsSlugRoute
-  '/forgot-password/': typeof ForgotPasswordIndexRoute
-  '/login/': typeof LoginIndexRoute
-  '/news/': typeof NewsIndexRoute
-  '/register/': typeof RegisterIndexRoute
+  '/portal/forgot-password': typeof PortalForgotPasswordRoute
+  '/portal/login': typeof PortalLoginRoute
+  '/portal/register': typeof PortalRegisterRoute
   '/admin/integrations': typeof AdminAdminIntegrationsRoute
   '/api/oauth/me': typeof ApiOauthMeRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
   '/file/r/$id': typeof FileRIdRoute
   '/portal/integrations': typeof PortalPortalIntegrationsRoute
+  '/portal/messages': typeof PortalPortalMessagesRoute
   '/admin/': typeof AdminAdminIndexRoute
   '/admin/forgot-password/': typeof AdminForgotPasswordIndexRoute
   '/admin/init/': typeof AdminInitIndexRoute
@@ -544,26 +509,21 @@ export interface FileRoutesByFullPath {
   '/admin/users/clients/': typeof AdminAdminUsersClientsIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/about': typeof AboutRoute
   '/admin': typeof AdminAdminIndexRoute
   '/health': typeof HealthRoute
-  '/messages': typeof MessagesRoute
   '/portal': typeof PortalPortalIndexRoute
   '/api/ai-chat': typeof ApiAiChatRoute
   '/api/ai-chat-stream': typeof ApiAiChatStreamRoute
   '/api/metrics': typeof ApiMetricsRoute
-  '/demo/error-handling': typeof DemoErrorHandlingRoute
-  '/news/$slug': typeof NewsSlugRoute
-  '/forgot-password': typeof ForgotPasswordIndexRoute
-  '/login': typeof LoginIndexRoute
-  '/news': typeof NewsIndexRoute
-  '/register': typeof RegisterIndexRoute
+  '/portal/forgot-password': typeof PortalForgotPasswordRoute
+  '/portal/login': typeof PortalLoginRoute
+  '/portal/register': typeof PortalRegisterRoute
   '/admin/integrations': typeof AdminAdminIntegrationsRoute
   '/api/oauth/me': typeof ApiOauthMeRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
   '/file/r/$id': typeof FileRIdRoute
   '/portal/integrations': typeof PortalPortalIntegrationsRoute
+  '/portal/messages': typeof PortalPortalMessagesRoute
   '/admin/forgot-password': typeof AdminForgotPasswordIndexRoute
   '/admin/init': typeof AdminInitIndexRoute
   '/admin/login': typeof AdminLoginIndexRoute
@@ -615,28 +575,23 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/health': typeof HealthRoute
-  '/messages': typeof MessagesRoute
   '/portal': typeof PortalRouteWithChildren
   '/admin/_admin': typeof AdminAdminRouteWithChildren
   '/api/ai-chat': typeof ApiAiChatRoute
   '/api/ai-chat-stream': typeof ApiAiChatStreamRoute
   '/api/metrics': typeof ApiMetricsRoute
-  '/demo/error-handling': typeof DemoErrorHandlingRoute
-  '/news/$slug': typeof NewsSlugRoute
   '/portal/_portal': typeof PortalPortalRouteWithChildren
-  '/forgot-password/': typeof ForgotPasswordIndexRoute
-  '/login/': typeof LoginIndexRoute
-  '/news/': typeof NewsIndexRoute
-  '/register/': typeof RegisterIndexRoute
+  '/portal/forgot-password': typeof PortalForgotPasswordRoute
+  '/portal/login': typeof PortalLoginRoute
+  '/portal/register': typeof PortalRegisterRoute
   '/admin/_admin/integrations': typeof AdminAdminIntegrationsRoute
   '/api/oauth/me': typeof ApiOauthMeRoute
   '/api/oauth/token': typeof ApiOauthTokenRoute
   '/file/r/$id': typeof FileRIdRoute
   '/portal/_portal/integrations': typeof PortalPortalIntegrationsRoute
+  '/portal/_portal/messages': typeof PortalPortalMessagesRoute
   '/admin/_admin/': typeof AdminAdminIndexRoute
   '/admin/forgot-password/': typeof AdminForgotPasswordIndexRoute
   '/admin/init/': typeof AdminInitIndexRoute
@@ -691,26 +646,21 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/'
-    | '/about'
     | '/admin'
     | '/health'
-    | '/messages'
     | '/portal'
     | '/api/ai-chat'
     | '/api/ai-chat-stream'
     | '/api/metrics'
-    | '/demo/error-handling'
-    | '/news/$slug'
-    | '/forgot-password/'
-    | '/login/'
-    | '/news/'
-    | '/register/'
+    | '/portal/forgot-password'
+    | '/portal/login'
+    | '/portal/register'
     | '/admin/integrations'
     | '/api/oauth/me'
     | '/api/oauth/token'
     | '/file/r/$id'
     | '/portal/integrations'
+    | '/portal/messages'
     | '/admin/'
     | '/admin/forgot-password/'
     | '/admin/init/'
@@ -763,26 +713,21 @@ export interface FileRouteTypes {
     | '/admin/users/clients/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
-    | '/about'
     | '/admin'
     | '/health'
-    | '/messages'
     | '/portal'
     | '/api/ai-chat'
     | '/api/ai-chat-stream'
     | '/api/metrics'
-    | '/demo/error-handling'
-    | '/news/$slug'
-    | '/forgot-password'
-    | '/login'
-    | '/news'
-    | '/register'
+    | '/portal/forgot-password'
+    | '/portal/login'
+    | '/portal/register'
     | '/admin/integrations'
     | '/api/oauth/me'
     | '/api/oauth/token'
     | '/file/r/$id'
     | '/portal/integrations'
+    | '/portal/messages'
     | '/admin/forgot-password'
     | '/admin/init'
     | '/admin/login'
@@ -833,28 +778,23 @@ export interface FileRouteTypes {
     | '/admin/users/clients'
   id:
     | '__root__'
-    | '/'
-    | '/about'
     | '/admin'
     | '/health'
-    | '/messages'
     | '/portal'
     | '/admin/_admin'
     | '/api/ai-chat'
     | '/api/ai-chat-stream'
     | '/api/metrics'
-    | '/demo/error-handling'
-    | '/news/$slug'
     | '/portal/_portal'
-    | '/forgot-password/'
-    | '/login/'
-    | '/news/'
-    | '/register/'
+    | '/portal/forgot-password'
+    | '/portal/login'
+    | '/portal/register'
     | '/admin/_admin/integrations'
     | '/api/oauth/me'
     | '/api/oauth/token'
     | '/file/r/$id'
     | '/portal/_portal/integrations'
+    | '/portal/_portal/messages'
     | '/admin/_admin/'
     | '/admin/forgot-password/'
     | '/admin/init/'
@@ -908,21 +848,12 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRouteWithChildren
   HealthRoute: typeof HealthRoute
-  MessagesRoute: typeof MessagesRoute
   PortalRoute: typeof PortalRouteWithChildren
   ApiAiChatRoute: typeof ApiAiChatRoute
   ApiAiChatStreamRoute: typeof ApiAiChatStreamRoute
   ApiMetricsRoute: typeof ApiMetricsRoute
-  DemoErrorHandlingRoute: typeof DemoErrorHandlingRoute
-  NewsSlugRoute: typeof NewsSlugRoute
-  ForgotPasswordIndexRoute: typeof ForgotPasswordIndexRoute
-  LoginIndexRoute: typeof LoginIndexRoute
-  NewsIndexRoute: typeof NewsIndexRoute
-  RegisterIndexRoute: typeof RegisterIndexRoute
   ApiOauthMeRoute: typeof ApiOauthMeRoute
   ApiOauthTokenRoute: typeof ApiOauthTokenRoute
   FileRIdRoute: typeof FileRIdRoute
@@ -930,20 +861,6 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/about': {
-      id: '/about'
-      path: '/about'
-      fullPath: '/about'
-      preLoaderRoute: typeof AboutRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/admin': {
       id: '/admin'
       path: '/admin'
@@ -956,13 +873,6 @@ declare module '@tanstack/react-router' {
       path: '/health'
       fullPath: '/health'
       preLoaderRoute: typeof HealthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/messages': {
-      id: '/messages'
-      path: '/messages'
-      fullPath: '/messages'
-      preLoaderRoute: typeof MessagesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/portal': {
@@ -1000,41 +910,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMetricsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/demo/error-handling': {
-      id: '/demo/error-handling'
-      path: '/demo/error-handling'
-      fullPath: '/demo/error-handling'
-      preLoaderRoute: typeof DemoErrorHandlingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/forgot-password/': {
-      id: '/forgot-password/'
-      path: '/forgot-password'
-      fullPath: '/forgot-password/'
-      preLoaderRoute: typeof ForgotPasswordIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/login/': {
-      id: '/login/'
-      path: '/login'
-      fullPath: '/login/'
-      preLoaderRoute: typeof LoginIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/news/': {
-      id: '/news/'
-      path: '/news'
-      fullPath: '/news/'
-      preLoaderRoute: typeof NewsIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/news/$slug': {
-      id: '/news/$slug'
-      path: '/news/$slug'
-      fullPath: '/news/$slug'
-      preLoaderRoute: typeof NewsSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/portal/_portal': {
       id: '/portal/_portal'
       path: ''
@@ -1042,12 +917,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalPortalRouteImport
       parentRoute: typeof PortalRoute
     }
-    '/register/': {
-      id: '/register/'
+    '/portal/forgot-password': {
+      id: '/portal/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/portal/forgot-password'
+      preLoaderRoute: typeof PortalForgotPasswordRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/login': {
+      id: '/portal/login'
+      path: '/login'
+      fullPath: '/portal/login'
+      preLoaderRoute: typeof PortalLoginRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/register': {
+      id: '/portal/register'
       path: '/register'
-      fullPath: '/register/'
-      preLoaderRoute: typeof RegisterIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      fullPath: '/portal/register'
+      preLoaderRoute: typeof PortalRegisterRouteImport
+      parentRoute: typeof PortalRoute
     }
     '/admin/_admin/': {
       id: '/admin/_admin/'
@@ -1117,6 +1006,13 @@ declare module '@tanstack/react-router' {
       path: '/integrations'
       fullPath: '/portal/integrations'
       preLoaderRoute: typeof PortalPortalIntegrationsRouteImport
+      parentRoute: typeof PortalPortalRoute
+    }
+    '/portal/_portal/messages': {
+      id: '/portal/_portal/messages'
+      path: '/messages'
+      fullPath: '/portal/messages'
+      preLoaderRoute: typeof PortalPortalMessagesRouteImport
       parentRoute: typeof PortalPortalRoute
     }
     '/admin/_admin/admin-roles/': {
@@ -1561,11 +1457,13 @@ const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 interface PortalPortalRouteChildren {
   PortalPortalIntegrationsRoute: typeof PortalPortalIntegrationsRoute
+  PortalPortalMessagesRoute: typeof PortalPortalMessagesRoute
   PortalPortalIndexRoute: typeof PortalPortalIndexRoute
 }
 
 const PortalPortalRouteChildren: PortalPortalRouteChildren = {
   PortalPortalIntegrationsRoute: PortalPortalIntegrationsRoute,
+  PortalPortalMessagesRoute: PortalPortalMessagesRoute,
   PortalPortalIndexRoute: PortalPortalIndexRoute,
 }
 
@@ -1575,31 +1473,28 @@ const PortalPortalRouteWithChildren = PortalPortalRoute._addFileChildren(
 
 interface PortalRouteChildren {
   PortalPortalRoute: typeof PortalPortalRouteWithChildren
+  PortalForgotPasswordRoute: typeof PortalForgotPasswordRoute
+  PortalLoginRoute: typeof PortalLoginRoute
+  PortalRegisterRoute: typeof PortalRegisterRoute
 }
 
 const PortalRouteChildren: PortalRouteChildren = {
   PortalPortalRoute: PortalPortalRouteWithChildren,
+  PortalForgotPasswordRoute: PortalForgotPasswordRoute,
+  PortalLoginRoute: PortalLoginRoute,
+  PortalRegisterRoute: PortalRegisterRoute,
 }
 
 const PortalRouteWithChildren =
   PortalRoute._addFileChildren(PortalRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  AboutRoute: AboutRoute,
   AdminRoute: AdminRouteWithChildren,
   HealthRoute: HealthRoute,
-  MessagesRoute: MessagesRoute,
   PortalRoute: PortalRouteWithChildren,
   ApiAiChatRoute: ApiAiChatRoute,
   ApiAiChatStreamRoute: ApiAiChatStreamRoute,
   ApiMetricsRoute: ApiMetricsRoute,
-  DemoErrorHandlingRoute: DemoErrorHandlingRoute,
-  NewsSlugRoute: NewsSlugRoute,
-  ForgotPasswordIndexRoute: ForgotPasswordIndexRoute,
-  LoginIndexRoute: LoginIndexRoute,
-  NewsIndexRoute: NewsIndexRoute,
-  RegisterIndexRoute: RegisterIndexRoute,
   ApiOauthMeRoute: ApiOauthMeRoute,
   ApiOauthTokenRoute: ApiOauthTokenRoute,
   FileRIdRoute: FileRIdRoute,

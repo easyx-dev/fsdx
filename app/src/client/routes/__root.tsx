@@ -1,6 +1,8 @@
 /**
- * 根路由：根据路径前缀分离 Admin（客户端渲染）与前台（SSR）
- * locale 由 localeMiddleware 注入 request context，通过 getLocaleBundleSFn 读取
+ * 根路由：按路径前缀分离管理端与员工门户两个客户端渲染外壳
+ *
+ * 业务线没有前台 SSR 站点，`/` 不再有页面；`/admin` 与 `/portal` 之外只剩 Server Route
+ * （文件下载、健康检查、开放 API 等）与门户登录相关外壳。
  */
 
 import { TanStackDevtools } from "@tanstack/react-devtools";
@@ -9,14 +11,10 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { Fragment, useEffect } from "react";
 import {
 	AdminRootDocument,
-	SSRRootDocument,
+	PortalRootDocument,
 } from "#/client/components/Document";
-import { GlobalStoreProvider } from "#/client/components/providers";
 import { SfnErrorDialogHost } from "#/client/components/SfnErrorDialog";
-import { ClientAuthProvider } from "#/client/components/site";
 import { getVisibleConfigsSFn } from "#/client/sfns/config.functions";
-import { getLocaleBundleSFn } from "#/client/sfns/i18n.functions";
-import { DEFAULT_LOCALE } from "#/i18n/i18n.types";
 import { stripSfnErrorMeta } from "#/utils/error-utils";
 import { installSfnErrorFallback } from "#/utils/sfn-error";
 
@@ -32,17 +30,10 @@ export const Route = createRootRoute({
 			],
 		};
 	},
-	async loader({ location }) {
-		// 管理端为中文 SPA，不注入 GlobalStoreProvider，无需加载 UI 翻译与其 locale
-		if (location.pathname.startsWith("/admin")) {
-			const systemConfig = await getVisibleConfigsSFn();
-			return { locale: DEFAULT_LOCALE, translations: {}, systemConfig };
-		}
-		const [bundle, systemConfig] = await Promise.all([
-			getLocaleBundleSFn(),
-			getVisibleConfigsSFn(),
-		]);
-		return { ...bundle, systemConfig };
+	async loader() {
+		// 管理端与员工门户均为中文 SPA，不注入 UI 翻译与 locale
+		const systemConfig = await getVisibleConfigsSFn();
+		return { systemConfig };
 	},
 	shellComponent: RootDocument,
 	errorComponent: RootError,
@@ -80,17 +71,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 					{children}
 				</AdminRootDocument>
 			) : (
-				<GlobalStoreProvider
-					value={{
-						locale: data.locale,
-						translations: data.translations,
-						systemConfig: data.systemConfig,
-					}}
-				>
-					<ClientAuthProvider>
-						<SSRRootDocument>{children}</SSRRootDocument>
-					</ClientAuthProvider>
-				</GlobalStoreProvider>
+				<PortalRootDocument siteName={data.systemConfig?.site_name}>
+					{children}
+				</PortalRootDocument>
 			)}
 			<TanStackDevtools
 				config={{ position: "bottom-right" }}
@@ -101,7 +84,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 					},
 				]}
 			/>
-			{/* SFn 错误详情弹窗宿主（覆盖管理端与前台，独立于 toast 生命周期） */}
+			{/* SFn 错误详情弹窗宿主（覆盖管理端与门户，独立于 toast 生命周期） */}
 			<SfnErrorDialogHost />
 		</Fragment>
 	);

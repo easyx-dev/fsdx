@@ -21,23 +21,11 @@ import {
 import {
 	getExistingTranslations,
 	getFieldTranslations,
-	getUITranslations,
 	upsertContentTranslation,
 } from "#/shared-services/i18n/i18n.server";
 import { logCrud } from "#/shared-services/operation-log/operation-log.server";
 
-/**
- * 获取当前请求的 locale 及对应翻译（从 requestMiddleware context 读取 Cookie locale）
- */
-export const getLocaleBundleSFn = createServerFn({ method: "GET" }).handler(
-	async ({ context }) => {
-		const locale = context.locale;
-		const translations = await getUITranslations(locale);
-		return { locale, translations };
-	},
-);
-
-/** 获取某实体某字段的所有语言翻译（抽屉用；schema 与实体翻译页共用单一来源） */
+/** 读取某实体字段的翻译 */
 export const getFieldTranslationsSFn = createServerFn({ method: "GET" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.TRANSLATION_VIEW)])
 	.validator(fieldTranslationQuerySchema)

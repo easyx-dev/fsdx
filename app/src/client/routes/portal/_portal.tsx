@@ -10,7 +10,7 @@ export const Route = createFileRoute("/portal/_portal")({
 	beforeLoad: async () => {
 		const user = await getCurrentClientSFn();
 		if (!user) {
-			throw redirect({ to: "/login", search: { redirect: "/portal" } });
+			throw redirect({ to: "/portal/login", search: { redirect: "/portal" } });
 		}
 		return { user };
 	},
