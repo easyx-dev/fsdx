@@ -10,11 +10,6 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "#/db/index";
 import { aiConversation } from "#/db/schema";
 
-/** 表单设计器场景 */
-export const FORM_DESIGN_SCENE = "form-engine.design";
-/** 表单定义主体 */
-export const FORM_DEFINITION_SUBJECT = "form-definition";
-
 /** 单个主体保留的历史会话上限 */
 const MAX_SESSION_COUNT = 50;
 /** 自动标题的最大长度 */
