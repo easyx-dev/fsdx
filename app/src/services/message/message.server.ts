@@ -5,7 +5,7 @@
  * 站内信不反向依赖推送，否则「记录」会被「可能失败的传输」绑住。
  */
 import { and, desc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
-import { db } from "#/db/index";
+import { type Db, db, type Tx } from "#/db/index";
 import {
 	adminUser,
 	clientUser,
@@ -73,9 +73,17 @@ function userConditions(user: UserRef): SQL[] {
 	];
 }
 
-/** 写一条站内信（不含外发：外发由 services/notify 编排） */
-export async function writeInbox(params: WriteInboxParams): Promise<string> {
-	const [record] = await db
+/**
+ * 写一条站内信（不含外发：外发由 services/notify 编排）
+ *
+ * `executor` 可传事务客户端：站内信必须与业务状态同生共死的场景（审批派发）要在
+ * 业务事务内落库，否则业务回滚会留下孤儿站内信、或业务已提交而站内信丢失。
+ */
+export async function writeInbox(
+	params: WriteInboxParams,
+	executor: Db | Tx = db,
+): Promise<string> {
+	const [record] = await executor
 		.insert(message)
 		.values({
 			userId: params.user.id,
@@ -90,9 +98,10 @@ export async function writeInbox(params: WriteInboxParams): Promise<string> {
 	return record.id;
 }
 
-/** 批量写站内信，返回写入条数 */
+/** 批量写站内信，返回写入条数（同上，可传事务客户端） */
 export async function writeInboxBatch(
 	items: WriteInboxParams[],
+	executor: Db | Tx = db,
 ): Promise<number> {
 	if (items.length === 0) return 0;
 	const rows = items.map((item) => ({
@@ -104,7 +113,7 @@ export async function writeInboxBatch(
 		status: "unread" as const,
 		relatedLink: item.link ?? null,
 	}));
-	const result = await db.insert(message).values(rows);
+	const result = await executor.insert(message).values(rows);
 	return result.rowCount ?? rows.length;
 }
 

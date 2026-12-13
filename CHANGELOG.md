@@ -116,6 +116,8 @@
 
 ### Infrastructure
 
+- **站内信写入与 CRUD 审计补齐事务与可空操作者入参（[infra]）**：`writeInbox` / `writeInboxBatch` 新增可选 `executor: Db | Tx`（默认 `db`），让「站内信必须与业务状态同生共死」的场景在业务事务内落库；`CrudLogOperator.id` 放宽为 `string | null`，应用令牌与系统动作没有站内用户时不再被迫造一个假 id（落库列是 uuid，不可传空串）。可被衍生项目吸收
+
 - **通知与推送补齐宿主登记入口（[infra]）**：把「站内信与业务状态同事务」和「宿主自带推送场景」两种真实需求所需的通用入口放回基座。
   - `notify` 服务拆出 `deliverNotification()` / `deliverNotificationMany()`：只走渠道外发、不写站内信——站内信必须与业务状态同事务的场景（审批）先用 `writeInbox` 在事务内落库，提交后再调此入口外发，避免外发失败回滚已落库的业务单据。
   - 推送策略预置提取为通用入口：新增 `PushPolicyPreset` 类型（`code` 为场景键，不限于基座内置场景）与 `ensurePushPolicyPresets(presets)`，基座自身的 `ensurePushPresets()` 改为调用它播种 `PRESET_POLICIES`；宿主模块因此可登记自带场景的策略阶梯，通用推送模块不必硬编码任何业务场景。可被衍生项目吸收
