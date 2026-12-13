@@ -61,9 +61,10 @@ export async function seedBaseData(): Promise<void> {
 			`INSERT INTO client_role (name, slug, permissions, description)
 			 VALUES ('普通用户', 'normal-user', '[]', '默认注册用户的角色')`,
 		);
-		await client.query(
+		const clientSuper = await client.query<{ id: string }>(
 			`INSERT INTO client_role (name, slug, permissions, description)
-			 VALUES ('超级用户', 'client-super-admin', '["**"]', '拥有全部客户端权限的角色')`,
+			 VALUES ('超级用户', 'client-super-admin', '["**"]', '拥有全部客户端权限的角色')
+			 RETURNING id`,
 		);
 		// root 管理员（isRoot 唯一，绑定 super-admin 角色）
 		const adminHash = await bcrypt.hash(ROOT_ADMIN.password, 10);
@@ -77,12 +78,17 @@ export async function seedBaseData(): Promise<void> {
 				JSON.stringify([superAdmin.rows[0].id]),
 			],
 		);
-		// 客户端测试用户（绑定 normal-user 角色）
+		// 客户端测试用户（绑定超级用户角色：门户 e2e 需覆盖表单管理能力）
 		const clientHash = await bcrypt.hash(CLIENT_USER.password, 10);
 		await client.query(
 			`INSERT INTO client_user (username, email, password_hash, client_role_ids, status, email_verified)
 			 VALUES ($1, $2, $3, $4, 'active', true)`,
-			[CLIENT_USER.username, CLIENT_USER.email, clientHash, JSON.stringify([])],
+			[
+				CLIENT_USER.username,
+				CLIENT_USER.email,
+				clientHash,
+				JSON.stringify([clientSuper.rows[0].id]),
+			],
 		);
 		await client.query("COMMIT");
 	} catch (err) {

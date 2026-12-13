@@ -8,14 +8,27 @@ import {
 	UserOutlined,
 } from "@ant-design/icons";
 import { message as antdMessage } from "@fsdx/ui-spa/antd-static";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	Link,
+	redirect,
+	useNavigate,
+} from "@tanstack/react-router";
 import { Button, Card, Form, Input, Space, Typography } from "antd";
 import { useState } from "react";
 import { CaptchaField } from "#/client/components/portal/CaptchaField";
-import { clientRegisterSFn } from "#/client/sfns/client-auth.functions";
+import {
+	clientRegisterSFn,
+	getCurrentClientSFn,
+} from "#/client/sfns/client-auth.functions";
 import { sfnUnwrap } from "#/utils/sfn-error";
 
 export const Route = createFileRoute("/portal/register")({
+	// 已登录用户不需要注册页：与登录页同口径直接进工作台
+	beforeLoad: async () => {
+		const user = await getCurrentClientSFn();
+		if (user) throw redirect({ to: "/portal" });
+	},
 	component: ClientRegisterPage,
 });
 
