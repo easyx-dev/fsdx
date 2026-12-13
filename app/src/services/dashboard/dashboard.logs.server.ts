@@ -4,7 +4,7 @@
  */
 import { DEFAULT_TASK_TIME_ZONE } from "@fsdx/lib/date-format";
 import dayjs from "dayjs";
-import { getLogAnalytics } from "#/services/logs/logs.analytics.server";
+import { getLogAnalytics } from "#/services/logs/log-analytics.server";
 import {
 	DASHBOARD_ERROR_SUMMARY_TTL,
 	dashboardErrorSummaryCache,

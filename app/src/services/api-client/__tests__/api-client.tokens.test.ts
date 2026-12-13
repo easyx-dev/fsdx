@@ -173,7 +173,7 @@ describe("resolveApiSubject", () => {
 			success: true,
 			id: "u-1",
 			username: "alice",
-			rolePermissions: ["form-engine:manage"],
+			rolePermissions: ["demo:view"],
 		});
 		const result = await resolveApiSubject(payload);
 		expect(result).toEqual({
@@ -184,7 +184,7 @@ describe("resolveApiSubject", () => {
 				clientType: "user",
 				userId: "u-1",
 				username: "alice",
-				rolePermissions: ["form-engine:manage"],
+				rolePermissions: ["demo:view"],
 			},
 		});
 	});

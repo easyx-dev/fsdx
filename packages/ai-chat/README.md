@@ -58,6 +58,5 @@ interface AiChatMessage {
 
 ## 相关文档
 
-- [@fsdx/form-engine](../form-engine/README.md)（首个消费方：表单设计器 AI 面板）
 - [@fsdx/ui-spa](../ui-spa/README.md) / [@fsdx/ui-ssr](../ui-ssr/README.md)
 - [AGENTS.md](../../AGENTS.md)（包边界约定）

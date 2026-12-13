@@ -9,14 +9,15 @@ catalog:
   "@formulajs/formulajs": "^4.6.1"
   "@tanstack/ai": "^0.69.0"
   "@tanstack/ai-react": "^0.30.4"
-  jsep: "^1.6.0"
   "@tanstack/react-router": "^1.171.0"
   antd: "^6.7.3"
   dayjs: "^1.11.23"
   i18next: "^27.2.11"
+  jsep: "^1.6.0"
   monaco-editor: "^0.58.0"
   react: "^19.3.1"
   react-dom: "^19.3.1"
+  zod: "^4.6.7"
 
 allowBuilds:
   '@alicloud/openapi-core': false

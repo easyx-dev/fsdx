@@ -21,7 +21,7 @@ export const aiConversation = pgTable(
 	"ai_conversation",
 	{
 		...pk(),
-		/** 能力场景（如 form-engine.design） */
+		/** 能力场景（如 demo.design） */
 		scene: varchar("scene", { length: 64 }).notNull(),
 		/** 主体类型（如 form-definition） */
 		subjectType: varchar("subject_type", { length: 64 }).notNull(),

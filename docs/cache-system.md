@@ -52,7 +52,6 @@ src/services/<module>/<module>.cache.ts   命名空间实例（唯一归属）
 | 埋点元数据 | `track-event-meta`、`track-property-meta` | 无 | ✓ |
 | 鉴权档案 | `admin-user`、`client-user` | 300 | ✗ |
 | 组织结构 | `client-org`、`client-dept` | 300 | ✗ |
-| 表单数据权限 | `form-scope` | 60（兜底） | ✗ |
 | 开放 API 接入 | `api-client-token-attempt`、`api-client-last-used` | 60 | ✗ |
 | 仪表盘 | `dashboard-traffic` / `-resource-trend` / `-risk-ops` / `-error-summary` | 60 / 300 | ✗ |
 | 系统监控 | `system-metric-storage` / `-db` / `-latest` | 300 / 60 / 无 | ✗ |

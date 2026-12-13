@@ -6,6 +6,21 @@
 
 ### Features
 
+- **开放 API 接入令牌（OAuth2 client credentials 双轨，[infra]）**：第三方接管站内业务统一走令牌接入——用户令牌绑定站内用户并实时继承其角色权限，应用令牌无用户身份、等价系统管理员。
+  - 凭证表 `api_client`（`client_id` / 明文 `client_secret`，创建与轮换时回显一次；列表可手动「查看」按需读取并记 `reveal_secret` 审计）；`GET /api/oauth/token` 换取 2 小时 Bearer，`GET /api/oauth/me` 回显身份。
+  - 命名空间即契约：`/api/user/**` 仅用户令牌、`/api/app/**` 仅应用令牌（`apiTokenRouteGuard({ allow })` 声明）；业务端点一律 POST、路径不带参数、body 由 zod schema 单一来源校验；所有端点返回统一信封 `{ success, code, message, data, requestId, traceId }`（`apiOk` / `apiFail`）。
+  - 观测经 `openApiObservability` 透传/生成 traceparent，在首次出站调用时惰性建立 `source=open-api` 调用链（纯查询不落空链）并回写 `traceparent`；指标 `open_api_requests_total` / `open_api_duration_seconds`；端点工厂 `defineUserApiRoute` / `defineAppApiRoute` 收在 `routes/api/-mods/open-api.ts`。
+  - 管理入口分离：门户 `/portal/integrations` 自助建用户令牌，管理端 `/admin/integrations`（`api-client:manage`）建应用令牌。基座只提供骨架与端点工厂，业务端点由衍生项目按命名空间追加。可被衍生项目吸收
+
+- **通用 AI 对话工作台 `@fsdx/ai-chat`（[infra]）**：把多会话、流式输出、图片附件与 antd 面板内聚为一个包（`types` / `server` / `react` 三桶）。客户端改用 `@tanstack/ai-react` 的 `fetchServerSentEvents`，服务端 `toServerSentEventsResponse` 承担流式转发、校验回灌与 AG-UI 事件归一/SSE 编码。
+  - 通用端点 `POST /api/ai-chat-stream`（`ai:chat` 权限）；OpenAI 兼容的 `POST /api/ai-chat` 保留给富文本编辑器；`/admin/demo/ai-chat` 提供调试台。
+  - 会话落 `ai_conversation`（多会话；思考内容与图片附件存消息 `meta`），服务层只做「按场景 + 主体列表 / 取 / 整份覆盖 / 软删」，不解释消息语义，场景名由调用方定义。
+  - 面板样式全部走 antd token，宿主无需补 `@source`。可被衍生项目吸收
+
+- **表达式解析与求值作为通用能力（`@fsdx/lib/expression`，[infra]）**：jsep 解析 + formulajs 函数库，提供 AST、打印、求值与受控函数白名单；纯 Date 之外的零依赖纯逻辑，可原样移植。可被衍生项目吸收
+
+- **员工门户骨架（`/portal`，[infra]）**：`/admin` 之外的第二个 antd SPA 入口——`PortalProvider`（antd 外壳 + `CLIENT_THEME` + 错误提示）、`PortalLayout`（顶部导航 + 账号操作区）、`PortalPage` 容器与工作台首页（账号概览 + 自助入口）。复用客户端认证（`client_token` + `clientAuthGuard`），未登录统一跳前台 `/login?redirect=/portal`；业务页面与导航项由衍生项目追加。可被衍生项目吸收
+
 - **客户端组织与部门模块（[infra]）**：为客户端用户补齐「组织 → 部门 → 归属」三级维度，管理端新增 `/admin/client-orgs` 一页维护组织架构并按组织看人调人；与 RBAC 正交——权限管「能做什么」，组织归属管「属于谁」。
   - **三级模型**：`client_org`（扁平，`code` 未删除行内唯一）→ `client_dept`（必属某组织，`parent_id` 自引用成树，`(org_id, code)` 组织内唯一，同级重名由服务层校验）→ `client_user_dept`（关联表，`(user_id, dept_id)` 唯一 + `(user_id) WHERE is_primary` 部分唯一索引，DB 层保证每人最多一个主部门）。
   - **物化路径**：`client_dept.path` 为 `/祖先id/…/自身id/`，前缀匹配即子树（无需递归 CTE）、段数即层级（不存冗余 `level`）、拖动换父只重算自身与后代路径（同事务）；拒绝移入自身 / 后代与跨组织移动（跨组织会让「用户所属组织」失去唯一含义）。
@@ -114,6 +129,12 @@
   - `client_user.leader_user_id`（自引用外键 + 索引）承载人员汇报线，与 `client_dept.leader_user_id`（部门负责人）是两回事；用户表单可维护，注销用户时清空下属指向，并新增 `getClientUserLeaderIds()` / `listClientUsersByRoleIds()` 两个批量查询供宿主解析「上级」「角色成员」。
   - **补齐三处变更钩子**：`setClientRoleHooks`（`onRoleDataScopeChanged` / `onRoleDeleted`）与 `setClientUserHooks`（`onUserAccessChanged`）与既有 `setClientDeptHooks` 对齐——认证域变更后由宿主失效各自的派生缓存、清理残留引用，认证域本身不反向依赖任何业务模块。
   - 客户端用户创建/更新新增登录标识唯一性预检与唯一约束冲突文案翻译（命中的是已注销账号时明确说明），避免裸 SQL 错误直抛管理端。可被衍生项目吸收
+
+- **缓存体系重构为 unstorage KV（driver + mount + 命名空间，[infra]）**：缓存内核换成 unstorage，宿主装配收在 `src/shared-services/cache`（`getCacheStorage()` globalThis 单例、`namespaceCache(ns)` 命名空间视图、`clearNamespace`、`runExclusive` 串行读改写）；各缓存实例迁移为命名空间 KV，TTL 统一为秒并在写入点声明；`CACHE_DRIVER=fs` 只把无 TTL 且启动全量重载的命名空间落盘；删除 `@fsdx/lib/cache`，lib 保持零依赖；缓存失效调用统一 `await`，优雅关闭新增 `dispose`。可被衍生项目吸收
+
+- **启动与定时任务改为宿主自注册扩展点（[infra]）**：新增 `registerBootstrapStep()`（`src/bootstrap.extensions.ts`）与 `registerTaskGroup()`（`services/tasks`）——基座按注册顺序执行宿主初始化步骤、统一注册业务任务组，自身不认识任何具体业务；单组任务注册失败只记 error、不阻断启动。可被衍生项目吸收
+
+- **迁移重建为单条基线（[infra]）**：`app/drizzle/` 只保留一条 baseline（30 张基座表），历史迁移随业务剥离一并退役；衍生项目在基座基线上生成自己的业务迁移，`pnpm db:generate` 不再出现「已存在业务表」的残留 diff。
 
 - **客户端层独立成 `client/`，其余目录平铺 `src/` 根 + 构建期边界保护（[infra]）**：客户端相关代码收敛为唯一独立目录 `client/`（routes + sfn + components + track + theme/styles/assets），服务端与共享代码平铺在 `src/` 根（`services/`、`shared-services/`、`db/`、`middleware/`、`bootstrap.ts`、`utils/`、`constants/`、`types/`、`permissions/`、`validators/`、`i18n/`、`push/`、`test-utils/`）；`router.tsx` / `start.ts` / `server.ts` / `routeTree.gen.ts` 属框架约定位置的装配层，留在 `src/` 根。可被衍生项目吸收
   - **构建期硬隔离**：`vite.config.ts` 的 `importProtection.client.specifiers` 逐条列举服务端专属目录（`#/services/**`、`#/shared-services/**`、`#/db`、`#/db/**`、`#/middleware/**`、`#/bootstrap`）且 `behavior: "error"`——客户端层直接引用服务端代码即**构建失败**；共享物（`#/utils`、`#/constants`、`#/types` 等）不在清单内，客户端层可正常引用。`start.ts`（同构装配入口）与 `*.functions.ts`（handler 由 `createServerFn` 编译时拆入服务端 chunk）经 `ignoreImporters` 豁免。实测客户端产物不含 `drizzle-orm` / `bcryptjs` / `opentype` / `pg-pool`，且注入违规引用时构建如期失败。
@@ -259,6 +280,8 @@
 
 ### Refactor
 
+- **基座与业务分层（[infra]）**：基座不再承载任何具体业务域（代码、包、表、权限码）；业务模块由衍生项目在业务分支实现，基座只暴露扩展点（启动步骤 / 任务组 / 客户端认证域变更钩子）。该分层由新增的 `base-purity.test.ts` 机械守门（随 `pnpm test` 执行，出现业务包名、服务路径或权限码前缀即失败）。可被衍生项目吸收
+
 - **SFn 归位客户端层，服务端转为零框架依赖（[infra]）**：13 个 `*.functions.ts` 迁出服务端目录——12 个跨页面共享的进 `src/client/sfns/`，1 个页面专属的（file-explorer）就近 `-mods/`。SFn 属表现层契约而非领域逻辑，归位后服务端目录不再 import `@tanstack/react-start`，可脱离框架测试、可被定时任务与 CLI 直接调用。可被衍生项目吸收
   - **消除伪环**：原 `message ↔ notify` 循环中，`message.functions → notify.server` 这条边是「SFn 入口与服务逻辑混住同一目录」造成的假依赖；SFn 归位后依赖图变为严格单向 `view → (SFn) → 服务端`。
   - **客户端埋点 SDK 迁出**：`track.ts` / `track.taxonomy.ts` / `track.constants.ts` 及对应 2 个测试迁入 `src/client/track/`（它们用 `sessionStorage` / `window`，属客户端运行时；服务端校验链与元数据留在 `src/services/track/`）。
@@ -330,7 +353,11 @@
 
 ### Fix
 
-- **客户端用户 e2e 断言与页面不同步**： 的「编辑客户端用户信息」仍在主表行内断言邮箱，而邮箱列早已按「详情性内容 → 行展开」收进行展开面板（组织架构上线时收紧主表列宽），断言恒为 0——该用例在基座上是稳定失败，并因串行块连带跳过后续 2 个用例。改为按用户名定位行、展开后再断言邮箱。
+- **客户端用户 e2e 断言与页面不同步**：`admin-client-users.spec.ts` 的「编辑客户端用户信息」仍在主表行内断言邮箱，而邮箱列早已按「详情性内容 → 行展开」收进行展开面板（组织架构上线时收紧主表列宽），断言恒为 0——该用例在基座上是稳定失败，并因串行块连带跳过后续 2 个用例。改为按用户名定位行、展开后再断言邮箱。
+
+- **开放 API 令牌审查整改（[infra]）**：指标按最终响应状态判定成败；空 body 的 POST 按空对象处理；技术错误日志脱敏；webhook 签名密钥只过滤软删（停用不影响在途单据回调）；入站链路惰性建链；接入应用支持在列表手动「查看」密钥（按需请求并记审计）。
+
+- **前台账号区聚合与客户端紫色主题（[infra]）**：Header 右侧收拢为「消息铃铛 + 用户菜单」，账号操作区抽为共用 `HeaderActions` 供门户复用；消息中心标题与「查看详情」支持站内跳转与外链；客户端（前台 + 门户）品牌色改紫、圆角 3px；修复经客户端跳转进门户后整页失样式（客户端启动即固定注入 `@layer` 顺序）。
 
 - **下载路由的非法路径参数校验（[infra]）**：dev 启动走查发现 `/file/r/$id`（公开访问、无鉴权）传入非 UUID 时，`readFileContent` 把路径参数直接交给 PostgreSQL 的 `uuid` 列，抛 `invalid input syntax for type uuid` → 客户端收到 500，且每次非法请求落一条 error 日志（可被用于刷日志与接口探测）。同类防御缺口在 `logs/download.$id`：`date` 未校验，`../` 可经 `resolve` 穿越读取其它目录的 `.log`（该路由有 `LOG_DOWNLOAD` 权限守卫，风险较低）。可被衍生项目吸收
   - **修复**：`fileIdSchema` 由 `z.string().min(1)` 收紧为 `z.string().uuid()`（所有走它的 SFn 一并生效，非法值在校验层被拒而非落库）；`readFileContent` 入口补 UUID 格式校验（下载路由不经 zod 层，非法直接按未找到返回）；`readLogFileContent` 入口补 `YYYY-MM-DD` 格式校验（阻断路径穿越）。
@@ -545,6 +572,9 @@
 - `pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude` 随版本前移同步（`@easyx/editor@2.1.0`、`@tanstack/react-start@1.170.1`、`start-plugin-core@1.173.1`、`i18next@27.2.11`、`lucide-react@1.88.0`、`openai@7.71.0`、`@playwright/test@1.65.2` 等），移除已不再存在的 `@tanstack/ai@0.52.2`。
 
 ### Breaking Changes
+
+- ⚠️ **基座剥离业务域**：表单引擎、审批、报表、待办与工作日历不再属于本仓库基座——`packages/form-engine`、`packages/approval`、`@fsdx/lib/workday` 及对应服务端目录、门户业务页、SFn、表定义、开放 API 业务端点全部移除，改由业务分支（衍生项目）承载。
+- ⚠️ **迁移基线重置**：`app/drizzle/` 仅保留一条 baseline，已部署实例的 `__drizzle_migrations` 与新基线不匹配——基座只面向新库，已有实例需在部署侧标记基线或重建库。
 
 - **⚠️ 运行时要求升至 Node 26，drizzle snapshot 换新格式（[infra]）**：Dockerfile 的 builder / runner 两阶段镜像 `node:24-slim` / `node:24-alpine` → `node:26-slim` / `node:26-alpine`，`@types/node` 同步到 26 线，部署环境须提供 Node 26 运行时；切到 drizzle `1.0.0-rc.6` 后，`drizzle/` 下的历史 `snapshot.json` 必须先经 `drizzle-kit up` 升级（`migration.sql` 与已应用迁移记录不受影响）。可被衍生项目吸收
 

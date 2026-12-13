@@ -48,16 +48,18 @@ vi.mock("#/db/index", () => ({ db: mockDb }));
 import {
 	deleteAiConversation,
 	deriveConversationTitle,
-	FORM_DEFINITION_SUBJECT,
-	FORM_DESIGN_SCENE,
 	getAiConversation,
 	listAiConversations,
 	saveAiConversation,
 } from "#/services/ai-conversation/ai-conversation.server";
 
+/** 测试用场景/主体名：服务本身不解释语义，任意字符串即可 */
+const TEST_SCENE = "demo.design";
+const TEST_SUBJECT = "demo-subject";
+
 const KEY = {
-	scene: FORM_DESIGN_SCENE,
-	subjectType: FORM_DEFINITION_SUBJECT,
+	scene: TEST_SCENE,
+	subjectType: TEST_SUBJECT,
 	subjectId: "11111111-1111-4111-8111-111111111111",
 };
 
@@ -194,8 +196,8 @@ describe("saveAiConversation", () => {
 		const values = (insertChain.values as ReturnType<typeof vi.fn>).mock
 			.calls[0][0] as Record<string, unknown>;
 		expect(values).toMatchObject({
-			scene: FORM_DESIGN_SCENE,
-			subjectType: FORM_DEFINITION_SUBJECT,
+			scene: TEST_SCENE,
+			subjectType: TEST_SUBJECT,
 			subjectId: KEY.subjectId,
 			messages: MESSAGES,
 			title: "创建一个表单",

@@ -27,8 +27,6 @@ export const CACHE_NAMESPACE = {
 	clientOrg: "client-org",
 	/** 客户端部门全量列表 */
 	clientDept: "client-dept",
-	/** 表单数据权限解析结果 */
-	formScope: "form-scope",
 	/** 接入应用换取令牌的失败计数 */
 	apiClientTokenAttempt: "api-client-token-attempt",
 	/** 接入应用最近使用时间的落库节流标记 */

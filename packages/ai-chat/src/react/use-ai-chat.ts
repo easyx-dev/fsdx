@@ -35,7 +35,7 @@ export interface AiChatSendOptions {
 export interface AiChatConfig extends AiChatSessionStore {
 	/** 是否可用（无权或只读时整个面板置灰） */
 	canUse: boolean;
-	/** 流式端点（如 /api/form-engine/ai-chat） */
+	/** 流式端点（如 /api/ai-chat-stream） */
 	endpoint: string;
 	/** 主体 id（如表单 id）：变化时重载当前会话与历史列表 */
 	scopeId: string;

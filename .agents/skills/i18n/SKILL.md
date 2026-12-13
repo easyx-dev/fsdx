@@ -306,12 +306,12 @@ import { FieldTranslationDrawer } from "#/client/components/admin";
 
 ## 缓存机制
 
-UI 翻译使用 `MemoryCache` 全量缓存，定义在 `src/shared-services/i18n/i18n.ui.cache.ts`：
+UI 翻译使用命名空间 KV 缓存（无 TTL），定义在 `src/shared-services/i18n/i18n.ui.cache.ts`：
 
 ```ts
-export const uiTranslationCache = new MemoryCache<Record<string, string>>({
-  name: "ui_translation",
-});
+export const uiTranslationCache = namespaceCache<Record<string, string>>(
+	CACHE_NAMESPACE.i18nUi,
+);
 ```
 
 ### 缓存行为
