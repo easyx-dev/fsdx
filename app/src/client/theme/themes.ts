@@ -28,21 +28,22 @@ export const ADMIN_THEME: ThemePreset = {
 	},
 };
 
-/** 前台主题预设：中性灰 */
+/** 客户端主题预设（前台 + 员工门户共用）：紫色品牌 */
 export const CLIENT_THEME: ThemePreset = {
 	storageKey: "client-theme",
 	light: {
-		dataTheme: "client-neutral-light",
+		dataTheme: "client-purple-light",
 		isDark: false,
-		// 前台为「文字即主色」的中性风格，主色取中性深色
-		antdColorPrimary: "#212121",
+		// 与 ssr.global.css 亮色 --s-primary（--t-brand-purple-500）同色
+		antdColorPrimary: "#854eca",
 		// 与 ssr.global.css 亮色 --s-surface（--t-neutral-0）同色
 		themeColor: "#ffffff",
 	},
 	dark: {
-		dataTheme: "client-neutral-dark",
+		dataTheme: "client-purple-dark",
 		isDark: true,
-		antdColorPrimary: "#f5f5f5",
+		// 与 ssr.global.css 暗色 --s-primary（--t-brand-purple-400）同色
+		antdColorPrimary: "#a376d7",
 		// 与 ssr.global.css 暗色 --s-surface 同色
 		themeColor: "#0a0a0a",
 	},

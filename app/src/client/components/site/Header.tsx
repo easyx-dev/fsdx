@@ -1,30 +1,36 @@
 /**
  * 前台公共 Header（SSR 端 shadcn/ui，移动优先）
- * 集成国际化：语言切换按钮，中文作为翻译 key
- * 根据客户端登录状态显示用户名/退出或登录链接
+ * 集成国际化：语言切换在登录态收进用户菜单，中文作为翻译 key
+ * 导航紧贴 Logo 左对齐（登录后追加「工作台」）；右侧账号操作区与员工门户共用 HeaderActions
  */
 
-import { ThemeToggle } from "@fsdx/ui-ssr/theme";
 import { Button } from "@fsdx/ui-ssr/ui";
-import { ClientOnly, Link } from "@tanstack/react-router";
-import { Bell, LogOut, Menu, User, X } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Bell, LayoutDashboard, LogOut, Menu, User, X } from "lucide-react";
 import { useState } from "react";
 import { useGlobalStore, useTranslation } from "#/client/components/providers";
-import { ClientLogo, useClientAuth } from "#/client/components/site";
-import { CLIENT_THEME } from "#/client/theme/themes";
+import {
+	ClientLogo,
+	HeaderActions,
+	useClientAuth,
+} from "#/client/components/site";
 import { track } from "#/client/track/track";
 import { TRACK_SOURCES, TRACK_TARGETS } from "#/client/track/track.constants";
 import { trackClick } from "#/client/track/track.taxonomy";
-import {
-	DEFAULT_LOCALE,
-	LOCALE_COOKIE,
-	SUPPORTED_LOCALES,
-} from "#/i18n/i18n.types";
+import { LOCALE_COOKIE, type Locale } from "#/i18n/i18n.types";
+
+/** 导航项：一律不换行 */
+const NAV_LINK_CLASS =
+	"inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md px-3 text-sm font-medium text-foreground-secondary transition-colors hover:bg-accent hover:text-foreground";
+
+/** 移动端菜单条目 */
+const MOBILE_ITEM_CLASS =
+	"flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap text-foreground-secondary transition-colors hover:bg-accent hover:text-foreground";
 
 export function Header() {
 	const [mobileOpen, setMobileOpen] = useState(false);
 	const { t, locale } = useTranslation();
-	const { user, logout } = useClientAuth();
+	const { user, logout, isLoading } = useClientAuth();
 	const { systemConfig } = useGlobalStore();
 	const siteName = systemConfig?.site_name || "FSDX";
 
@@ -41,33 +47,42 @@ export function Header() {
 		setMobileOpen(false);
 	};
 
+	/** 切换语言：写入 cookie 后整页重载以应用新词典 */
+	const setLocale = async (next: Locale) => {
+		if (next === locale) return;
+		trackClick({
+			target: TRACK_TARGETS.languageToggle,
+			source: TRACK_SOURCES.header,
+		});
+		await cookieStore.set(LOCALE_COOKIE, next);
+		window.location.reload();
+	};
+
 	return (
 		<header
 			data-testid="site-header"
-			className="sticky top-0 z-50 border-b border-border bg-background/80 px-4 backdrop-blur-lg"
+			className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-lg"
 		>
-			<nav className="mx-auto flex max-w-5xl items-center py-3">
-				{/* Logo（左栏等宽，内容靠左） */}
-				<div className="flex min-w-0 flex-1 items-center">
-					<Link
-						to="/"
-						className="flex shrink-0 items-center gap-2 no-underline"
-					>
-						<ClientLogo height={32} />
-						<span className="truncate text-base font-semibold text-foreground">
-							{siteName}
-						</span>
-					</Link>
-				</div>
+			<nav className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4">
+				{/* Logo */}
+				<Link
+					to="/"
+					className="mr-1.5 flex shrink-0 items-center gap-2.5 no-underline"
+				>
+					<ClientLogo height={30} />
+					<span className="truncate text-base font-semibold tracking-tight text-foreground">
+						{siteName}
+					</span>
+				</Link>
 
-				{/* 桌面端导航 */}
-				<div className="hidden items-center gap-1 text-sm font-medium sm:flex sm:gap-4">
+				{/* 桌面端导航：紧贴 Logo 左对齐 */}
+				<div className="hidden min-w-0 flex-1 items-center gap-0.5 md:flex">
 					{NAV_LINKS.map((link) => (
 						<Link
 							key={link.to}
 							to={link.to}
-							className="rounded-md px-2 py-1 text-muted-foreground transition-colors hover:text-foreground sm:px-3"
-							activeProps={{ className: "text-foreground bg-accent" }}
+							className={NAV_LINK_CLASS}
+							activeProps={{ className: "bg-accent text-foreground" }}
 							onClick={() =>
 								trackClick({
 									target: TRACK_TARGETS.navLink,
@@ -80,84 +95,36 @@ export function Header() {
 							{link.label}
 						</Link>
 					))}
-				</div>
-
-				{/* 右侧操作区（右栏等宽，内容靠右） */}
-				<div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
-					{/* 语言切换按钮 */}
-					<ClientOnly>
-						<Button
-							variant="ghost"
-							size="sm"
-							onClick={async () => {
-								trackClick({
-									target: TRACK_TARGETS.languageToggle,
-									source: TRACK_SOURCES.header,
-								});
-								const l = await cookieStore.get(LOCALE_COOKIE);
-								const next =
-									SUPPORTED_LOCALES.find((x) => x !== l?.value) ??
-									DEFAULT_LOCALE;
-								await cookieStore.set(LOCALE_COOKIE, next);
-								window.location.reload();
-							}}
-							title={t("切换语言")}
-							className="text-xs uppercase"
-						>
-							{locale === "zh" ? "EN" : "中文"}
-						</Button>
-					</ClientOnly>
-					{/* 桌面端用户区 */}
-					{user ? (
-						<div className="hidden items-center gap-2 sm:flex">
-							<Link
-								to="/messages"
-								className="relative flex h-8 items-center rounded-md p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-								aria-label={t("消息中心")}
-								onClick={() =>
-									trackClick({
-										target: TRACK_TARGETS.messageCenter,
-										source: TRACK_SOURCES.header,
-									})
-								}
-							>
-								<Bell className="h-4 w-4" />
-							</Link>
-							<span className="flex items-center gap-1 text-sm text-muted-foreground">
-								<User className="h-4 w-4" />
-								{user.username}
-							</span>
-							<Button
-								variant="ghost"
-								size="sm"
-								onClick={handleLogout}
-								aria-label={t("退出登录")}
-							>
-								<LogOut className="h-4 w-4" />
-							</Button>
-						</div>
-					) : (
+					{!isLoading && user && (
 						<Link
-							to="/login"
-							className="hidden sm:block"
+							to="/portal"
+							className={NAV_LINK_CLASS}
 							onClick={() =>
 								trackClick({
-									target: TRACK_TARGETS.loginEntry,
+									target: TRACK_TARGETS.portalEntry,
 									source: TRACK_SOURCES.header,
 								})
 							}
 						>
-							<Button variant="ghost" size="sm">
-								{t("登录")}
-							</Button>
+							{t("工作台")}
 						</Link>
 					)}
-					<ThemeToggle preset={CLIENT_THEME} />
+				</div>
+
+				{/* 右侧操作区：账号 / 消息 / 语言 / 主题（组件与员工门户共用） */}
+				<div className="ml-auto flex shrink-0 items-center gap-1">
+					<HeaderActions
+						hideOnMobile
+						t={(key) => t(key)}
+						locale={locale}
+						onSelectLocale={setLocale}
+					/>
+
 					{/* 移动端菜单按钮 */}
 					<Button
 						variant="ghost"
 						size="icon"
-						className="sm:hidden"
+						className="md:hidden"
 						onClick={() => {
 							setMobileOpen(!mobileOpen);
 							trackClick({
@@ -165,7 +132,7 @@ export function Header() {
 								source: TRACK_SOURCES.header,
 							});
 						}}
-						aria-label="切换菜单"
+						aria-label={t("切换菜单")}
 					>
 						{mobileOpen ? <X /> : <Menu />}
 					</Button>
@@ -174,56 +141,90 @@ export function Header() {
 
 			{/* 移动端下拉菜单 */}
 			{mobileOpen && (
-				<div className="border-t border-border pb-3 pt-2 sm:hidden">
-					{NAV_LINKS.map((link) => (
-						<Link
-							key={link.to}
-							to={link.to}
-							className="block rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-							activeProps={{ className: "bg-accent text-foreground" }}
-							onClick={() => {
-								setMobileOpen(false);
-								trackClick({
-									target: TRACK_TARGETS.navLink,
-									source: TRACK_SOURCES.mobileMenu,
-									label: link.to,
-								});
-							}}
-						>
-							{link.label}
-						</Link>
-					))}
-					<div className="mt-1 border-t border-border pt-1">
-						{user ? (
-							<>
-								<div className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground">
-									<User className="h-4 w-4" />
-									{user.username}
-								</div>
-								<button
-									type="button"
-									className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-									onClick={handleLogout}
-								>
-									<LogOut className="h-4 w-4" />
-									{t("退出登录")}
-								</button>
-							</>
-						) : (
+				<div className="border-t border-border md:hidden">
+					<div className="mx-auto max-w-6xl px-4 pb-4 pt-2">
+						{NAV_LINKS.map((link) => (
 							<Link
-								to="/login"
-								className="block rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+								key={link.to}
+								to={link.to}
+								className={MOBILE_ITEM_CLASS}
+								activeProps={{ className: "bg-accent text-foreground" }}
 								onClick={() => {
 									setMobileOpen(false);
 									trackClick({
-										target: TRACK_TARGETS.loginEntry,
+										target: TRACK_TARGETS.navLink,
 										source: TRACK_SOURCES.mobileMenu,
+										label: link.to,
 									});
 								}}
 							>
-								{t("登录")}
+								{link.label}
 							</Link>
-						)}
+						))}
+						<div className="mt-2 border-t border-border pt-2">
+							{user ? (
+								<>
+									<div
+										className="flex items-center gap-2 px-3 py-2 text-sm text-foreground-secondary"
+										title={user.username}
+									>
+										<User className="h-4 w-4 shrink-0" />
+										<span className="truncate">{user.username}</span>
+									</div>
+									<Link
+										to="/messages"
+										className={MOBILE_ITEM_CLASS}
+										onClick={() => {
+											setMobileOpen(false);
+											trackClick({
+												target: TRACK_TARGETS.messageCenter,
+												source: TRACK_SOURCES.mobileMenu,
+											});
+										}}
+									>
+										<Bell className="h-4 w-4 shrink-0" />
+										{t("消息中心")}
+									</Link>
+									<Link
+										to="/portal"
+										className={MOBILE_ITEM_CLASS}
+										onClick={() => {
+											setMobileOpen(false);
+											trackClick({
+												target: TRACK_TARGETS.portalEntry,
+												source: TRACK_SOURCES.mobileMenu,
+											});
+										}}
+									>
+										<LayoutDashboard className="h-4 w-4 shrink-0" />
+										{t("工作台")}
+									</Link>
+									<button
+										type="button"
+										className={MOBILE_ITEM_CLASS}
+										onClick={handleLogout}
+									>
+										<LogOut className="h-4 w-4 shrink-0" />
+										{t("退出登录")}
+									</button>
+								</>
+							) : (
+								<Link
+									to="/login"
+									className={MOBILE_ITEM_CLASS}
+									onClick={() => {
+										setMobileOpen(false);
+										trackClick({
+											target: TRACK_TARGETS.loginEntry,
+											source: TRACK_SOURCES.mobileMenu,
+										});
+									}}
+								>
+									<User className="h-4 w-4 shrink-0" />
+									{t("登录")}
+								</Link>
+							)}
+						</div>
 					</div>
 				</div>
 			)}

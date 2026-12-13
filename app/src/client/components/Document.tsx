@@ -23,11 +23,25 @@ import {
 import { parseCustomHeadConfig } from "#/utils/custom-head";
 import { registerSfnNotifier } from "#/utils/sfn-error";
 import { AdminProvider } from "./admin/AdminProvider";
+import { PortalProvider } from "./portal";
 
 // 内联层声明锁定级联层顺序：若全局 CSS <link> 加载失败（混合/陈旧部署 404），antd 运行时注入的
 // @layer antd 会成为首层而落到 preflight 之下、全部样式被重置覆盖；声明顺序须与 global.css 顶部一致。
 const LAYER_ORDER_STYLE =
 	"@layer properties, theme, base, antd, components, utilities;";
+
+// 前台 SSR 与门户 SPA 是两个文档外壳，客户端跳转会重建 <head>，重建后的层声明被追加到
+// antd 运行时样式之后——此时 @layer antd 先注册，反被 base/utilities 压过（门户菜单内边距等丢失）。
+// 故在客户端启动即固定注入一份层声明到 head 首位，React 不接管该节点，文档切换不再影响层顺序。
+if (
+	typeof document !== "undefined" &&
+	!document.querySelector("style[data-layer-order]")
+) {
+	const layerOrderStyle = document.createElement("style");
+	layerOrderStyle.setAttribute("data-layer-order", "");
+	layerOrderStyle.textContent = LAYER_ORDER_STYLE;
+	document.head.prepend(layerOrderStyle);
+}
 
 /**
  * 生成主题 init 脚本：storageKey 与 dataTheme 均从 themes.ts 注册表推导，
@@ -155,6 +169,43 @@ export function AdminRootDocument({
 			<body className="font-sans antialiased">
 				<ClientOnly>
 					<AdminProvider>{children}</AdminProvider>
+				</ClientOnly>
+				<Scripts />
+			</body>
+		</html>
+	);
+}
+
+/**
+ * 员工门户路由：客户端渲染（SPA）+ 复用前台主题与客户端认证
+ *
+ * 与管理端同构：SSR 只输出 <html>/<head> 壳，内容树由 ClientOnly 在浏览器挂载；
+ * 样式复用前台入口（ssr.global.css），与前台文档一致以 ?inline 内联——门户经客户端路由跳转
+ * 进入时文档组件会被替换，<link> 形式需重新发起网络请求（期间样式空白，且请求失败即整页失样式）。
+ */
+export function PortalRootDocument({
+	children,
+	siteName = "FSDX",
+}: {
+	children: React.ReactNode;
+	siteName?: string;
+}) {
+	return (
+		<html lang="zh-CN" suppressHydrationWarning>
+			<head>
+				<script
+					dangerouslySetInnerHTML={{ __html: CLIENT_THEME_INIT_SCRIPT }}
+				/>
+				<style dangerouslySetInnerHTML={{ __html: LAYER_ORDER_STYLE }} />
+				<style dangerouslySetInnerHTML={{ __html: ssrGlobalCss }} />
+				<title>{`${siteName} 工作台`}</title>
+				<HeadContent />
+				<link rel="icon" type="image/svg+xml" href={faviconUrl} />
+				<meta name="theme-color" content="#ffffff" />
+			</head>
+			<body className="bg-background font-sans text-foreground antialiased">
+				<ClientOnly>
+					<PortalProvider siteName={siteName}>{children}</PortalProvider>
 				</ClientOnly>
 				<Scripts />
 			</body>

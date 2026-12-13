@@ -22,20 +22,21 @@
 @custom-variant dark (&:is([data-theme$="-dark"] *));
 
 /* ========================================
- * 品牌色阶（前台：中性灰，无独立品牌色）
- * 主色在亮色取中性深、暗色取中性浅，形成「文字即主色」的中性风格。
+ * 品牌色阶（客户端：紫，主色 #854eca）
+ * 命名前缀 —t 表示基础令牌，不随主题变化；亮暗主题在此之上派生语义变量。
+ * 亮色主色取 500，暗色取更亮的 400 以保证暗底可见性（与管理端同法）。
  * ======================================== */
 :root {
-	--t-brand-50: var(--t-neutral-50);
-	--t-brand-100: var(--t-neutral-100);
-	--t-brand-200: var(--t-neutral-200);
-	--t-brand-300: var(--t-neutral-300);
-	--t-brand-400: var(--t-neutral-400);
-	--t-brand-500: var(--t-neutral-500);
-	--t-brand-600: var(--t-neutral-600);
-	--t-brand-700: var(--t-neutral-700);
-	--t-brand-800: var(--t-neutral-800);
-	--t-brand-900: var(--t-neutral-900);
+	--t-brand-purple-50: #f5f1fb;
+	--t-brand-purple-100: #ebe3f7;
+	--t-brand-purple-200: #dbc7ef;
+	--t-brand-purple-300: #c1a0e3;
+	--t-brand-purple-400: #a376d7;
+	--t-brand-purple-500: #854eca;
+	--t-brand-purple-600: #7545b2;
+	--t-brand-purple-700: #653b9a;
+	--t-brand-purple-800: #553281;
+	--t-brand-purple-900: #452969;
 }
 
 /* ========================================
@@ -43,11 +44,11 @@
  * :root 兜底默认亮色，保证初始 HTML 无 data-theme（如错误页）时正常渲染
  * ======================================== */
 :root,
-[data-theme="client-neutral-light"] {
-	--s-primary: var(--t-brand-900);
-	--s-primary-hover: var(--t-brand-800);
-	--s-primary-active: var(--t-neutral-1000);
-	--s-primary-bg: var(--t-brand-100);
+[data-theme="client-purple-light"] {
+	--s-primary: var(--t-brand-purple-500);
+	--s-primary-hover: var(--t-brand-purple-400);
+	--s-primary-active: var(--t-brand-purple-600);
+	--s-primary-bg: var(--t-brand-purple-50);
 	--s-primary-fg: var(--t-neutral-0);
 
 	--s-surface: var(--t-neutral-0);
@@ -58,14 +59,14 @@
 	--s-text-secondary: var(--t-neutral-700);
 	--s-text-tertiary: var(--t-neutral-500);
 	--s-text-inverse: var(--t-neutral-0);
-	--s-text-link: var(--t-brand-800);
+	--s-text-link: var(--t-brand-purple-600);
 
 	--s-card: var(--t-neutral-0);
 	--s-card-border: var(--t-neutral-200);
 
 	--s-border: var(--t-neutral-200);
 	--s-divider: var(--t-neutral-100);
-	--s-ring: var(--t-brand-900);
+	--s-ring: var(--t-brand-purple-500);
 
 	--s-success: var(--t-success);
 	--s-warning: var(--t-warning);
@@ -81,11 +82,11 @@
 /* ========================================
  * 语义变量 — 暗色主题
  * ======================================== */
-[data-theme="client-neutral-dark"] {
-	--s-primary: var(--t-brand-100);
-	--s-primary-hover: var(--t-brand-200);
-	--s-primary-active: var(--t-neutral-0);
-	--s-primary-bg: rgba(255, 255, 255, 0.1);
+[data-theme="client-purple-dark"] {
+	--s-primary: var(--t-brand-purple-400);
+	--s-primary-hover: var(--t-brand-purple-300);
+	--s-primary-active: var(--t-brand-purple-500);
+	--s-primary-bg: rgba(163, 118, 215, 0.15);
 	--s-primary-fg: var(--t-neutral-1000);
 
 	--s-surface: #0a0a0a;
@@ -96,14 +97,14 @@
 	--s-text-secondary: rgba(255, 255, 255, 0.65);
 	--s-text-tertiary: rgba(255, 255, 255, 0.45);
 	--s-text-inverse: var(--t-neutral-1000);
-	--s-text-link: var(--t-brand-200);
+	--s-text-link: var(--t-brand-purple-300);
 
 	--s-card: #141414;
 	--s-card-border: rgba(255, 255, 255, 0.06);
 
 	--s-border: rgba(255, 255, 255, 0.08);
 	--s-divider: rgba(255, 255, 255, 0.04);
-	--s-ring: var(--t-brand-200);
+	--s-ring: var(--t-brand-purple-400);
 
 	--s-success: #00d97a;
 	--s-warning: #ffc53d;
@@ -175,14 +176,14 @@
 	--color-sidebar-border: var(--s-border);
 	--color-sidebar-ring: var(--s-ring);
 
-	/* 圆角：全 0（裸 rounded 与 rounded-sm/md/lg/xl 及 xs/2xl 均归零），rounded-full 保留圆形 */
-	--radius: 0;
-	--radius-xs: 0;
-	--radius-sm: 0;
-	--radius-md: 0;
-	--radius-lg: 0;
-	--radius-xl: 0;
-	--radius-2xl: 0;
+	/* 圆角：客户端为微圆角 3px（裸 rounded 与 xs/sm/md/lg/xl/2xl 统一），rounded-full 保留圆形 */
+	--radius: 3px;
+	--radius-xs: 3px;
+	--radius-sm: 3px;
+	--radius-md: 3px;
+	--radius-lg: 3px;
+	--radius-xl: 3px;
+	--radius-2xl: 3px;
 
 	--shadow-sm: var(--s-shadow-sm);
 	--shadow-md: var(--s-shadow-md);
@@ -222,7 +223,7 @@
 		font-size: 0.9em;
 		border: 1px solid var(--s-border);
 		background: var(--s-surface-secondary);
-		border-radius: 0;
+		border-radius: var(--radius-sm);
 		padding: 2px 7px;
 	}
 	pre code {
