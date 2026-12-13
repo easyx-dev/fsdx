@@ -26,7 +26,25 @@ import { registerTask } from "#/shared-services/scheduler";
 /** 系统监控采样保留天数 */
 const SYSTEM_METRIC_RETENTION_DAYS = 7;
 
+/** 业务任务组：基座只负责统一注册，任务内容由宿主模块自行定义 */
+const taskGroups: Array<{ name: string; register: () => void }> = [];
+
+/** 注册一组业务任务（在同名任务组重复注册时忽略） */
+export function registerTaskGroup(name: string, register: () => void): void {
+	if (taskGroups.some((group) => group.name === name)) return;
+	taskGroups.push({ name, register });
+}
+
 export function registerAllTasks(): void {
+	// 业务任务组先注册底层清理类任务之外的能力，顺序不影响 cron 语义
+	for (const group of taskGroups) {
+		try {
+			group.register();
+		} catch (err) {
+			logger.error({ err, group: group.name }, "业务定时任务注册失败");
+		}
+	}
+
 	// 每分钟采集一次系统运行指标（启动即采一条，保证监控页有初始数据）
 	registerTask({
 		name: "系统监控指标采样",
