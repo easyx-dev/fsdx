@@ -33,6 +33,8 @@
     "@easyx/editor": "catalog:",
     "@easyx/image-toolkit": "^1.0.0",
     "@fsdx/ai-chat": "workspace:*",
+    "@fsdx/approval": "workspace:*",
+    "@fsdx/form-engine": "workspace:*",
     "@fsdx/lib": "workspace:*",
     "@fsdx/ui-spa": "workspace:*",
     "@fsdx/ui-ssr": "workspace:*",

@@ -275,6 +275,12 @@ importers:
       '@fsdx/ai-chat':
         specifier: workspace:*
         version: link:../packages/ai-chat
+      '@fsdx/approval':
+        specifier: workspace:*
+        version: link:../packages/approval
+      '@fsdx/form-engine':
+        specifier: workspace:*
+        version: link:../packages/form-engine
       '@fsdx/lib':
         specifier: workspace:*
         version: link:../packages/lib
