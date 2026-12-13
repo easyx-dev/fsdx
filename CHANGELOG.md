@@ -6,6 +6,16 @@
 
 ### Features
 
+- **表单引擎**：`@fsdx/form-engine` 提供 schema（字段树 / 布局 / 校验规则 / 引用 / 数据范围 / 查询 / 打印 / 版本 diff / lint、表达式适配）、ai（生成与增量修改的提示词与指令）、antd（渲染器 / 字段控件 / 查询筛选条 / 引用选择 / 数据视图 / 待办列表）、designer（画布 / 属性面板 / 规则面板 / 打印模板编辑器 / AI 面板，拖拽用 @dnd-kit）四个桶；服务端 `services/form-engine` 承担定义生命周期（草稿 / 发布 / 版本）、字段级与行级数据权限、实例与修订、单据取号、自动化（触发与动作）、CSV/XLSX 导入、打印、门户读写、引用与查询、AI 字段填充与提交钩子。
+- **审批**：`@fsdx/approval` 提供流程定义模型（节点 / 连线 / 条件 / 会签 / 字段描述符 / 实例状态与结果、校验与图操作）、AI 生成与增量修改、antd 组件与基于 @xyflow/react 的流程设计器；服务端 `services/approval` 实现令牌驱动引擎（会话 / 状态流转 / 网关）、会签与或签、延时与升级链、编排 run、主体适配器（表单实例 / 新闻 / 外部）、审批通知与催办、实例与任务查询视图、审批开放 API 域。
+- **报表与待办**：`services/report` 提供数据集 / 组件 / 仪表盘与按月快照物化（读快照为默认路径，含数据范围叠加）；`services/todo` 提供通用待办（来源 assign / draft / automation / manual / approval、到期催办、审批任务联动），门户「我的待办」复用 `@fsdx/form-engine/antd` 的 TodoList。
+- **工作日历（`@fsdx/lib/workday`）**：工作日与工时计算（节假日 / 调休 / 每日工时），供审批时限与升级链的「工作日小时」口径使用；纯计算无宿主耦合。
+- **员工门户业务页（antd SPA）**：表单中心（门户落地页）、表单填写、我的数据（列表 / 详情 / 退回编辑）、我的待办、审批中心（我的审批与批量处理）、报表，以及表单管理 7 子页（设计 / 数据 / 权限 / 自动化 / 导入 / 统计 / 打印模板）与审批管理 7 页（流程 / 实例 / 绑定 / 汇编链 / 评论模板 / 日历 / 流程设计）；顶部导航按 `form-engine:manage` / `approval:manage` 决定管理入口可见性。
+- **业务开放 API 与 AI 端点**：`/api/user/approval/**`（7 条）与 `/api/app/approval/**`（10 条）沿用基座端点工厂与统一信封，令牌类型由 `apiTokenRouteGuard({ allow })` 声明；`POST /api/approval/ai-chat`（`approval:ai`）与 `POST /api/form-engine/ai-chat`（`form-engine:ai`）承担两个设计器的生成与增量修改。
+- **业务数据模型**：`form_engine_*`（定义 / 草稿 / 版本、实例 / 修订、取号、自动化、字段权限、数据权限、数据视图、打印模板）、`approval_*`（流程 / 草稿 / 版本、主体绑定、实例 / 节点运行 / 任务 / 记录、汇编链与运行、外部令牌）、`report_*`（数据集 / 组件 / 仪表盘 / 快照）、`todo_item`，共 27 张表，在基座 baseline 之上以增量迁移加入。
+- **客户端权限码**：`CLIENT_PERMISSIONS` 填入 9 个业务码——`form-engine:manage|ai|permission|automation|import|data` 与 `approval:manage|ai|admin`，管理端「客户端角色」按分组授权。
+- **启动接线走基座扩展点**：`src/bootstrap.business.ts` 汇总业务登记；表单引擎登记预置数据播种、认证域 → 数据权限缓存失效钩子与 4 个定时任务（待办催办 / AI 字段填充 / 报表快照物化 / 定时自动化），审批登记推送场景阶梯、主体适配器与审批维护任务（超时决议 / 催办 / 终态回写 + 审批启动补偿）。
+
 - **开放 API 接入令牌（OAuth2 client credentials 双轨，[infra]）**：第三方接管站内业务统一走令牌接入——用户令牌绑定站内用户并实时继承其角色权限，应用令牌无用户身份、等价系统管理员。
   - 凭证表 `api_client`（`client_id` / 明文 `client_secret`，创建与轮换时回显一次；列表可手动「查看」按需读取并记 `reveal_secret` 审计）；`GET /api/oauth/token` 换取 2 小时 Bearer，`GET /api/oauth/me` 回显身份。
   - 命名空间即契约：`/api/user/**` 仅用户令牌、`/api/app/**` 仅应用令牌（`apiTokenRouteGuard({ allow })` 声明）；业务端点一律 POST、路径不带参数、body 由 zod schema 单一来源校验；所有端点返回统一信封 `{ success, code, message, data, requestId, traceId }`（`apiOk` / `apiFail`）。
@@ -573,7 +583,9 @@
 
 ### Breaking Changes
 
-- ⚠️ **基座剥离业务域**：表单引擎、审批、报表、待办与工作日历不再属于本仓库基座——`packages/form-engine`、`packages/approval`、`@fsdx/lib/workday` 及对应服务端目录、门户业务页、SFn、表定义、开放 API 业务端点全部移除，改由业务分支（衍生项目）承载。
+- ⚠️ **业务线不再有前台 SSR 站点，客户端全部收敛为 antd SPA**：`/` 落地页、`/about`、`/news/**`、`/messages`、`/demo/**` 与前台 `/login`、`/register`、`/forgot-password` 全部移除；员工入口只剩 `/portal/**`。原前台登录 / 注册 / 找回密码改为门户内的 antd 页面（`/portal/login`、`/portal/register`、`/portal/forgot-password`），站内信改到 `/portal/messages`，文档外壳由「前台 SSR + Admin SSR」收敛为「Admin / Portal」两套。旧书签与外部链接访问 `/` 将 404。
+- ⚠️ **业务线的迁移链在基座新链尾重新生成**：`app/drizzle/` 为 `baseline → 基座增量（认证域两列）→ 业务增量（27 张表）` 一条线性链；从旧基座派生的实例需按新链重建库或手工标记 `__drizzle_migrations`（业务增量的 SQL 内容不变，仅目录名与父快照改变）。
+- ⚠️ **仓库拆分为基座（`main`）与业务线（本分支）两条线**：`main` 重写为纯基建历史，只保留通用能力与扩展点（启动步骤 / 任务组 / 认证域钩子），不再包含任何业务域的包、服务、页面、表与权限码；本分支 = 基座 + 表单引擎 / 审批 / 报表 / 待办 / 工作日历。需要「干净模板」的衍生项目从 `main` 派生，需要完整产品的直接使用本分支。两线的差异面由 `git diff --stat main..feat/business-app` 界定。
 - ⚠️ **迁移基线重置**：`app/drizzle/` 仅保留一条 baseline，已部署实例的 `__drizzle_migrations` 与新基线不匹配——基座只面向新库，已有实例需在部署侧标记基线或重建库。
 
 - **⚠️ 运行时要求升至 Node 26，drizzle snapshot 换新格式（[infra]）**：Dockerfile 的 builder / runner 两阶段镜像 `node:24-slim` / `node:24-alpine` → `node:26-slim` / `node:26-alpine`，`@types/node` 同步到 26 线，部署环境须提供 Node 26 运行时；切到 drizzle `1.0.0-rc.6` 后，`drizzle/` 下的历史 `snapshot.json` 必须先经 `drizzle-kit up` 升级（`migration.sql` 与已应用迁移记录不受影响）。可被衍生项目吸收

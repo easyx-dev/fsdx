@@ -2,8 +2,10 @@
 
 ## 项目概况
 
-基于 TanStack Start 构建的全栈开发工程基座，涵盖管理端（/admin，SPA + antd）和客户端前台（/，SSR + shadcn/ui），内置完整开发基础设施，并附 news（新闻）业务示例。
-提供双用户认证 + 双端 RBAC、Server Function 三层分离、内存缓存、事件埋点、操作审计、国际化、文件存储、日志运维等基础设施，可快速扩展为任意业务系统。
+基于 TanStack Start 构建的全栈开发工程，由**基座（上游模板）**与**业务线（下游产品）**组成：基座提供管理端（/admin，SPA + antd）、员工门户（/portal，SPA + antd）与全部通用基础设施；业务线在基座之上实现表单引擎、审批、报表、待办与工作日历。
+提供双用户认证 + 双端 RBAC、Server Function 三层分离、缓存（KV）、事件埋点、操作审计、国际化、文件存储、日志运维等基础设施，可快速扩展为任意业务系统。
+
+> 业务线没有前台 SSR 站点：`/` 不再有页面，对外只有 `/admin`（运维）、`/portal`（员工门户）与 Server Route（文件下载、健康检查、开放 API）。
 
 ## 工程结构
 
@@ -13,14 +15,15 @@
 app/                          # @fsdx/web —— 应用 package（业务代码 + 运行时配置）
 ├── package.json              # imports #/* → ./src/*
 ├── vite.config.ts / vitest.config.ts / drizzle.config.ts / tsconfig.json
-├── drizzle/                  # 迁移文件（单条 baseline，事实以 src/db/schema/ 为准）
+├── drizzle/                  # 迁移文件（基座单条 baseline + 业务模块的增量迁移，事实以 src/db/schema/ 为准）
 ├── server.ts                 # Nitro server entry（bootstrap + 透传 SSR）
 ├── public/                   # 静态资源
 └── src/
     ├── client/               # 客户端层（唯一进客户端模块图的层：界面 + 接口 + 客户端 SDK）
-    │   ├── routes/           # 前台 + /admin（运维）+ /portal（工作台）全部路由页面与就近 SFn
+    │   ├── routes/           # /admin（运维）+ /portal（员工门户）+ api/（开放 API 与 AI 端点）全部路由页面与就近 SFn
+    │   ├── runtime/          # 浏览器侧运行时（表单引擎引用源适配：搜索 / 回显经门户 SFn）
     │   ├── sfns/             # 跨页面共享 SFn（清单以目录为准，不在此记数量）
-    │   ├── components/       # admin/（antd 运维组件）、site/（前台 shadcn）、portal/（门户容器）、providers/（global-store+i18n-context）
+    │   ├── components/       # admin/（antd 运维组件）、portal/（门户容器与账号操作区）、providers/（global-store+i18n-context）
     │   ├── track/            # 客户端埋点 SDK（PageView 采集 + 分类上报）
     │   ├── theme/            # 主题注册表（themes.ts：各端亮暗主题预设，单一事实来源）
     │   ├── styles/           # Tailwind 入口（admin / ssr 双入口 + 令牌）
@@ -31,10 +34,11 @@ app/                          # @fsdx/web —— 应用 package（业务代码 +
     ├── middleware/           # admin-auth / client-auth / api-token / locale / request-id / sf-error-logger / open-api-observability
     ├── bootstrap.ts          # 服务启动初始化（预置数据、宿主扩展步骤、定时任务、优雅关闭）
     ├── bootstrap.extensions.ts # 宿主启动扩展点（业务模块自注册初始化步骤）
-    ├── utils/                # 同构工具（含 sfn-error / custom-head）
-    ├── constants/            # 常量（cookie-names / editor-types / 日志元数据 / 文件标签）
+    ├── bootstrap.business.ts # 业务线接线入口（把各业务模块的步骤与任务组登记到扩展点）
+    ├── utils/                # 同构工具（含 sfn-error / custom-head / print-window）
+    ├── constants/            # 常量（cookie-names / editor-types / 日志元数据 / 文件标签 / 审批路径）
     ├── types/                # 跨模块类型（query / track / push / user / external-call）
-    ├── permissions/          # RBAC 权限码与匹配（admin 全量 + client 机制，客户端业务码由衍生项目填充）
+    ├── permissions/          # RBAC 权限码与匹配（admin 全量 + client 业务码）
     ├── validators/           # 通用 zod schema
     ├── i18n/                 # 同构 i18n 定义（locale 类型/常量/schema/实例工厂）
     ├── push/                 # 推送模板占位符解析（纯函数）
@@ -48,7 +52,9 @@ packages/
 ├── lib/                      # @fsdx/lib —— 纯可复用逻辑库（subpath exports，无根桶，零全局态/不读 env-db/不做日志耦合）
 │   └── src/                  # 每个能力一个目录，由 package.json exports 扁平映射（目录清单以代码为准）：
 │       ├── clipboard/ cn/ date-format/ export/ expression/ format-bytes/ match-permission/ ms/
-│       └── batch-writer/ semaphore/ storage/ task-manager/   # 通用非单例基础设施
+│       └── batch-writer/ semaphore/ storage/ task-manager/ workday/   # 通用非单例基础设施
+├── form-engine/              # @fsdx/form-engine —— 表单引擎（schema/ ai/ antd/ designer 四桶）
+├── approval/                 # @fsdx/approval —— 审批引擎（schema/ ai/ antd/ designer 四桶，@xyflow/react 画布）
 ├── ui-ssr/                   # @fsdx/ui-ssr —— shadcn 基础组件（ui/ theme/ form 三桶）
 ├── ui-spa/                   # @fsdx/ui-spa —— antd 管理端组件（antd 为 peerDependency）
 └── ai-chat/                  # @fsdx/ai-chat —— 通用 AI 对话工作台（types/ server/ react 三桶）
@@ -75,7 +81,7 @@ packages/
   - **纯客户端组件不得进入 SSR 图**：`@easyx/ai-rich-editor` 内含 monaco（模块顶层访问 `window`），宿主页面必须经 `ClientOnly` + 动态 `import()` 引入（参考 `/admin/demo/ai-rich-editor`），否则服务端引入即崩
 - **UI token 宿主注入**：ui 包组件只写 tailwind 类名，颜色 token 由 app 的 `global.css` 定义；Tailwind **关闭自动探测**（`@import 'tailwindcss' source(none)`），类名来源靠两份样式入口（`styles/admin.global.css` / `styles/ssr.global.css`）里的显式 `@source`（app 源码 + `packages/ui-{ssr,spa}/src`）。**新增 workspace 包或 app 内含类名的目录时需在两处同步补 `@source`**，遗漏只会静默少生成工具类（不报错）；不可回退到自动探测——它靠 `.gitignore` 排除构建产物，而 `.dockerignore` 排除该文件，扫描结果随目录状态漂移，两阶段 CSS 可能不一致（线上 404 + 水合失配）。外部 npm 包样式自包含，无需 `@source`
 - **新增共享逻辑的归属决策（按性质判定，不默认 shared-services）**：① 纯逻辑且**可原样移植**（脱离本仓库的框架 / 协议 / 环境仍成立）→ `@fsdx/lib`；② 耦合 app 内部约定的同构工具（无状态或仅轻量模块内状态，client / server 皆可引用）→ `src/utils/`；③ shadcn 组件 → `@fsdx/ui-ssr`，antd 组件 → `@fsdx/ui-spa`，通用 AI 对话工作台（多会话 / 流式 / 图片附件 / AG-UI 服务端骨架 / antd 面板，逻辑与视图内聚）→ `@fsdx/ai-chat`，AI 富文本 → `@easyx/ai-rich-editor`（外部包），图片处理 → `@easyx/image-toolkit`（外部包）；④ app 级服务单例 / 系统级共享域（读 env、引 logger、需全局态）→ `src/shared-services/`；⑤ **服务端专属能力**（Node 专有 API / 原生依赖 / 大体积二进制资源）：仅单一业务消费 → `src/services/<module>/` 内部文件，跨业务共享 → `src/shared-services/`；⑥ 业务逻辑 → `app/src/services` 或路由层
-- **基座 ↔ 业务的分层（本仓库为上游模板）**：基座只放通用能力，**不得出现具体业务域的代码、包、表或权限码**——业务模块（及其服务端目录、SFn、页面、表定义）由衍生项目在业务分支上实现。基座若需要业务参与，只暴露**扩展点**：启动步骤 `registerBootstrapStep()`（`src/bootstrap.extensions.ts`）、定时任务组 `registerTaskGroup()`（`services/tasks`）、客户端认证域的变更钩子（`setClientRoleHooks` / `setClientDeptHooks` / `setClientUserHooks`）。该分层由 `app/src/__tests__/base-purity.test.ts` **机械守门**（随 `pnpm test` 执行，出现业务引用即失败）
+- **基座 ↔ 业务的分层（基座 `main` 为上游模板，本分支为业务线）**：基座只放通用能力，**不得出现具体业务域的代码、包、表或权限码**；业务模块（及其服务端目录、SFn、页面、表定义）只在业务分支实现。基座若需要业务参与，只暴露**扩展点**：启动步骤 `registerBootstrapStep()`（`src/bootstrap.extensions.ts`）、定时任务组 `registerTaskGroup()`（`services/tasks`）、客户端认证域的变更钩子（`setClientRoleHooks` / `setClientDeptHooks` / `setClientUserHooks`）；业务侧统一在 `src/bootstrap.business.ts` 接线。基座侧的纯净度由 `main` 上的 `app/src/__tests__/base-purity.test.ts` 机械守门（**该测试只存在于基座**，业务分支按定位即承载业务代码，故不保留）
 
 ## 技术栈
 
@@ -93,6 +99,9 @@ packages/
 | 校验 | Zod | - |
 | 表达式 | jsep + @formulajs/formulajs（`@fsdx/lib/expression`） | - |
 | AI 对话 | @tanstack/ai + @tanstack/ai-react（`@fsdx/ai-chat`） | - |
+| 表单设计器 | @dnd-kit（拖拽排序，`@fsdx/form-engine`） | 6 / 10 |
+| 审批流程画布 | @xyflow/react（`@fsdx/approval`） | 13 |
+| 工作日历 | `@fsdx/lib/workday`（审批时限与升级链的「工作日小时」口径） | - |
 | Lint/Format | Biome | 2.5 |
 | 测试 | Vitest | 4 |
 | 包管理 | pnpm | - |
@@ -120,7 +129,7 @@ packages/
 
 - 管理端 SFn / Server Route 使用 `src/middleware/admin-auth.ts` 的 `adminPermGuard` / `adminPermRouteGuard`；`adminPermGuard(permission)` 内部直接调用 `resolveAdminAuthContext()` 一步完成登录校验 + 权限校验（委托 `getAdminUserForAuth()` 带缓存），`adminPermRouteGuard` 捕获 `AdminAuthError` 转为 HTTP 状态码 JSON
 - Root 管理员自动拥有 `**` 权限，无需查询角色表
-- 客户端前台同样支持 RBAC：`clientAuthGuard`（仅认证）/ `clientPermGuard`（认证 + 权限码）/ `clientPermRouteGuard`（Server Route），权限码定义在 `src/permissions/client-permissions.ts`（当前为空集合）
+- 客户端 RBAC：`clientAuthGuard`（仅认证）/ `clientPermGuard`（认证 + 权限码）/ `clientPermRouteGuard`（Server Route），权限码定义在 `src/permissions/client-permissions.ts`（业务码：`form-engine:*` 6 个 + `approval:*` 3 个）
 - 路由 `beforeLoad` 通过 Server Function（`getCurrentAdminSFn` 等）获取当前用户信息
 
 > 权限码新增流程、匹配算法、中间件速查 → [permission](.agents/skills/permission/SKILL.md)；完整模型 → [auth-permission-model](docs/auth-permission-model.md)
@@ -145,18 +154,39 @@ packages/
 
 ### 路由
 
-- 页面路由使用 `createFileRoute`，位于 `src/client/routes/`；管理端 `/admin/*`，员工门户 `/portal/*`（SPA），前台 `/*`（SSR）
-- `__root.tsx` 根据 pathname 前缀决定文档外壳与布局：`/admin` → `AdminRootDocument`，`/portal` → `PortalRootDocument`，其余为前台 SSR 文档；`/admin/login`、`/admin/init` 无布局外壳
+- 页面路由使用 `createFileRoute`，位于 `src/client/routes/`；管理端 `/admin/*`，员工门户 `/portal/*`（SPA），Server Route 在 `api/`（开放 API、AI 端点、指标）与 `file/`（文件读取）
+- 业务线无前台 SSR 站点：`/` 没有页面，`__root.tsx` 按 pathname 前缀决定文档外壳——`/admin` → `AdminRootDocument`，其余 → `PortalRootDocument`；`/admin/login`、`/admin/init` 无布局外壳
 
-### 员工门户骨架（/portal）
+### 员工门户（/portal）
 
 - **定位**：客户端用户（员工）的办事入口，与管理端 `/admin` 并列；`portal.tsx` 与 `portal/_portal.tsx` 设 `ssr: false`，内容树经 `PortalRootDocument` 的 `ClientOnly` 挂载，与管理端同一套 SPA 机制
-- **基座只提供骨架**：`components/portal` 的 `PortalProvider`（antd 外壳 + 主题 + 错误提示）、`PortalLayout`（顶部导航 + 账号操作区）、`PortalPage`（页面容器）、`portal-theme`；工作台首页只展示账号概览与自助入口，业务导航项与业务页面由衍生项目在此追加
-- **主题复用**：`CLIENT_THEME`（与前台共享 `client-theme` 明暗偏好）+ `ssr.global.css`（与前台文档一致以 `?inline` 内联，客户端跳转进入时文档外壳会被替换，`<link>` 形式需重新请求、期间整体失样式）；不新建第三份样式入口或主题预设
-- **认证复用**：`client_token` + `clientAuthGuard`；登录 SFn（`clientLoginSFn` / `clientLoginSchema`）在 `src/client/sfns/client-auth.functions.ts`；门户不设独立登录页，未登录统一跳前台 `/login?redirect=/portal`，登录后回跳门户（搜索参数只接受固定的站内目标，避免开放重定向）
-- **权限口径**：门户业务功能只做 `clientAuthGuard` 登录校验；需要能力授权的模块（设计与配置类）用 `clientPermGuard` 校验 `CLIENT_PERMISSIONS` 中的权限码——基座权限码集为空（保留机制与 `client_role` 授权入口），由衍生项目填充
-- **账号操作区复用**：门户顶栏右侧复用前台 `components/site` 的 `HeaderActions`（消息入口 + 用户菜单），不另写一套；门户以 `extraItems` 注入「返回前台」、`onLoggedOut` 回登录页
-- **页面容器**：门户页面统一用 `components/portal` 的 `PortalPage`（默认四周 24px 内边距；需要自定义布局传 `noPadding`，或用 `style` 直接覆盖 padding/height）
+- **外壳与容器**：`components/portal` 的 `PortalProvider`（antd 外壳 + 主题 + 错误提示）、`PortalLayout`（顶部导航 + 账号操作区）、`PortalPage`（页面容器）、`portal-theme`、`AccountActions`（消息入口 + 用户菜单）、`ClientAuthProvider`（`useClientAuth`）；页面统一用 `PortalPage`（默认四周 24px 内边距；需要自定义布局传 `noPadding`，或用 `style` 覆盖）
+- **导航**：表单中心（`/portal`，落地页）、我的数据、我的待办、审批、报表、集成；管理入口（表单管理 `/portal/manage`、审批管理 `/portal/manage/approval`）按 `form-engine:manage` / `approval:manage` 决定可见性——可见性由 `getPortalPermissionsSFn` 前端判断，服务端 `clientPermGuard` 仍是唯一权威
+- **主题**：`CLIENT_THEME`（`client-theme` 明暗偏好，与管理端主题相互独立）+ `ssr.global.css`（以 `?inline` 内联：客户端跳转进入时文档外壳会被替换，`<link>` 形式需重新请求、期间整体失样式）；门户侧图表用 `AnalyticsChartBase` 显式传 `isDark`，不要用读管理端主题的 `AnalyticsChart`
+- **认证**：`client_token` + `clientAuthGuard`；登录 SFn（`clientLoginSFn` / `clientLoginSchema`）与 `getPortalPermissionsSFn` 在 `src/client/sfns/client-auth.functions.ts`；登录页 `/portal/login`（搜索参数只接受固定的站内目标，避免开放重定向），注册与找回密码同目录
+- **权限口径**：业务功能只做 `clientAuthGuard` 登录校验；设计与配置类模块用 `clientPermGuard` 校验 `CLIENT_PERMISSIONS` 中的权限码
+
+### 业务线模块
+
+业务代码全部落在下列位置，基座（`main`）不含任何一项；业务模块通过基座扩展点参与启动，不修改基座逻辑。
+
+| 域 | 位置 |
+|---|---|
+| 表单引擎包 | `packages/form-engine`（schema / ai / antd / designer） |
+| 表单服务 | `app/src/services/form-engine/*`（定义生命周期、字段与数据权限、实例与修订、取号、自动化、导入、打印、门户读写、提交钩子、AI 字段填充） |
+| 审批引擎包 | `packages/approval`（schema / ai / antd / designer，画布用 @xyflow/react） |
+| 审批服务 | `app/src/services/approval/*`（令牌驱动引擎、会话与状态流转、网关、会签、延时、升级链、编排、主体适配器、审批通知、开放 API 域） |
+| 报表 / 待办 | `app/src/services/report/*`、`app/src/services/todo/*` |
+| 工作日历 | `packages/lib/src/workday`（审批时限与升级链的「工作日小时」口径） |
+| 门户业务页 | `routes/portal/_portal/{form-engine,instances,approvals,todos,reports,manage}/**` |
+| 业务 SFn | `client/sfns/{form-engine-*,approval*,report-portal,ai-conversation}.functions.ts` |
+| 业务 Server Route | `routes/api/{user,app}/approval/**`（13 条）、`routes/api/{form-engine,approval}/ai-chat.ts` |
+| 业务表 | `form_engine_*` / `approval_*` / `report_*` / `todo_item`（基座 baseline 之上的增量迁移） |
+
+- **启动接线**：`app/src/bootstrap.business.ts` 把各业务模块的登记函数串起来，`bootstrap.ts` 只 side-effect 引用它——`form-engine.bootstrap.server.ts`（预置表单数据、认证域 → 数据权限缓存失效钩子、表单任务组）与 `approval.bootstrap.server.ts`（审批推送场景阶梯、主体适配器、审批任务组）分别调用 `registerBootstrapStep()` / `registerTaskGroup()`
+- **认证域钩子**：业务侧通过 `setClientRoleHooks` / `setClientDeptHooks` / `setClientUserHooks` 接线数据权限缓存失效与残留清理；认证域本身不反向依赖业务
+- **AI 场景名由调用方定义**：`FORM_DESIGN_SCENE` / `FORM_DEFINITION_SUBJECT` 在 `services/form-engine/form-engine.constants.ts`，`APPROVAL_DESIGN_SCENE` / `APPROVAL_FLOW_SUBJECT` 在 `services/approval/approval.constants.ts`
+- **路径常量放 `src/constants/`**：客户端层不允许引用 `#/services/**`（构建期 import-protection 拒绝），服务端与客户端共用的路径常量归 `src/constants/`（如 `constants/approval.ts`），业务常量模块再转发导出
 
 ### 路由目录组织
 
@@ -174,7 +204,7 @@ packages/
 | 动态数量视图 | 参数路由 `$xxx.tsx` | `news/$slug.tsx`、`news/$id/edit.tsx` |
 
 - `-mods/` 内部约定：逻辑文件用 `模块名.类型.ts` 命名（`news.functions.ts` / `news.schemas.ts` / `news.types.ts`），路由级组件用 PascalCase（`NewsForm.tsx`）；`-mods/` 内不嵌套子目录（组件 >6 个时优先拆子路由）
-- 例外：首页不能目录化（`index/index.tsx` 会把路径变成 `/index`），保持 `src/client/routes/index.tsx` + `index.functions.ts` 平级
+- 例外：`/portal` 首页不能目录化（`portal/_portal/index/index.tsx` 会把路径变成 `/portal/index`），保持 `src/client/routes/portal/_portal/index.tsx` 平级
 
 ## 数据库
 
@@ -185,6 +215,8 @@ packages/
 - **jsonb 列必须通过 `.$type<>()` 显式指定 TS 类型**，禁止无类型 `jsonb()`
 - **Schema 变更禁止 `db:push`**，一律走 `pnpm db:generate`（重命名列时交互选 rename）→ 审查生成的 SQL → `pnpm db:migrate`；生产部署由 bootstrap `runMigrations()` 启动时自动执行（**fail-fast：失败即应用启动失败**，部署由 `deploy/` 子仓库健康检查捕获）；本项目为单实例架构，无并发迁移竞态
 - `pnpm db:migrate` 走程序化迁移（`src/db/migrate-cli.ts` 调 `runMigrations()`，与 bootstrap 路径一致），不使用 drizzle-kit migrate 命令
+- **迁移目录链是线性的**：drizzle v1 rc 的迁移以 `drizzle/*/snapshot.json` 的 `prevIds` 组成 DAG（无 `meta/_journal.json`），应用顺序与去重按快照链与 `__drizzle_migrations` 记录判定。业务迁移必须**在基座 baseline 之上、按生成顺序串成一条链**——从基座同步新迁移后，业务迁移若与新基座迁移形成分叉（两者都以旧快照为父），必须删掉业务迁移目录并重新 `pnpm db:generate` 让其挂到新链尾，否则重建库时会重复执行或漏执行
+- **业务表**：`form_engine_*`（定义/草稿/版本、实例/修订、取号、自动化、字段权限、数据权限、数据视图、打印模板）、`approval_*`（流程/草稿/版本、主体绑定、实例/节点运行/任务/记录、汇编链与运行日志、外部令牌）、`report_*`（数据集/组件/仪表盘/快照）、`todo_item`；`client_role.data_scope` 与 `client_user.leader_user_id` 属基座认证域的业务侧支撑字段
 
 > 完整列命名决策表、表定义模板、迁移流程、常见陷阱 → [db-schema](.agents/skills/db-schema/SKILL.md)
 >
@@ -213,18 +245,18 @@ packages/
 
 ## 组件约定
 
-- 管理端页面（`/admin/*`）优先使用 antd（组件索引：https://ant.design/components/overview.md）；前台 SSR 页面优先使用 shadcn/ui（组件索引：https://ui.shadcn.com/docs/components.md）
-- 选型原则：antd 适用数据密集型后台（Form、Table、Modal、Select、Menu）；shadcn/ui 适用展示型前台；同一页面不要混用两套组件库的同类组件（如 Button）
-- 公共组件：仅管理端用 → antd；仅前台用 → shadcn/ui；两端共用 → 偏向前台（shadcn/ui）
+- 管理端（`/admin/*`）与员工门户（`/portal/*`）页面统一使用 antd（组件索引：https://ant.design/components/overview.md）；`@fsdx/ui-ssr` 只提供主题预设（`theme` 桶）与表单基础件（`form` 桶），`ui` 桶（shadcn）当前无页面直接使用
+- 选型原则：antd 适用数据密集型后台（Form、Table、Modal、Select、Menu）；同一页面不要混用两套组件库的同类组件（如 Button）
+- 公共组件：管理端专用 → `components/admin`；门户专用 → `components/portal`；两端共用 → 放 `components/admin`（门户按其导出复用）
 
 ### 视觉风格与主题约定
 
 - **圆角（以渲染结果为准，由令牌归零）**：项目为直角风格，圆角统一归零——antd 令牌 `borderRadius: 0`；Tailwind 侧由 `--radius-*` 令牌归零（`admin.global.css`/`ssr.global.css`/`shared-tokens.css` 中 `--radius*: 0`），**`rounded-*` 类名本身保留、运行时渲染为 0**；仅圆形元素（头像、徽章、未读红点、加载圈）可用 `rounded-full`；内联 `borderRadius` 一律写 `0`。审样式时按「渲染结果」判，勿仅按类名在场判违规；邮件等不解析令牌的场景可用内联 `0`
 - **颜色**：统一使用语义令牌类（`primary` / `primary-bg` / `primary-fg` / `foreground` / `foreground-secondary` / `foreground-tertiary` / `background` / `background-secondary` / `border` / `divider` / `accent`），禁止硬编码状态色值（`var(--s-*)`）；令牌链路 `--t-*` 基础令牌 → `--s-*` 语义令牌 → `@theme` 映射。**例外**：装饰性品牌视觉（如 AI 功能入口渐变）、`<meta name="theme-color">` SSR 初始值、邮件/富文本内联样式（客户端不解析令牌），属可接受具名色值
 - **主题机制**：每个端对应一个 `ThemePreset`（见 `app/src/client/theme/themes.ts` 单一事实来源），`data-theme` 承载完整主题名，两端共用 `@custom-variant dark (&:is([data-theme$="-dark"] *))` 暗色变体；antd `colorPrimary` 与 CSS `--s-primary` 同色需双写；`Document.tsx` 内联 init 脚本从注册表推导 storageKey 与 dataTheme，禁止手工双写
-- **双主题**：前台与管理端各自独立明暗主题（`client-theme` / `admin-theme` 两个 storageKey），三态（亮/暗/跟随系统）持久化于 localStorage；所有颜色必须走语义令牌保证暗色自适应
-- **品牌色**：管理端为棕色 `#795548`（暗色 `#a1887f`）；前台为中性灰（「文字即主色」）；antd `colorPrimary`/`colorInfo` 由各端 ConfigProvider 从注册表读取
-- **主题切换**：管理端侧边栏主题按钮三态循环（`useAdminTheme()` 的 `setMode`）；前台 `ThemeToggle` 同理
+- **双主题**：管理端与员工门户各自独立明暗主题（`admin-theme` / `client-theme` 两个 storageKey），三态（亮/暗/跟随系统）持久化于 localStorage；所有颜色必须走语义令牌保证暗色自适应
+- **品牌色**：管理端为棕色 `#795548`（暗色 `#a1887f`）；员工门户为紫色（`--s-primary` 对应 antd `colorPrimary`）；antd `colorPrimary`/`colorInfo` 由各端 ConfigProvider 从注册表读取
+- **主题切换**：管理端侧边栏主题按钮三态循环（`useAdminTheme()` 的 `setMode`）；门户在 `AccountActions` 的用户菜单内（`usePortalTheme()`）同理
 
 ### 表格操作列
 
@@ -389,8 +421,8 @@ packages/
 
 ### 错误通知分层
 
-管理端（`/admin/*`）使用 antd `message.error/success`，前台 SSR 使用 sonner `toast.error/success`。loader/beforeLoad 失败走 `errorComponent`，不调用 DOM API。客户端对 SFn 的调用统一经 `#/utils/sfn-error` 的 `sfnUnwrap` / `callSfn`（错误出口由两端入口经注册中心注入），未处理的 SFn 错误由全局兜底提示，详见 [server-function](.agents/skills/server-function/SKILL.md)。
+管理端（`/admin/*`）与员工门户（`/portal/*`）都使用 antd `message.error/success`（门户经 `@fsdx/ui-spa/antd-static` 桥接）。loader/beforeLoad 失败走 `errorComponent`，不调用 DOM API。客户端对 SFn 的调用统一经 `#/utils/sfn-error` 的 `sfnUnwrap` / `callSfn`（错误出口由两端入口经注册中心注入），未处理的 SFn 错误由全局兜底提示，详见 [server-function](.agents/skills/server-function/SKILL.md)。
 
-管理端 `message` / `modal` / `notification` 统一从 `@fsdx/ui-spa/antd-static` 导入（`packages/ui-spa/src/antd-static/`），**禁止**静态导入 antd。原因：antd 静态函数会创建独立 React root，脱离 `<StyleProvider layer>` 与 ConfigProvider 上下文，导致其注入的 reset/link 样式未分层、压制所有 `@layer`（把全站 `a` 标签冲成 antd 蓝），且无法继承动态主题。桥接组件 `AntdStaticBridge` 已挂载在管理端 `<App>` 内。
+管理端与门户的 `message` / `modal` / `notification` 统一从 `@fsdx/ui-spa/antd-static` 导入（`packages/ui-spa/src/antd-static/`），**禁止**静态导入 antd。原因：antd 静态函数会创建独立 React root，脱离 `<StyleProvider layer>` 与 ConfigProvider 上下文，导致其注入的 reset/link 样式未分层、压制所有 `@layer`（把全站 `a` 标签冲成 antd 蓝），且无法继承动态主题。桥接组件 `AntdStaticBridge` 已挂载在两端根 `<App>` 内。
 
 > SFn 调用方完整模式、7 类常见违规模式、静默失败防护 → [server-function](.agents/skills/server-function/SKILL.md)
