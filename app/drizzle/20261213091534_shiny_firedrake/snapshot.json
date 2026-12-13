@@ -1,0 +1,167 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a0dea3f0-7fd3-4656-8260-74df693bacf9",
+  "prevIds": [
+    "952caa40-6a80-4d86-a7ae-853dd6e07242"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "client_role",
+        "data_scope"
+      ],
+      "writes": [
+        "s|col|public.client_role.data_scope",
+        "n|col|public.client_role.data_scope",
+        "e|col|public.client_role.data_scope"
+      ],
+      "reads": [
+        "n|tbl|public.client_role",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "client_user",
+        "leader_user_id"
+      ],
+      "writes": [
+        "s|col|public.client_user.leader_user_id",
+        "n|col|public.client_user.leader_user_id",
+        "e|col|public.client_user.leader_user_id"
+      ],
+      "reads": [
+        "n|tbl|public.client_user",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "client_user",
+        "idx_client_user_leader"
+      ],
+      "writes": [
+        "s|idx|public.idx_client_user_leader",
+        "n|idx|public.idx_client_user_leader",
+        "e|idx|public.idx_client_user_leader",
+        "n|rel|public.idx_client_user_leader"
+      ],
+      "reads": [
+        "n|tbl|public.client_user",
+        "n|sch|public",
+        "n|col|public.client_user.leader_user_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "client_user"
+      ],
+      "writes": [
+        "s|fk|public.client_user.client_user_leader_user_id_client_user_id_fkey",
+        "n|fk|public.client_user.client_user_leader_user_id_client_user_id_fkey",
+        "e|fk|public.client_user.client_user_leader_user_id_client_user_id_fkey",
+        "n|con|public.client_user.client_user_leader_user_id_client_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.client_user",
+        "n|sch|public",
+        "n|tbl|public.client_user",
+        "n|sch|public",
+        "n|col|public.client_user.leader_user_id",
+        "n|col|public.client_user.id",
+        "e|uniqueness|public.client_user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "client_role",
+        "name": "data_scope",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "client_user",
+        "name": "leader_user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "client_user",
+        "name": "idx_client_user_leader",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "leader_user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "client_user",
+        "name": "client_user_leader_user_id_client_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "leader_user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "client_user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

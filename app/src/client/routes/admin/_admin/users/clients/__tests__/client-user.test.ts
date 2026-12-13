@@ -350,14 +350,15 @@ describe("createClientUser", () => {
 		});
 
 		expect(result).toEqual({ id: "u1", username: "newuser" });
-		expect(mockDb.select).not.toHaveBeenCalled();
+		// 仅唯一性预检查询，未写归属关联表
+		expect(mockDb.select).toHaveBeenCalledTimes(1);
+		expect(mockDb.insert).toHaveBeenCalledTimes(1);
 	});
 
 	it("部门归属写入关联表并默认第一个为主部门", async () => {
-		mockRows.mockResolvedValueOnce([
-			deptRow({ id: "d-1" }),
-			deptRow({ id: "d-2" }),
-		]);
+		mockRows
+			.mockResolvedValueOnce([])
+			.mockResolvedValueOnce([deptRow({ id: "d-1" }), deptRow({ id: "d-2" })]);
 		const insertCalls: unknown[] = [];
 		mockDb.insert.mockImplementation((_table: unknown) => ({
 			values: vi.fn((values: unknown) => {
@@ -392,10 +393,12 @@ describe("createClientUser", () => {
 	});
 
 	it("部门跨组织时拒绝", async () => {
-		mockRows.mockResolvedValueOnce([
-			deptRow({ id: "d-1", orgId: "o-1" }),
-			deptRow({ id: "d-2", orgId: "o-2" }),
-		]);
+		mockRows
+			.mockResolvedValueOnce([])
+			.mockResolvedValueOnce([
+				deptRow({ id: "d-1", orgId: "o-1" }),
+				deptRow({ id: "d-2", orgId: "o-2" }),
+			]);
 
 		await expect(
 			createClientUser({
@@ -409,7 +412,9 @@ describe("createClientUser", () => {
 	});
 
 	it("主部门不在部门集合内时拒绝", async () => {
-		mockRows.mockResolvedValueOnce([deptRow({ id: "d-1" })]);
+		mockRows
+			.mockResolvedValueOnce([])
+			.mockResolvedValueOnce([deptRow({ id: "d-1" })]);
 
 		await expect(
 			createClientUser({
@@ -420,6 +425,67 @@ describe("createClientUser", () => {
 				primaryDeptId: "d-2",
 			}),
 		).rejects.toThrow("主部门必须是该用户所属部门之一");
+	});
+
+	it("邮箱已被占用时拒绝创建", async () => {
+		mockRows.mockResolvedValue([
+			{ username: "other", email: "new@test.com", deletedAt: null },
+		]);
+
+		await expect(
+			createClientUser({
+				username: "newuser",
+				email: "new@test.com",
+				password: "secret123",
+			}),
+		).rejects.toThrow("邮箱「new@test.com」已被其他账号使用");
+		expect(mockDb.insert).not.toHaveBeenCalled();
+	});
+
+	it("用户名已被占用时拒绝创建", async () => {
+		mockRows.mockResolvedValue([
+			{ username: "newuser", email: "other@test.com", deletedAt: null },
+		]);
+
+		await expect(
+			createClientUser({
+				username: "newuser",
+				email: "new@test.com",
+				password: "secret123",
+			}),
+		).rejects.toThrow("用户名「newuser」已被其他账号使用");
+		expect(mockDb.insert).not.toHaveBeenCalled();
+	});
+
+	it("已注销账号仍占用邮箱时明确提示", async () => {
+		mockRows.mockResolvedValue([
+			{ username: "old", email: "new@test.com", deletedAt: new Date() },
+		]);
+
+		await expect(
+			createClientUser({
+				username: "newuser",
+				email: "new@test.com",
+				password: "secret123",
+			}),
+		).rejects.toThrow("邮箱「new@test.com」已被已注销账号使用");
+	});
+
+	it("并发撞唯一约束时翻译为业务文案", async () => {
+		// 预检通过后另一请求抢先写入同一邮箱：由数据库约束兜底
+		mockDb.insert.mockImplementation(() => {
+			throw Object.assign(new Error("Failed query"), {
+				cause: { code: "23505", constraint: "client_user_email_key" },
+			});
+		});
+
+		await expect(
+			createClientUser({
+				username: "newuser",
+				email: "new@test.com",
+				password: "secret123",
+			}),
+		).rejects.toThrow("邮箱「new@test.com」已被其他账号使用");
 	});
 });
 
@@ -492,6 +558,17 @@ describe("updateClientUser", () => {
 		await expect(
 			updateClientUser("u1", { clientRoleIds: ["cr-ghost"] }),
 		).rejects.toThrow("存在无效或已删除的角色");
+		expect(mockDb.update).not.toHaveBeenCalled();
+	});
+
+	it("更新为已被占用的邮箱时拒绝", async () => {
+		mockRows.mockResolvedValue([
+			{ username: "other", email: "taken@test.com", deletedAt: null },
+		]);
+
+		await expect(
+			updateClientUser("u1", { email: "taken@test.com" }),
+		).rejects.toThrow("邮箱「taken@test.com」已被其他账号使用");
 		expect(mockDb.update).not.toHaveBeenCalled();
 	});
 
@@ -597,8 +674,8 @@ describe("deleteClientUser", () => {
 
 		// 残留归属会让部门永远删不掉，故物理清理
 		expect(mockDb.delete).toHaveBeenCalledTimes(1);
-		// 用户更新 + 清部门负责人 = 2 次 update
-		expect(mockDb.update).toHaveBeenCalledTimes(2);
+		// 用户更新 + 清部门负责人 + 清下属直属上级 = 3 次 update
+		expect(mockDb.update).toHaveBeenCalledTimes(3);
 	});
 });
 

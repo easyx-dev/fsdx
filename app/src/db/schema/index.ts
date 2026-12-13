@@ -8,7 +8,12 @@ export { apiClient, type ClientType } from "./api-client";
 export { captchaCode } from "./captcha-code";
 export { clientDept } from "./client-dept";
 export { clientOrg } from "./client-org";
-export { clientRole } from "./client-role";
+export {
+	clientRole,
+	DATA_SCOPE_KINDS,
+	type DataScopeKind,
+	type DataScopeRule,
+} from "./client-role";
 export { clientUser } from "./client-user";
 export { clientUserDept } from "./client-user-dept";
 export { dict, dictItem } from "./dict";

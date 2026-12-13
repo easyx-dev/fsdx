@@ -116,6 +116,12 @@
 
 ### Infrastructure
 
+- **客户端认证域补齐行级数据范围与人员汇报线（[infra]）**：把与业务无关、却被业务数据权限与审批人解析依赖的两项通用能力放回基座，并同步补齐变更钩子。
+  - `client_role.data_scope`（jsonb）承载角色默认行级范围，取值与类型在基座本地定义（`DATA_SCOPE_KINDS` / `DataScopeKind` / `DataScopeRule`：全部 / 本部门 / 本部门及下级 / 本人 / 指定部门），基座只定义取值与存储形态、不含任何判定实现；`custom_depts` 时校验部门存在。管理端「客户端角色」新增数据范围下拉与列表列（指定部门悬停展开名称）。
+  - `client_user.leader_user_id`（自引用外键 + 索引）承载人员汇报线，与 `client_dept.leader_user_id`（部门负责人）是两回事；用户表单可维护，注销用户时清空下属指向，并新增 `getClientUserLeaderIds()` / `listClientUsersByRoleIds()` 两个批量查询供宿主解析「上级」「角色成员」。
+  - **补齐三处变更钩子**：`setClientRoleHooks`（`onRoleDataScopeChanged` / `onRoleDeleted`）与 `setClientUserHooks`（`onUserAccessChanged`）与既有 `setClientDeptHooks` 对齐——认证域变更后由宿主失效各自的派生缓存、清理残留引用，认证域本身不反向依赖任何业务模块。
+  - 客户端用户创建/更新新增登录标识唯一性预检与唯一约束冲突文案翻译（命中的是已注销账号时明确说明），避免裸 SQL 错误直抛管理端。可被衍生项目吸收
+
 - **缓存体系重构为 unstorage KV（driver + mount + 命名空间，[infra]）**：缓存内核换成 unstorage，宿主装配收在 `src/shared-services/cache`（`getCacheStorage()` globalThis 单例、`namespaceCache(ns)` 命名空间视图、`clearNamespace`、`runExclusive` 串行读改写）；各缓存实例迁移为命名空间 KV，TTL 统一为秒并在写入点声明；`CACHE_DRIVER=fs` 只把无 TTL 且启动全量重载的命名空间落盘；删除 `@fsdx/lib/cache`，lib 保持零依赖；缓存失效调用统一 `await`，优雅关闭新增 `dispose`。可被衍生项目吸收
 
 - **启动与定时任务改为宿主自注册扩展点（[infra]）**：新增 `registerBootstrapStep()`（`src/bootstrap.extensions.ts`）与 `registerTaskGroup()`（`services/tasks`）——基座按注册顺序执行宿主初始化步骤、统一注册业务任务组，自身不认识任何具体业务；单组任务注册失败只记 error、不阻断启动。可被衍生项目吸收

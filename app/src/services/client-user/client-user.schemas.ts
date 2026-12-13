@@ -21,6 +21,8 @@ export const clientUserListSchema = listSchema.extend({
 /** 部门归属：可选（允许暂未归属任何部门） */
 const deptIdsSchema = z.array(z.string().min(1)).optional();
 const primaryDeptIdSchema = z.string().min(1).nullable().optional();
+/** 直属上级：人员汇报线，审批「发起人上级」规则依赖 */
+const leaderUserIdSchema = z.string().min(1).nullable().optional();
 
 /** 新建客户端用户 */
 export const clientUserCreateSchema = z.object({
@@ -30,6 +32,7 @@ export const clientUserCreateSchema = z.object({
 	clientRoleIds: z.array(z.string().min(1)).optional(),
 	deptIds: deptIdsSchema,
 	primaryDeptId: primaryDeptIdSchema,
+	leaderUserId: leaderUserIdSchema,
 });
 
 /** 更新客户端用户 */
@@ -44,6 +47,7 @@ export const clientUserUpdateSchema = z.object({
 	/** 给出即整体替换部门归属；不给则不改动归属 */
 	deptIds: deptIdsSchema,
 	primaryDeptId: primaryDeptIdSchema,
+	leaderUserId: leaderUserIdSchema,
 });
 
 /** 通过 id 获取/删除单条客户端用户 */

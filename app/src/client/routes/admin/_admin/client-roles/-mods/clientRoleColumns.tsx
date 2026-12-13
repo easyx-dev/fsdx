@@ -3,10 +3,18 @@
  * 权限标签只读展示；时间列走 ProTable valueType（列表统一到分钟）
  */
 import { PermissionTags } from "@fsdx/ui-spa/permission-tags";
-import { actionsWidth, COLUMN_WIDTH, TableOperate } from "@fsdx/ui-spa/table";
+import {
+	actionsWidth,
+	COLUMN_WIDTH,
+	StatusTag,
+	TableOperate,
+} from "@fsdx/ui-spa/table";
+import { Tooltip } from "antd";
+import type { DataScopeRule } from "#/db/schema";
 import { CLIENT_PERMISSION_META } from "#/permissions/client-permissions";
 import type { ClientRoleRecord } from "#/services/client-role/client-role.server";
 import type { SortProps } from "#/utils/use-list-query";
+import { DATA_SCOPE_STATUS } from "./data-scope.constants";
 
 interface ClientRoleColumnsOptions {
 	/** 列排序属性生成器（来自 useListQuery.sortProps） */
@@ -20,10 +28,35 @@ interface ClientRoleColumnsOptions {
 		edit: boolean;
 		delete: boolean;
 	};
+	/** 部门 id → 名称：指定部门范围悬停展示 */
+	deptNameMap: Map<string, string>;
 }
 
 const NO_EDIT_PERMISSION = "无「编辑客户端角色」权限";
 const NO_DELETE_PERMISSION = "无「删除客户端角色」权限";
+
+/** 数据范围单元格：默认（null）等价于「全部数据」；指定部门附数量并悬停展开名称 */
+function DataScopeCell({
+	rule,
+	deptNameMap,
+}: {
+	rule: DataScopeRule | null;
+	deptNameMap: Map<string, string>;
+}) {
+	const scope = rule?.scope ?? "all";
+	const deptIds = rule?.scope === "custom_depts" ? (rule.deptIds ?? []) : [];
+	if (deptIds.length === 0) {
+		return <StatusTag value={scope} options={DATA_SCOPE_STATUS} />;
+	}
+	return (
+		<Tooltip title={deptIds.map((id) => deptNameMap.get(id) ?? id).join("、")}>
+			<span className="inline-flex items-center gap-1">
+				<StatusTag value={scope} options={DATA_SCOPE_STATUS} />
+				<span className="text-xs">· {deptIds.length} 个</span>
+			</span>
+		</Tooltip>
+	);
+}
 
 export function clientRoleColumns(options: ClientRoleColumnsOptions) {
 	const { permissions } = options;
@@ -50,6 +83,15 @@ export function clientRoleColumns(options: ClientRoleColumnsOptions) {
 			width: 240,
 			render: (perms: string[]) => (
 				<PermissionTags permissions={perms} meta={CLIENT_PERMISSION_META} />
+			),
+		},
+		{
+			title: "数据范围",
+			dataIndex: "dataScope",
+			key: "dataScope",
+			width: 200,
+			render: (rule: DataScopeRule | null) => (
+				<DataScopeCell rule={rule} deptNameMap={options.deptNameMap} />
 			),
 		},
 		{

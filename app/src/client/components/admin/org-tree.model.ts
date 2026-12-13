@@ -22,6 +22,46 @@ export function toTreeItems(nodes: ClientOrgTreeNode[]): OrgTreeItem[] {
 	}));
 }
 
+/** TreeSelect 数据项：组织节点只作分组标题，不可选 */
+export interface OrgTreeSelectNode {
+	title: string;
+	value: string;
+	selectable: boolean;
+	children?: OrgTreeSelectNode[];
+}
+
+/** 树数据的最小结构：完整组织树与精简部门选项均可传入 */
+export interface OrgTreeSource {
+	id: string;
+	name: string;
+	code: string;
+	kind: "org" | "dept";
+	children: OrgTreeSource[];
+}
+
+/** 合并树 → TreeSelect 数据（部门可选，组织不可选） */
+export function toTreeSelectData(nodes: OrgTreeSource[]): OrgTreeSelectNode[] {
+	return nodes.map((node) => ({
+		title: node.kind === "org" ? `${node.name}（${node.code}）` : node.name,
+		value: node.id,
+		selectable: node.kind === "dept",
+		children: toTreeSelectData(node.children),
+	}));
+}
+
+/** 部门 id → 名称（组织节点不计入） */
+export function flattenDeptNames(nodes: OrgTreeSource[]): Map<string, string> {
+	const result = new Map<string, string>();
+	const walk = (list: OrgTreeSource[]) => {
+		for (const node of list) {
+			if (node.kind === "dept") result.set(node.id, node.name);
+			walk(node.children);
+		}
+	};
+	walk(nodes);
+	return result;
+}
+
 /** 按 key 深度优先查找节点 */
 export function findNode(
 	nodes: ClientOrgTreeNode[],

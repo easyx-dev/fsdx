@@ -23,7 +23,11 @@ import {
 	SPLIT_PANEL_WIDTH,
 	useAdminAuth,
 } from "#/client/components/admin";
-import { findNode } from "#/client/components/admin/org-tree.model";
+import {
+	findNode,
+	flattenDeptNames,
+	toTreeSelectData,
+} from "#/client/components/admin/org-tree.model";
 import { getClientOrgTreeSFn } from "#/client/sfns/client-org.functions";
 import { ADMIN_PERMISSIONS } from "#/permissions/admin-permissions";
 import type { ClientOrgTreeNode } from "#/services/client-dept/client-dept.server";
@@ -61,19 +65,6 @@ function filterForNode(node: ClientOrgTreeNode | null): ClientUserFilters {
 	return { orgId: undefined, deptId: node.id, includeSubDepts: true };
 }
 
-/** 部门 id → 部门名（表单主部门下拉只需要名称） */
-function flattenDeptNames(nodes: ClientOrgTreeNode[]): Map<string, string> {
-	const result = new Map<string, string>();
-	const walk = (list: ClientOrgTreeNode[]) => {
-		for (const node of list) {
-			if (node.kind === "dept") result.set(node.id, node.name);
-			walk(node.children);
-		}
-	};
-	walk(nodes);
-	return result;
-}
-
 export const Route = createFileRoute("/admin/_admin/users/clients/")({
 	component: ClientsPage,
 	loader: async () => {
@@ -106,24 +97,7 @@ function ClientsPage() {
 	const selectedNode = selectedKey ? findNode(tree, selectedKey) : null;
 	const isDeptSelected = selectedNode?.kind === "dept";
 
-	const deptSelectData = useMemo(
-		() =>
-			tree.map(function toSelect(node): {
-				title: string;
-				value: string;
-				selectable: boolean;
-				children?: ReturnType<typeof toSelect>[];
-			} {
-				return {
-					title:
-						node.kind === "org" ? `${node.name}（${node.code}）` : node.name,
-					value: node.id,
-					selectable: node.kind === "dept",
-					children: node.children.map(toSelect),
-				};
-			}),
-		[tree],
-	);
+	const deptSelectData = useMemo(() => toTreeSelectData(tree), [tree]);
 	const deptNameMap = useMemo(() => flattenDeptNames(tree), [tree]);
 	const selectedDeptIds = (Form.useWatch("deptIds", form) ?? []) as string[];
 
