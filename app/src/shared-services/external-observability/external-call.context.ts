@@ -22,6 +22,11 @@ export interface ExternalCallContext {
 	nextStep?: () => { stepIndex: number; parentSpanId?: string };
 	/** 向链汇报一次调用的最终状态（由 trace 作用域注入，用于汇总计数） */
 	reportCall?: (status: ExternalCallStatus) => void;
+	/**
+	 * 惰性建链：首次出站调用前建立链路行并并入当前上下文
+	 * 入站开放 API 用——没有出站调用的请求不落链行，只透传 traceparent
+	 */
+	ensureTrace?: () => Promise<void>;
 }
 
 const storage = new AsyncLocalStorage<ExternalCallContext>();
@@ -46,6 +51,17 @@ export function runWithExternalCallContext<T>(
 /** 生成 W3C trace-id（32 位十六进制） */
 export function newTraceKey(): string {
 	return crypto.randomUUID().replaceAll("-", "");
+}
+
+/**
+ * 就地更新当前上下文
+ * 只作用于正在执行的上下文对象（无上下文时忽略），用于惰性建链后补入 traceId 等字段
+ */
+export function updateExternalCallContext(
+	patch: Partial<ExternalCallContext>,
+): void {
+	const store = storage.getStore();
+	if (store) Object.assign(store, patch);
 }
 
 /** 生成 W3C span-id（16 位十六进制） */

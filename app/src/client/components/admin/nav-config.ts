@@ -117,6 +117,11 @@ export const NAV_GROUPS: NavGroup[] = [
 				label: "系统监控",
 				icon: MonitorOutlined,
 			},
+			{
+				key: "/admin/integrations",
+				label: "应用令牌",
+				icon: ApiOutlined,
+			},
 		],
 	},
 	{

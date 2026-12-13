@@ -25,6 +25,7 @@ import {
 	newSpanId,
 	newTraceKey,
 	runWithExternalCallContext,
+	updateExternalCallContext,
 } from "#/shared-services/external-observability/external-call.context";
 import {
 	capPayload,
@@ -50,7 +51,7 @@ import type {
 
 /** 链路作用域入参 */
 export interface StartTraceInput {
-	/** 来源模块 code（push / ai / demo …） */
+	/** 来源模块 code（push / ai / open-api / demo …） */
 	source: string;
 	/** 动作名，如 push.send */
 	name?: string;
@@ -58,6 +59,10 @@ export interface StartTraceInput {
 	sourceRef?: string;
 	/** 业务上下文快照（脱敏后 ≤4KB） */
 	context?: Record<string, unknown>;
+	/** 复用上游链路身份（入站开放 API 透传 traceparent 时传入） */
+	traceKey?: string;
+	/** 上游 span-id：作为本链路第一步的父节点 */
+	parentSpanId?: string;
 }
 
 /** 调用回调拿到的上下文 */
@@ -99,6 +104,11 @@ export interface ExternalTraceScope {
 	 * 不需要为每一步显式包裹
 	 */
 	run<T>(fn: () => Promise<T>): Promise<T>;
+	/**
+	 * 把本链上下文并入当前上下文（不执行回调）
+	 * 供惰性建链使用：链路行建立后，调用方后续的出站调用即挂到本链
+	 */
+	attach(): void;
 	/** 汇总并结束链路（可重复调用，只生效一次） */
 	finish(): Promise<void>;
 }
@@ -117,7 +127,7 @@ interface TraceState {
 export async function startTrace(
 	input: StartTraceInput,
 ): Promise<ExternalTraceScope> {
-	const traceKey = newTraceKey();
+	const traceKey = input.traceKey ?? newTraceKey();
 	const state: TraceState = {
 		total: 0,
 		success: 0,
@@ -153,6 +163,7 @@ export async function startTrace(
 	const contextBase = {
 		traceId,
 		traceKey,
+		parentSpanId: input.parentSpanId,
 		source: input.source,
 		nextStep: () => {
 			const stepIndex = state.stepIndex++;
@@ -259,6 +270,9 @@ export async function startTrace(
 		async run<T>(fn: () => Promise<T>) {
 			return runWithExternalCallContext(contextBase, fn);
 		},
+		attach() {
+			updateExternalCallContext(contextBase);
+		},
 		finish,
 	};
 	return scope;
@@ -287,6 +301,9 @@ export async function executeAndRecord<T>(
 	interpret?: (outcome: ExecutorResult<T>) => CallInterpretation,
 ): Promise<T> {
 	const policy = await getExternalTargetPolicy(options.system);
+	// 惰性建链：入站开放 API 只在真正发生出站调用时才落链行（无该钩子时不额外挂起）
+	const ensureTrace = getExternalCallContext()?.ensureTrace;
+	if (ensureTrace) await ensureTrace();
 	const outer = getExternalCallContext();
 	const traceId = outer?.traceId;
 	const step = outer?.nextStep?.();
@@ -413,6 +430,9 @@ export async function runExternalCall<T>(
 	options: ExternalCallOptions,
 	fn: (ctx: CallContext) => Promise<T>,
 ): Promise<T> {
+	// 惰性建链：有上游 context 的 ensureTrace 时先落链，避免另开一条新链丢失上游 trace-id
+	const ensureTrace = getExternalCallContext()?.ensureTrace;
+	if (ensureTrace) await ensureTrace();
 	if (getExternalCallContext()?.traceId !== undefined) {
 		return executeAndRecord(options, async (ctx) => ({
 			result: await fn(ctx),
@@ -466,6 +486,8 @@ export async function recordExternalCallAsync(
 	input: RecordExternalCallInput,
 ): Promise<void> {
 	const policy = await getExternalTargetPolicy(input.system);
+	const ensureTrace = getExternalCallContext()?.ensureTrace;
+	if (ensureTrace) await ensureTrace();
 	const outer = getExternalCallContext();
 	const step = outer?.nextStep?.();
 	const startedAt = new Date(Date.now() - Math.max(0, input.duration));

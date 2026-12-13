@@ -18,6 +18,35 @@ export const jwtPayloadSchema = z.object({
 /** JWT 载荷 */
 export type JwtPayload = z.infer<typeof jwtPayloadSchema>;
 
+/**
+ * 开放 API 令牌的 audience：与站内会话 token 隔离，会话 token 无法冒充 API 令牌
+ * （两者共用 JWT_SECRET，靠 aud 区分用途）
+ */
+export const API_TOKEN_AUDIENCE = "fsdx-api";
+
+/** 开放 API 令牌有效期：2 小时，到期用 client_id/client_secret 重新换取 */
+export const API_TOKEN_TTL_SECONDS = 7200;
+
+/** 开放 API 令牌有效期字符串（jose 入参） */
+const API_TOKEN_EXPIRES = "2h";
+
+/**
+ * 开放 API 令牌载荷
+ * clientType 取值与 db/schema/api-client.ts 的 ClientType 一致（user / application）
+ */
+export const apiTokenPayloadSchema = z.object({
+	aud: z.literal(API_TOKEN_AUDIENCE),
+	/** 发放令牌的接入应用 id（api_client.id） */
+	appId: z.string().min(1),
+	clientType: z.enum(["user", "application"]),
+	/** 用户令牌携带的身份；应用令牌不带任何用户 */
+	userId: z.string().min(1).optional(),
+	username: z.string().min(1).optional(),
+});
+
+/** 开放 API 令牌载荷 */
+export type ApiTokenPayload = z.infer<typeof apiTokenPayloadSchema>;
+
 /** Access Token 有效期：7 天 */
 const ACCESS_TOKEN_EXPIRES = "7d";
 
@@ -27,6 +56,10 @@ export interface JwtModule {
 	signToken(payload: JwtPayload): Promise<string>;
 	/** 校验 JWT Token，无效返回 null */
 	verifyToken(token: string): Promise<JwtPayload | null>;
+	/** 签发开放 API 令牌（aud 固定，附应用与令牌类型） */
+	signApiToken(payload: Omit<ApiTokenPayload, "aud">): Promise<string>;
+	/** 校验开放 API 令牌：aud / 结构不符一律返回 null */
+	verifyApiToken(token: string): Promise<ApiTokenPayload | null>;
 }
 
 /**
@@ -64,6 +97,39 @@ export function createJwt(opts: { secret: string; logger: Logger }): JwtModule {
 				return parsed.data;
 			} catch (err) {
 				opts.logger.debug({ error: (err as Error).message }, "JWT 校验失败");
+				return null;
+			}
+		},
+		async signApiToken(payload: Omit<ApiTokenPayload, "aud">): Promise<string> {
+			if (!opts.secret) {
+				throw new Error("环境变量 JWT_SECRET 未配置，无法签发 JWT Token");
+			}
+			return new SignJWT({ ...payload })
+				.setProtectedHeader({ alg: "HS256" })
+				.setAudience(API_TOKEN_AUDIENCE)
+				.setIssuedAt()
+				.setExpirationTime(API_TOKEN_EXPIRES)
+				.sign(key);
+		},
+		async verifyApiToken(token: string): Promise<ApiTokenPayload | null> {
+			try {
+				const { payload } = await jwtVerify(token, key, {
+					audience: API_TOKEN_AUDIENCE,
+				});
+				const parsed = apiTokenPayloadSchema.safeParse(payload);
+				if (!parsed.success) {
+					opts.logger.debug(
+						{ issues: parsed.error.issues.length },
+						"API 令牌载荷结构非法",
+					);
+					return null;
+				}
+				return parsed.data;
+			} catch (err) {
+				opts.logger.debug(
+					{ error: (err as Error).message },
+					"API 令牌校验失败",
+				);
 				return null;
 			}
 		},

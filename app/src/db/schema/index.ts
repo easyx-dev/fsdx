@@ -4,6 +4,7 @@
 export { adminRole } from "./admin-role";
 export { adminUser } from "./admin-user";
 export { aiConversation } from "./ai-conversation";
+export { apiClient, type ClientType } from "./api-client";
 export { captchaCode } from "./captcha-code";
 export { clientDept } from "./client-dept";
 export { clientOrg } from "./client-org";

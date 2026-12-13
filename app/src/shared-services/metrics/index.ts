@@ -235,6 +235,10 @@ interface MetricsRegistry {
 	pushQueueWaitSeconds: Histogram;
 	/** 运维通知结果（event_key + result） */
 	notifyOpsTotal: Counter;
+	/** 开放 API 请求数（endpoint + client_type + result） */
+	openApiRequestsTotal: Counter;
+	/** 开放 API 耗时（endpoint + client_type） */
+	openApiDurationSeconds: Histogram;
 }
 
 /**
@@ -323,6 +327,17 @@ function getRegistry(): MetricsRegistry {
 			"event_key",
 			"result",
 		]),
+		openApiRequestsTotal: new Counter(
+			"open_api_requests_total",
+			"开放 API 请求数",
+			["endpoint", "client_type", "result"],
+		),
+		openApiDurationSeconds: new Histogram(
+			"open_api_duration_seconds",
+			"开放 API 耗时分布",
+			[0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5],
+			["endpoint", "client_type"],
+		),
 	};
 	// 保留已存在的实例，仅补齐缺失字段
 	global[REGISTRY_KEY] = Object.assign(defaults, global[REGISTRY_KEY]);
@@ -368,6 +383,10 @@ export const pushChannelFailuresTotal = getRegistry().pushChannelFailuresTotal;
 export const pushQueueWaitSeconds = getRegistry().pushQueueWaitSeconds;
 /** 运维通知结果（event_key + result） */
 export const notifyOpsTotal = getRegistry().notifyOpsTotal;
+/** 开放 API 请求数（endpoint + client_type + result） */
+export const openApiRequestsTotal = getRegistry().openApiRequestsTotal;
+/** 开放 API 耗时（endpoint + client_type） */
+export const openApiDurationSeconds = getRegistry().openApiDurationSeconds;
 
 /** 外部系统调用耗时（秒）直方图（system + operation） */
 export const externalCallDurationSeconds =
