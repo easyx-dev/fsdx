@@ -1,6 +1,6 @@
 # 开放 API 与接入令牌
 
-- 定位：第三方系统以程序化方式接管站内业务（当前已开放审批域），统一走 OAuth2 client credentials 双轨令牌
+- 定位：第三方系统以程序化方式接管站内业务（基座提供骨架与端点工厂，具体业务端点由衍生项目按命名空间追加），统一走 OAuth2 client credentials 双轨令牌
 - 代码入口：`app/src/services/api-client/`（凭证与令牌）、`app/src/middleware/api-token.ts`（鉴权）、`app/src/client/routes/api/{user,app}/`（业务端点）
 - 端点清单与令牌类型以路由文件为准；本文只解释模型与接入方式
 

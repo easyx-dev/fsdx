@@ -35,6 +35,8 @@ const FORBIDDEN = [
 	"form-engine:",
 	"approval:",
 	"workday",
+	"form-scope",
+	"formScope",
 ];
 
 /** 收集目录下所有待扫描文件 */

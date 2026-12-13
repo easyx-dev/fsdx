@@ -44,7 +44,6 @@ export const xxxCache = namespaceCache<CachedXxx>(CACHE_NAMESPACE.xxx);
 | `track-event-meta` / `track-property-meta` | `track.cache.ts` | `services/track` | 无 | ✓ |
 | `admin-user` / `client-user` | 各自 `*-user.cache.ts` | `services/admin-auth` / `client-auth` | 300 | ✗ |
 | `client-org` / `client-dept` | 各自 `.cache.ts` | `services/client-org` / `client-dept` | 300 | ✗ |
-| `form-scope` | `form-permission.cache.ts` | `services/form-engine` | 60（兜底） | ✗ |
 | `api-client-token-attempt` / `api-client-last-used` | `api-client.cache.ts` | `services/api-client` | 60 | ✗ |
 | `dashboard-*`（4 个） | `dashboard.cache.ts` | `services/dashboard` | 60 / 300 | ✗ |
 | `system-metric-*`（3 个） | `system-metric.cache.ts` | `services/system-metric` | 300 / 60 / 无 | ✗ |

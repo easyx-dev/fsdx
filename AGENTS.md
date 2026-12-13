@@ -13,27 +13,28 @@
 app/                          # @fsdx/web —— 应用 package（业务代码 + 运行时配置）
 ├── package.json              # imports #/* → ./src/*
 ├── vite.config.ts / vitest.config.ts / drizzle.config.ts / tsconfig.json
-├── drizzle/                  # 迁移文件（基线以 src/db/schema/ 为准）
+├── drizzle/                  # 迁移文件（单条 baseline，事实以 src/db/schema/ 为准）
 ├── server.ts                 # Nitro server entry（bootstrap + 透传 SSR）
 ├── public/                   # 静态资源
 └── src/
     ├── client/               # 客户端层（唯一进客户端模块图的层：界面 + 接口 + 客户端 SDK）
-    │   ├── routes/           # 前台 + /admin 全部路由页面与就近 SFn
-    │   ├── sfn/              # 跨页面共享 SFn（12 个 *.functions.ts）
-    │   ├── components/       # admin/（antd 业务组件）、site/（前台 shadcn）、providers/（global-store+i18n-context）
+    │   ├── routes/           # 前台 + /admin（运维）+ /portal（工作台）全部路由页面与就近 SFn
+    │   ├── sfns/             # 跨页面共享 SFn（清单以目录为准，不在此记数量）
+    │   ├── components/       # admin/（antd 运维组件）、site/（前台 shadcn）、portal/（门户容器）、providers/（global-store+i18n-context）
     │   ├── track/            # 客户端埋点 SDK（PageView 采集 + 分类上报）
     │   ├── theme/            # 主题注册表（themes.ts：各端亮暗主题预设，单一事实来源）
     │   ├── styles/           # Tailwind 入口（admin / ssr 双入口 + 令牌）
     │   └── assets/
     ├── services/             # 领域服务（.server.ts 业务逻辑 + .schemas.ts zod 单一来源 + .cache.ts）
-    ├── shared-services/      # app 绑定单例 + 系统级共享域（logger/jwt/metrics/storage/scheduler/request-context/config/dict/i18n/ai/query-utils/operation-log）
+    ├── shared-services/      # app 绑定单例 + 系统级共享域（logger/jwt/metrics/storage/scheduler/request-context/cache/config/dict/i18n/ai/query-utils/operation-log/external-observability）
     ├── db/                   # Drizzle 客户端 + schema（表定义以此为准）
-    ├── middleware/           # admin-auth / client-auth / locale / request-id / sf-error-logger
-    ├── bootstrap.ts          # 服务启动初始化（预置数据、定时任务、优雅关闭）
+    ├── middleware/           # admin-auth / client-auth / api-token / locale / request-id / sf-error-logger / open-api-observability
+    ├── bootstrap.ts          # 服务启动初始化（预置数据、宿主扩展步骤、定时任务、优雅关闭）
+    ├── bootstrap.extensions.ts # 宿主启动扩展点（业务模块自注册初始化步骤）
     ├── utils/                # 同构工具（含 sfn-error / custom-head）
     ├── constants/            # 常量（cookie-names / editor-types / 日志元数据 / 文件标签）
     ├── types/                # 跨模块类型（query / track / push / user / external-call）
-    ├── permissions/          # RBAC 权限码与匹配（admin + client 双端）
+    ├── permissions/          # RBAC 权限码与匹配（admin 全量 + client 机制，客户端业务码由衍生项目填充）
     ├── validators/           # 通用 zod schema
     ├── i18n/                 # 同构 i18n 定义（locale 类型/常量/schema/实例工厂）
     ├── push/                 # 推送模板占位符解析（纯函数）
@@ -45,24 +46,24 @@ app/                          # @fsdx/web —— 应用 package（业务代码 +
 
 packages/
 ├── lib/                      # @fsdx/lib —— 纯可复用逻辑库（subpath exports，无根桶，零全局态/不读 env-db/不做日志耦合）
-│   └── src/
-│       ├── utils/            # 同构纯工具
-│       ├── cache/            # 缓存抽象（cache/ MemoryCache）
-│       └── infra/            # 通用非单例基础设施（semaphore/task-manager/batch-writer/storage 契约）
+│   └── src/                  # 每个能力一个目录，由 package.json exports 扁平映射（目录清单以代码为准）：
+│       ├── clipboard/ cn/ date-format/ export/ expression/ format-bytes/ match-permission/ ms/
+│       └── batch-writer/ semaphore/ storage/ task-manager/   # 通用非单例基础设施
 ├── ui-ssr/                   # @fsdx/ui-ssr —— shadcn 基础组件（ui/ theme/ form 三桶）
-└── ui-spa/                   # @fsdx/ui-spa —— antd 管理端组件（antd 为 peerDependency）
+├── ui-spa/                   # @fsdx/ui-spa —— antd 管理端组件（antd 为 peerDependency）
+└── ai-chat/                  # @fsdx/ai-chat —— 通用 AI 对话工作台（types/ server/ react 三桶）
 ```
 
 `#/*` 别名仅在 app 内生效（`#/*` → `./src/*`）。跨包引用一律使用 `@fsdx/*` subpath import。
 
-> 每个子包的导出清单、API 与宿主集成约束见各自 README：[lib](packages/lib/README.md) / [ui-ssr](packages/ui-ssr/README.md) / [ui-spa](packages/ui-spa/README.md)，是包边界的权威文档。
+> 每个子包的导出清单、API 与宿主集成约束见各自 README：[lib](packages/lib/README.md) / [ui-ssr](packages/ui-ssr/README.md) / [ui-spa](packages/ui-spa/README.md) / [ai-chat](packages/ai-chat/README.md)，是包边界的权威文档。
 >
 > AI 富文本工作台（`@easyx/ai-rich-editor`）与图片处理套件（`@easyx/image-toolkit`）已抽离为独立发布的 npm 包，不在本仓库内维护，接入约束见各自包 README（npm 页）。
 
 ### 包边界约定
 
 - **lib 准入判据（唯一标准：可原样移植）**：`@fsdx/lib` 只收**脱离本仓库仍成立**的纯逻辑——判定方式就是「能否原样搬进另一个 TanStack Start 项目而不改一行代码」。以下一律不得进 lib：读取运行环境（`process.env` / `import.meta.env`）、耦合 logger、模块级或 `globalThis` 单例、依赖框架（React / TanStack Start）或 UI 包（`@fsdx/ui-*`，lib 是依赖图底层）、耦合 app 私有协议或权限码（如 `SfnError*` / `AdminAuthError` / `ADMIN_PERMISSIONS`）、反向引用 `#/*`；**服务端专属运行时能力（Node 专有 API / 原生依赖 / 大体积二进制资源，如 SVG 验证码生成）同样不下放**
-- **lib 按职责分层**：`@fsdx/lib/*` subpath 由 `package.json` exports 扁平映射到 `src/utils/`、`cache/`（同构）或 `infra/`（通用非单例）。lib 的服务端保护依赖 `vite.config.ts` 的 import-protection（按 npm 包名拦截服务端依赖，清单见 `app/vite.config.ts` 的 `importProtection.client.specifiers`）+ 目录约定，而非 `.server.*` 文件后缀；客户端组件禁止引用 `infra/` 对应模块；lib 内不得出现 `#/services`、`#/shared-services`、`#/db`、`#/client/routes` 反向引用
+- **lib 按职责分层**：`@fsdx/lib/*` subpath 由 `package.json` exports 扁平映射到 `src/<能力>/`（每个能力一个目录，如 `ms/`、`format-bytes/`、`expression/`；目录与 exports 一一对应，以 `packages/lib/package.json` 为准）。lib 的服务端保护依赖 `vite.config.ts` 的 import-protection（按 npm 包名拦截服务端依赖，清单见 `app/vite.config.ts` 的 `importProtection.client.specifiers`）+ 目录约定，而非 `.server.*` 文件后缀；lib 内不得出现 `#/services`、`#/shared-services`、`#/db`、`#/client/routes` 反向引用
 - **lib 零全局单例 + 零日志耦合**：lib 内禁止读取 `process.env` / DB、禁止创建模块级或 globalThis 单例、禁止 import 任何 logger。错误一律向上抛出（throw/reject），警告用 `console` 直接输出或经可选 `onEvent` 钩子推事件（供宿主接管，如 `batch-writer`）。凡需单例/读环境/引日志的模块一律下沉到 `src/shared-services/`。以上准入判据与前述限制由 `packages/lib/src/__tests__/lib-boundary.test.ts` **机械守门**（随 `pnpm test` 执行，新增违规即失败）
 - **shared-services = 高共享的 service**：位于 `src/shared-services/`，被 routes / middleware / bootstrap / client / 其它 service **直接引用**，承载 app 绑定单例（logger/jwt/metrics/storage/scheduler/mail·sms/request-context）+ 系统级共享域（config/dict/i18n/ai/query-utils/operation-log）。**只依赖 `lib`/`db`/本层，绝不引用 services**（避免循环依赖）；`mail`/`sms`/`scheduler` 直接 `import { logger }`、`mail`/`sms` 直接 `import { getConfig }`，无 `init*`/`setSchedulerLogger` 透传；跨 bundle 一致性靠 globalThis（metrics 注册表、config / AI provider 缓存）。判断标准：**一个 `services` 模块被大范围引用共享 → 具备成为 shared-services 的条件**（仅指服务端 / 系统级模块的升级路径）。**边界**：shared-services 只放 app 级服务单例 / 系统级共享域（读 env、引 logger、需全局态），**不是「凡多处引用即入」的通用共享桶**；app 同构工具、无状态或仅轻量模块内状态的 helper 归 `src/utils/`
 - **antd 单实例**：`@fsdx/ui-spa` 将 antd 声明为 peerDependency，app 提供唯一实例；`antd-static` 桥接在 app `<App>` 上下文内工作
@@ -73,7 +74,8 @@ packages/
   - **wasm 资源交给宿主打包器**：包内 Worker / wasm 以 `new Worker(new URL(...))` / `new URL(..., import.meta.url)` 静态引用，`vite.config.ts` 需将其加入 `optimizeDeps.exclude`（否则预打包丢失资源）
   - **纯客户端组件不得进入 SSR 图**：`@easyx/ai-rich-editor` 内含 monaco（模块顶层访问 `window`），宿主页面必须经 `ClientOnly` + 动态 `import()` 引入（参考 `/admin/demo/ai-rich-editor`），否则服务端引入即崩
 - **UI token 宿主注入**：ui 包组件只写 tailwind 类名，颜色 token 由 app 的 `global.css` 定义；Tailwind **关闭自动探测**（`@import 'tailwindcss' source(none)`），类名来源靠两份样式入口（`styles/admin.global.css` / `styles/ssr.global.css`）里的显式 `@source`（app 源码 + `packages/ui-{ssr,spa}/src`）。**新增 workspace 包或 app 内含类名的目录时需在两处同步补 `@source`**，遗漏只会静默少生成工具类（不报错）；不可回退到自动探测——它靠 `.gitignore` 排除构建产物，而 `.dockerignore` 排除该文件，扫描结果随目录状态漂移，两阶段 CSS 可能不一致（线上 404 + 水合失配）。外部 npm 包样式自包含，无需 `@source`
-- **新增共享逻辑的归属决策（按性质判定，不默认 shared-services）**：① 纯逻辑且**可原样移植**（脱离本仓库的框架 / 协议 / 环境仍成立）→ `@fsdx/lib`；② 耦合 app 内部约定的同构工具（无状态或仅轻量模块内状态，client / server 皆可引用）→ `src/utils/`；③ shadcn 组件 → `@fsdx/ui-ssr`，antd 组件 → `@fsdx/ui-spa`，AI 富文本 → `@easyx/ai-rich-editor`（外部包），图片处理 → `@easyx/image-toolkit`（外部包）；④ app 级服务单例 / 系统级共享域（读 env、引 logger、需全局态）→ `src/shared-services/`；⑤ **服务端专属能力**（Node 专有 API / 原生依赖 / 大体积二进制资源）：仅单一业务消费 → `src/services/<module>/` 内部文件，跨业务共享 → `src/shared-services/`；⑥ 业务逻辑 → `app/src/services` 或路由层
+- **新增共享逻辑的归属决策（按性质判定，不默认 shared-services）**：① 纯逻辑且**可原样移植**（脱离本仓库的框架 / 协议 / 环境仍成立）→ `@fsdx/lib`；② 耦合 app 内部约定的同构工具（无状态或仅轻量模块内状态，client / server 皆可引用）→ `src/utils/`；③ shadcn 组件 → `@fsdx/ui-ssr`，antd 组件 → `@fsdx/ui-spa`，通用 AI 对话工作台（多会话 / 流式 / 图片附件 / AG-UI 服务端骨架 / antd 面板，逻辑与视图内聚）→ `@fsdx/ai-chat`，AI 富文本 → `@easyx/ai-rich-editor`（外部包），图片处理 → `@easyx/image-toolkit`（外部包）；④ app 级服务单例 / 系统级共享域（读 env、引 logger、需全局态）→ `src/shared-services/`；⑤ **服务端专属能力**（Node 专有 API / 原生依赖 / 大体积二进制资源）：仅单一业务消费 → `src/services/<module>/` 内部文件，跨业务共享 → `src/shared-services/`；⑥ 业务逻辑 → `app/src/services` 或路由层
+- **基座 ↔ 业务的分层（本仓库为上游模板）**：基座只放通用能力，**不得出现具体业务域的代码、包、表或权限码**——业务模块（及其服务端目录、SFn、页面、表定义）由衍生项目在业务分支上实现。基座若需要业务参与，只暴露**扩展点**：启动步骤 `registerBootstrapStep()`（`src/bootstrap.extensions.ts`）、定时任务组 `registerTaskGroup()`（`services/tasks`）、客户端认证域的变更钩子（`setClientRoleHooks` / `setClientDeptHooks` / `setClientUserHooks`）。该分层由 `app/src/__tests__/base-purity.test.ts` **机械守门**（随 `pnpm test` 执行，出现业务引用即失败）
 
 ## 技术栈
 
@@ -87,7 +89,10 @@ packages/
 | 国际化 | i18next + react-i18next | - |
 | 管理端 UI | Ant Design | 6 |
 | 数据库 | PostgreSQL + Drizzle ORM（node-postgres） | 1.0.0-rc.4 |
+| 缓存内核 | unstorage（driver + mount + 命名空间） | 2.x |
 | 校验 | Zod | - |
+| 表达式 | jsep + @formulajs/formulajs（`@fsdx/lib/expression`） | - |
+| AI 对话 | @tanstack/ai + @tanstack/ai-react（`@fsdx/ai-chat`） | - |
 | Lint/Format | Biome | 2.5 |
 | 测试 | Vitest | 4 |
 | 包管理 | pnpm | - |
@@ -134,12 +139,24 @@ packages/
 - **操作日志审计**：`logOperation()` fire-and-forget；SFn 写 CRUD 审计**必须**用同模块 `logCrud()` 一行式封装（自动装配操作人 + targetType 默认值）；审计表只留用户操作，`logOperation` 经独立 BatchWriter（上限 1000）落库；外部系统调用不落审计表，改由「外部调用可观测服务」记录（见下条）；操作者身份经 request-context（AsyncLocalStorage）注入，requestId 自动从 ALS 捕获落库，进程退出自动刷新
 - **系统初始化**：首次部署自动跳转 `/admin/init`，以 `admin_user.is_root`（数据库部分唯一索引）判断是否已初始化；事务内完成角色 → root 用户 → 系统配置，已初始化后禁止重复操作
 - **环境变量**：位于 `app/.env` / `app/.env.example`，Vite 以 app 为 root 加载并注入 `process.env`；邮件 / 短信凭据已迁「推送 → 渠道管理」（`push_channel` 表），不再通过环境变量或系统配置管理
+- **开放 API 与接入令牌**：第三方接管站内业务统一走 OAuth2 client credentials 双轨令牌——用户令牌（`client_type=user`，绑定站内用户、实时继承其角色权限）与应用令牌（`application`，无用户身份、等价系统管理员）；凭证表 `api_client`（`client_id` / 明文 `client_secret`；创建与轮换时回显一次，列表可手动「查看」按需读取并记审计）。命名空间即契约：`/api/user/**` 仅用户令牌、`/api/app/**` 仅应用令牌（类型在 `apiTokenRouteGuard({ allow })` 声明），`/api/user` 表示「我」、用户资源用 `/api/users/**`；OAuth 端点用 GET 且凭证走 Header，业务端点一律 POST、路径不带参数、body 由 zod schema 单一来源校验。所有端点返回统一信封 `{ success, code, message, data, requestId, traceId }`（`apiOk` / `apiFail`），并经 `openApiObservability` 透传/生成 traceparent、在首次出站调用时惰性建立 `source=open-api` 调用链（纯查询请求不落空链）、回写 `traceparent`，指标 `open_api_requests_total` / `open_api_duration_seconds`；路由工厂在 `routes/api/-mods/open-api.ts`（`defineUserApiRoute` / `defineAppApiRoute`）。管理入口：门户 `/portal/integrations`（自助建用户令牌）、管理端 `/admin/integrations`（`api-client:manage`，建应用令牌）。基座只提供骨架与端点工厂，具体业务端点由衍生项目按命名空间追加 → 详见 [external-access](docs/external-access.md)
+- **AI 对话**：通用工作台 `@fsdx/ai-chat`（`types` / `server` / `react` 三桶）承载多会话、流式输出、图片附件与 antd 面板；客户端用 `@tanstack/ai-react` 的 `fetchServerSentEvents`，服务端 `./server` 桶的 `toServerSentEventsResponse` 承担流式转发 / 校验回灌 / AG-UI 事件归一与 SSE 编码；通用端点 `POST /api/ai-chat-stream`（`admin:ai-chat` 权限）；OpenAI 兼容的 `POST /api/ai-chat`（`admin:ai-chat`）保留给富文本编辑器。会话落 `ai_conversation` 表（`services/ai-conversation` 只做「按场景 + 主体列表 / 取 / 整份覆盖 / 软删」，不解释消息语义，场景名由调用方定义）；模型供应商配置在「AI 厂商」管理页（`/admin/ai-providers`）
 - **上传图片压缩（可选，默认关闭）**：`#/client/components/admin` 的 `FileUpload` / `ImageUpload` 可在上传前用客户端 wasm 引擎压成 WebP，传 `compress` 开启（非图片 / GIF / 动图 WebP · APNG / SVG / < 100KB / 超 5000 万像素 / 转码反而更大时原样上传，长边 > 2560 等比缩小，不剥离元数据）；开启后原字节不留存，且秒传以转码结果 hash 为键（同一原图跨压缩开关 / 引擎版本会重复存储，故未默认开启）。压缩方法 `compressImageForUpload` 可单独复用（引擎动态 import，失败回退原文件）；`/admin/file-explorer` 上传与富文本媒体库不走压缩
 
 ### 路由
 
-- 页面路由使用 `createFileRoute`，位于 `src/client/routes/`；管理端 `/admin/*`，前台 `/*`
-- `__root.tsx` 根据 pathname 前缀决定是否显示 AdminLayout；`/admin/login` 和 `/admin/init` 无布局外壳
+- 页面路由使用 `createFileRoute`，位于 `src/client/routes/`；管理端 `/admin/*`，员工门户 `/portal/*`（SPA），前台 `/*`（SSR）
+- `__root.tsx` 根据 pathname 前缀决定文档外壳与布局：`/admin` → `AdminRootDocument`，`/portal` → `PortalRootDocument`，其余为前台 SSR 文档；`/admin/login`、`/admin/init` 无布局外壳
+
+### 员工门户骨架（/portal）
+
+- **定位**：客户端用户（员工）的办事入口，与管理端 `/admin` 并列；`portal.tsx` 与 `portal/_portal.tsx` 设 `ssr: false`，内容树经 `PortalRootDocument` 的 `ClientOnly` 挂载，与管理端同一套 SPA 机制
+- **基座只提供骨架**：`components/portal` 的 `PortalProvider`（antd 外壳 + 主题 + 错误提示）、`PortalLayout`（顶部导航 + 账号操作区）、`PortalPage`（页面容器）、`portal-theme`；工作台首页只展示账号概览与自助入口，业务导航项与业务页面由衍生项目在此追加
+- **主题复用**：`CLIENT_THEME`（与前台共享 `client-theme` 明暗偏好）+ `ssr.global.css`（与前台文档一致以 `?inline` 内联，客户端跳转进入时文档外壳会被替换，`<link>` 形式需重新请求、期间整体失样式）；不新建第三份样式入口或主题预设
+- **认证复用**：`client_token` + `clientAuthGuard`；登录 SFn（`clientLoginSFn` / `clientLoginSchema`）在 `src/client/sfns/client-auth.functions.ts`；门户不设独立登录页，未登录统一跳前台 `/login?redirect=/portal`，登录后回跳门户（搜索参数只接受固定的站内目标，避免开放重定向）
+- **权限口径**：门户业务功能只做 `clientAuthGuard` 登录校验；需要能力授权的模块（设计与配置类）用 `clientPermGuard` 校验 `CLIENT_PERMISSIONS` 中的权限码——基座权限码集为空（保留机制与 `client_role` 授权入口），由衍生项目填充
+- **账号操作区复用**：门户顶栏右侧复用前台 `components/site` 的 `HeaderActions`（消息入口 + 用户菜单），不另写一套；门户以 `extraItems` 注入「返回前台」、`onLoggedOut` 回登录页
+- **页面容器**：门户页面统一用 `components/portal` 的 `PortalPage`（默认四周 24px 内边距；需要自定义布局传 `noPadding`，或用 `style` 直接覆盖 padding/height）
 
 ### 路由目录组织
 
@@ -173,13 +190,17 @@ packages/
 >
 > 衍生项目切换目标库：SQLite → [db-sqlite](.agents/skills/db-sqlite/SKILL.md)、MySQL → [db-mysql](.agents/skills/db-mysql/SKILL.md)
 
-## 内存缓存约定
+## 缓存（KV）约定
 
-- `MemoryCache<T>` 泛型类在 `@fsdx/lib/cache`，实例按模块拆分在 `src/services/<module>/<module>.cache.ts`
-- 每个缓存实例只能在唯一一个服务端模块中直接操作，禁止跨模块 import；外部模块通过所属模块的导出函数访问
-- 读缓存函数必须实现懒加载模式：cache miss → 查库 → 写缓存 → 返回
+- 缓存内核是 **unstorage**（Nitro KV 的实现内核）：`createStorage` + `driver` + `mount` + `prefixStorage`。宿主装配在 `src/shared-services/cache/`——`getCacheStorage()`（挂 globalThis 的单例，跨 Nitro 入口 / SSR bundle 共用）、`namespaceCache(ns)`（命名空间视图）、命名空间常量表、`clearNamespace(instance)`；**业务代码禁止直接 import unstorage**，一律经 `namespaceCache`
+- 命名空间与实例一一对应：`src/services/<module>/<module>.cache.ts`（系统域在 `src/shared-services/<module>/`）用 `namespaceCache<T>(CACHE_NAMESPACE.xxx)` 定义实例，并导出声明的秒级 TTL 常量；**每个实例只能在唯一一个服务端模块中直接操作**，外部模块通过该模块导出函数访问
+- **TTL 用秒**（unstorage `setItem(key, value, { ttl: 秒 })`），写在写入点；无 TTL 的元数据缓存由写路径显式失效（`clearNamespace(instance)`）
+- 读缓存函数必须实现懒加载模式：cache miss（`getItem` 返回 `null`）→ 查库 → `setItem` → 返回
+- **跨 bundle 一致性**由 `getCacheStorage()` 的 globalThis 单例保证，不再各自挂 globalThis
+- **落盘驱动**：`CACHE_DRIVER=fs` 只把 `DURABLE_NAMESPACES`（无 TTL 且启动全量重载：config / dict / 埋点元数据）挂到 `{CACHE_DIR}`；带 TTL 或懒加载的命名空间恒走内存（fs 驱动不支持 TTL，落盘会陈旧）
+- **限流计数也用 KV**（`ratelimit-*` 命名空间），读改写经 `runExclusive(key, task)` 串行；多实例需换 Redis 驱动 + INCR/EXPIRE
 
-> 缓存实例清单（领域数据缓存位于 `src/services/*/*.cache.ts` 与 `src/shared-services/*/*.cache.ts`、埋点频控内部实例 `sessionRateCache` 位于 `src/services/track/track.validate.ts`、验证码限流内部实例位于 `src/services/captcha/captcha.ratelimit.ts`，数量以代码为准）、新增缓存步骤、测试 mock 模式 → [cache](.agents/skills/cache/SKILL.md)，清单详情 → [cache-system](docs/cache-system.md)
+> 命名空间清单、新增步骤、测试替身（`#/test-utils/cache-mock`）、违规自查 → [cache](.agents/skills/cache/SKILL.md)，机制与驱动说明 → [cache-system](docs/cache-system.md)
 
 ## 测试约定
 
