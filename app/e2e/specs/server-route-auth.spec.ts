@@ -10,6 +10,7 @@ const guardedRoutes: { path: string; method: "get" | "post" }[] = [
 	{ path: "/admin/logs/download/test-log-id", method: "get" },
 	{ path: "/admin/file-explorer/download/any.txt", method: "get" },
 	{ path: "/api/ai-chat", method: "post" },
+	{ path: "/api/ai-chat-stream", method: "post" },
 ];
 
 test.describe("Server Route 鉴权失败返回状态码", () => {

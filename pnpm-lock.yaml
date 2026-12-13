@@ -170,6 +170,12 @@ catalogs:
     '@easyx/editor':
       specifier: ^2.1.0
       version: 2.1.0
+    '@tanstack/ai':
+      specifier: ^0.69.0
+      version: 0.69.0
+    '@tanstack/ai-react':
+      specifier: ^0.30.4
+      version: 0.30.4
     '@tanstack/react-router':
       specifier: ^1.171.0
       version: 1.171.0
@@ -191,6 +197,9 @@ catalogs:
     react-dom:
       specifier: ^19.3.1
       version: 19.3.1
+    zod:
+      specifier: ^4.6.7
+      version: 4.6.7
 
 overrides:
   '@easyx/ai-rich-editor>@tanstack/ai-react': ^0.30.4
@@ -254,6 +263,12 @@ importers:
       '@easyx/image-toolkit':
         specifier: ^1.0.0
         version: 1.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@fsdx/ai-chat':
+        specifier: workspace:*
+        version: link:../packages/ai-chat
+      '@fsdx/form-engine':
+        specifier: workspace:*
+        version: link:../packages/form-engine
       '@fsdx/lib':
         specifier: workspace:*
         version: link:../packages/lib
@@ -267,13 +282,13 @@ importers:
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
       '@tanstack/ai':
-        specifier: ^0.69.0
+        specifier: 'catalog:'
         version: 0.69.0(zod@4.6.7)
       '@tanstack/ai-openai':
         specifier: 0.30.0
         version: 0.30.0(@tanstack/ai@0.69.0(zod@4.6.7))(undici@8.14.1)(ws@8.23.1)(zod@4.6.7)
       '@tanstack/ai-react':
-        specifier: ^0.30.4
+        specifier: 'catalog:'
         version: 0.30.4(@tanstack/ai@0.69.0(zod@4.6.7))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       '@tanstack/react-devtools':
         specifier: ^0.10.15
@@ -317,6 +332,9 @@ importers:
       drizzle-orm:
         specifier: 1.0.0-rc.6
         version: 1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7)
+      hucre:
+        specifier: ^1.4.0
+        version: 1.4.0
       i18next:
         specifier: 'catalog:'
         version: 27.2.11(typescript@7.0.2)
@@ -363,7 +381,7 @@ importers:
         specifier: ^1.4.0
         version: 1.4.0
       zod:
-        specifier: ^4.6.7
+        specifier: 'catalog:'
         version: 4.6.7
       zustand:
         specifier: ^5.1.0
@@ -402,6 +420,83 @@ importers:
       vite:
         specifier: ^8.4.1
         version: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)
+
+  packages/ai-chat:
+    dependencies:
+      '@ant-design/icons':
+        specifier: 'catalog:'
+        version: 6.3.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      antd:
+        specifier: 'catalog:'
+        version: 6.7.3(luxon@3.7.2)(moment@2.31.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      dayjs:
+        specifier: 'catalog:'
+        version: 1.11.23
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@tanstack/ai':
+        specifier: 'catalog:'
+        version: 0.69.0(zod@4.6.7)
+      '@tanstack/ai-react':
+        specifier: 'catalog:'
+        version: 0.30.4(@tanstack/ai@0.69.0(zod@4.6.7))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+
+  packages/form-engine:
+    dependencies:
+      '@ant-design/icons':
+        specifier: 'catalog:'
+        version: 6.3.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@dnd-kit/core':
+        specifier: ^6.3.1
+        version: 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@dnd-kit/sortable':
+        specifier: ^10.0.0
+        version: 10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      '@formulajs/formulajs':
+        specifier: ^4.6.1
+        version: 4.6.1
+      '@fsdx/ai-chat':
+        specifier: workspace:*
+        version: link:../ai-chat
+      '@fsdx/ui-spa':
+        specifier: workspace:*
+        version: link:../ui-spa
+      antd:
+        specifier: 'catalog:'
+        version: 6.7.3(luxon@3.7.2)(moment@2.31.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      dayjs:
+        specifier: 'catalog:'
+        version: 1.11.23
+      jsep:
+        specifier: ^1.6.0
+        version: 1.6.0
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@easyx/editor':
+        specifier: 'catalog:'
+        version: 2.1.0
+      '@tanstack/ai':
+        specifier: 'catalog:'
+        version: 0.69.0(zod@4.6.7)
+      '@tanstack/ai-react':
+        specifier: 'catalog:'
+        version: 0.30.4(@tanstack/ai@0.69.0(zod@4.6.7))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
 
   packages/lib:
     dependencies:
@@ -867,6 +962,28 @@ packages:
   '@darabonba/typescript@1.0.7':
     resolution: {integrity: sha512-HjWbfswEMY0LsXFCpHwD9BL0OFCHsqS4EWZmgjwetTKfaV+dLugQtNwtwinqCkgwPMpGw/susjiGmrXMh9PT8w==}
 
+  '@dnd-kit/accessibility@3.1.1':
+    resolution: {integrity: sha512-2P+YgaXF+gRsIihwwY1gCsQSYnu9Zyj2py8kY5fFvUM1qm2WA2u639R6YNVfU4GWr+ZM5mqEsfHZZLoRONbemw==}
+    peerDependencies:
+      react: '>=16.8.0'
+
+  '@dnd-kit/core@6.3.1':
+    resolution: {integrity: sha512-xkGBRQQab4RLwgXxoqETICr6S5JlogafbhNsidmrkVv2YRs5MLwpjoF2qpiGjQt8S9AoxtIV603s0GIUpY5eYQ==}
+    peerDependencies:
+      react: '>=16.8.0'
+      react-dom: '>=16.8.0'
+
+  '@dnd-kit/sortable@10.0.0':
+    resolution: {integrity: sha512-+xqhmIIzvAYMGfBYYnbKuNicfSsk4RksY2XdmJhT+HAC01nix6fHCztU68jooFiMUB01Ky3F0FyOvhG/BZrWkg==}
+    peerDependencies:
+      '@dnd-kit/core': ^6.3.0
+      react: '>=16.8.0'
+
+  '@dnd-kit/utilities@3.2.2':
+    resolution: {integrity: sha512-+MKAJEOfaBe5SmV6t34p80MMKhjvUz0vRrvVJbPT0WElzaOJ/1xs+D+KDv+tD/NE5ujfrChEcshd4fLn0wpiqg==}
+    peerDependencies:
+      react: '>=16.8.0'
+
   '@easyx/ai-rich-editor@2.0.0':
     resolution: {integrity: sha512-0xKV3x78F4GtlRO7V7vs5RRT57ZDXO4kByD1CIuiW3F0ZZMGv8/lvAe9U6d++g4T59x1C9k4VUA5EXH5eimRRQ==}
     peerDependencies:
@@ -1090,6 +1207,10 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@formulajs/formulajs@4.6.1':
+    resolution: {integrity: sha512-QkHPCaHljG4SRT5TNOIBx4ClgQYyLlblwthF4tJP5GsWEJ7uD8eu+yN9RyCl3NCQdpWIEdtJb+pnQpuceywrLA==}
+    hasBin: true
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -2663,6 +2784,10 @@ packages:
     resolution: {integrity: sha512-GlF5wPWnSa/X5LKM1o0wz0suXIINz1iHRLvTS+sLyi7XPbe5ycmYI3DlZqVGZZtDgl4DmasFg7gOB3JYbphV5g==}
     hasBin: true
 
+  bessel@1.0.2:
+    resolution: {integrity: sha512-Al3nHGQGqDYqqinXhQzmwmcRToe/3WyBv4N8aZc5Pef8xw2neZlR9VPi84Sa23JtgWcucu18HxVZrnI0fn2etw==}
+    engines: {node: '>=0.8'}
+
   browserslist@4.29.6:
     resolution: {integrity: sha512-CmVVIQ3RVc5HxYEc9X84GvxK/C8C1wH8TlKAiO7uTxF8PDwt7r8t9Qk3J9NkMOVzX5O/HbLv3yzxZg9HPrnI9w==}
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
@@ -3212,6 +3337,11 @@ packages:
   httpx@2.3.3:
     resolution: {integrity: sha512-k1qv94u1b6e+XKCxVbLgYlOypVP9MPGpnN5G/vxFf6tDO4V3xpz3d6FUOY/s8NtPgaq5RBVVgSB+7IHpVxMYzw==}
 
+  hucre@1.4.0:
+    resolution: {integrity: sha512-6SUE0DYICo0abANvBosihd/z3o4nXJSs+AFDB1xPT52A5urXeG8pnhK/3LTdw8ElOwI/HllXmvGM/zBCmnBPVw==}
+    engines: {node: '>=24'}
+    hasBin: true
+
   i18next@27.2.11:
     resolution: {integrity: sha512-eVp93JFGHkDvTGnshSzDC+R3Vj1xx4F1Zj8q18CDbt9jeh/chIpKMTQ9Ho8oQTs0gJfJRkQtySk/eUVD2PsooQ==}
     engines: {node: '>=22'}
@@ -3288,6 +3418,10 @@ packages:
       '@napi-rs/canvas':
         optional: true
 
+  jsep@1.6.0:
+    resolution: {integrity: sha512-Y8Tr54CX7B5YGAwo7/n8eumidEX3Opx98RyyQVnlHqUaZcPA8uUzL2v1rshr9ypW9Q6hNjfJtg3sL+8kaNE7TA==}
+    engines: {node: '>= 20.16.0'}
+
   jsesc@3.1.0:
     resolution: {integrity: sha512-/sM3dO2FOzXjKQhJuo0Q173wf2KOo8t4I8vHy6lF9poUp7bKT0/NHE8fPX23PwfhnykfqnC2xRxOnVw5XuGIaA==}
     engines: {node: '>=6'}
@@ -3300,6 +3434,9 @@ packages:
     resolution: {integrity: sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg==}
     engines: {node: '>=6'}
     hasBin: true
+
+  jstat@1.9.6:
+    resolution: {integrity: sha512-rPBkJbK2TnA8pzs93QcDDPlKcrtZWuuCo2dVR0TFLOJSxhqfWOVCSp8aV3/oSbn+4uY4yw1URtLpHQedtmXfug==}
 
   kitx@2.2.0:
     resolution: {integrity: sha512-tBMwe6AALTBQJb0woQDD40734NKzb0Kzi3k7wQj9ar3AbP9oqhoVrdXPh7rk2r00/glIgd0YbToIUJsnxWMiIg==}
@@ -4917,6 +5054,31 @@ snapshots:
       - supports-color
       - utf-8-validate
 
+  '@dnd-kit/accessibility@3.1.1(react@19.3.1)':
+    dependencies:
+      react: 19.3.1
+      tslib: 2.9.1
+
+  '@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@dnd-kit/accessibility': 3.1.1(react@19.3.1)
+      '@dnd-kit/utilities': 3.2.2(react@19.3.1)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      tslib: 2.9.1
+
+  '@dnd-kit/sortable@10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@dnd-kit/core': 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@dnd-kit/utilities': 3.2.2(react@19.3.1)
+      react: 19.3.1
+      tslib: 2.9.1
+
+  '@dnd-kit/utilities@3.2.2(react@19.3.1)':
+    dependencies:
+      react: 19.3.1
+      tslib: 2.9.1
+
   '@easyx/ai-rich-editor@2.0.0(@tanstack/ai@0.69.0(zod@4.6.7))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
     dependencies:
       '@codemirror/autocomplete': 6.20.4
@@ -5086,6 +5248,11 @@ snapshots:
       '@floating-ui/utils': 0.2.12
 
   '@floating-ui/utils@0.2.12': {}
+
+  '@formulajs/formulajs@4.6.1':
+    dependencies:
+      bessel: 1.0.2
+      jstat: 1.9.6
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
@@ -6689,6 +6856,8 @@ snapshots:
 
   bcryptjs@3.0.3: {}
 
+  bessel@1.0.2: {}
+
   browserslist@4.29.6:
     dependencies:
       baseline-browser-mapping: 2.11.43
@@ -7046,6 +7215,8 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  hucre@1.4.0: {}
+
   i18next@27.2.11(typescript@7.0.2):
     optionalDependencies:
       typescript: 7.0.2
@@ -7114,6 +7285,8 @@ snapshots:
     transitivePeerDependencies:
       - '@noble/hashes'
 
+  jsep@1.6.0: {}
+
   jsesc@3.1.0: {}
 
   json2mq@0.2.0:
@@ -7121,6 +7294,8 @@ snapshots:
       string-convert: 0.2.1
 
   json5@2.2.3: {}
+
+  jstat@1.9.6: {}
 
   kitx@2.2.0:
     dependencies:

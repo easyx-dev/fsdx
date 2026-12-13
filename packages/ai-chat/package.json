@@ -1,0 +1,33 @@
+{
+	"name": "@fsdx/ai-chat",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./types": "./src/types/index.ts",
+		"./server": "./src/server/index.ts",
+		"./react": "./src/react/index.ts"
+	},
+	"scripts": {
+		"check": "tsc --noEmit && biome check",
+		"test": "vitest run",
+		"format": "biome format",
+		"lint": "biome lint",
+		"lint:fix": "biome check --write"
+	},
+	"dependencies": {
+		"dayjs": "catalog:"
+	},
+	"peerDependencies": {
+		"@ant-design/icons": "catalog:",
+		"@tanstack/ai": "catalog:",
+		"@tanstack/ai-react": "catalog:",
+		"antd": "catalog:",
+		"react": "catalog:",
+		"react-dom": "catalog:"
+	},
+	"devDependencies": {
+		"@tanstack/ai": "catalog:",
+		"@tanstack/ai-react": "catalog:"
+	}
+}
