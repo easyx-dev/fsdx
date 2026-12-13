@@ -35,7 +35,7 @@ const RATE_LIMITED_MESSAGE = "请求过于频繁，请稍后再试";
  */
 export const getImageCaptchaSFn = createServerFn({ method: "GET" }).handler(
 	async () => {
-		if (consumeImageCaptchaQuota(getClientIp())) {
+		if (await consumeImageCaptchaQuota(getClientIp())) {
 			throw new RejectionError(RATE_LIMITED_MESSAGE);
 		}
 		return createImageCaptcha();
@@ -49,7 +49,7 @@ export const sendCaptchaWithImageVerificationSFn = createServerFn({
 	.validator(sendCaptchaWithImageSchema)
 	.handler(async ({ data: { email, imageToken, imageCode } }) => {
 		// 锁定态与「码错了」分开回：锁定期内输入正确码也判失败，混用文案会让用户一直重试
-		if (isCaptchaVerifyLocked("image", imageToken)) {
+		if (await isCaptchaVerifyLocked("image", imageToken)) {
 			return { success: false, message: CAPTCHA_LOCKED_MESSAGE };
 		}
 		const valid = await verifyImageCaptcha(imageToken, imageCode);

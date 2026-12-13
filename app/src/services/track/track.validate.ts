@@ -2,7 +2,12 @@
  * 埋点事件校验模块：属性值类型与安全校验、上报频控、服务端时间钳制
  * 纯逻辑，不依赖数据库，供 trackEvent 上报链路使用
  */
-import { MemoryCache } from "@fsdx/lib/cache";
+import {
+	CACHE_NAMESPACE,
+	clearNamespace,
+	namespaceCache,
+	runExclusive,
+} from "#/shared-services/cache";
 
 const LIMITS = {
 	STRING_MAX_LENGTH: 10000,
@@ -112,24 +117,34 @@ function isValidPlainObject(value: unknown, depth: number): boolean {
 
 /** 频控阈值：单会话每分钟最多上报条数 */
 export const TRACK_RATE_LIMIT = {
-	WINDOW_MS: 60_000,
+	WINDOW_SECONDS: 60,
 	MAX_PER_SESSION: 60,
 } as const;
 
-/** 会话上报计数缓存：key = sessionId，value = 窗口内计数，TTL 滑动过期 */
-const sessionRateCache = new MemoryCache<number>();
+/** 会话上报计数：key = sessionId，value = 窗口内计数，TTL 随写入滑动 */
+const sessionRateCache = namespaceCache<number>(CACHE_NAMESPACE.rateLimitTrack);
 
-/** 判断会话是否超过频控阈值；未超限则累加计数 */
-export function isTrackSessionRateLimited(sessionId: string): boolean {
-	const count = sessionRateCache.get(sessionId) ?? 0;
-	if (count >= TRACK_RATE_LIMIT.MAX_PER_SESSION) return true;
-	sessionRateCache.set(sessionId, count + 1, TRACK_RATE_LIMIT.WINDOW_MS);
-	return false;
+/**
+ * 判断会话是否超过频控阈值；未超限则累加计数（窗口随最后一次写入滑动）
+ *
+ * 读-改-写按 sessionId 串行，避免并发上报互相覆盖计数。
+ */
+export async function isTrackSessionRateLimited(
+	sessionId: string,
+): Promise<boolean> {
+	return runExclusive(`track:${sessionId}`, async () => {
+		const count = (await sessionRateCache.getItem(sessionId)) ?? 0;
+		if (count >= TRACK_RATE_LIMIT.MAX_PER_SESSION) return true;
+		await sessionRateCache.setItem(sessionId, count + 1, {
+			ttl: TRACK_RATE_LIMIT.WINDOW_SECONDS,
+		});
+		return false;
+	});
 }
 
 /** 清空频控计数（测试与运维排查用） */
-export function clearTrackRateLimit(): void {
-	sessionRateCache.clear();
+export async function clearTrackRateLimit(): Promise<void> {
+	await clearNamespace(sessionRateCache);
 }
 
 /** 客户端事件时间允许偏差区间：过去 1 天 ~ 未来 5 分钟 */

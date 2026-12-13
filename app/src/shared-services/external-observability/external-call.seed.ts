@@ -133,6 +133,6 @@ export async function ensureExternalTargetPresets(): Promise<void> {
 		.values(TARGET_PRESETS.map(toRow))
 		.onConflictDoNothing();
 	// 预置变更后策略缓存必须失效，否则新档案要等 TTL 到期才生效
-	invalidateExternalTargetPolicy();
+	await invalidateExternalTargetPolicy();
 	logger.debug({ count: TARGET_PRESETS.length }, "外部系统档案预置已就绪");
 }

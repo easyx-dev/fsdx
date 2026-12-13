@@ -15,6 +15,7 @@ import type {
 } from "#/services/client-auth/client-auth.types";
 import {
 	type CachedClientUser,
+	CLIENT_USER_CACHE_TTL,
 	clientUserCache,
 } from "#/services/client-auth/client-user.cache";
 import { trackServerEvent } from "#/services/track/track.server";
@@ -145,7 +146,7 @@ export async function clientRegister(
 
 	// 服务端可信埋点：注册成功（Register 为预置元事件，唯一上报点）
 	if (newUser) {
-		trackServerEvent({
+		void trackServerEvent({
 			time: Date.now(),
 			userId: newUser.id,
 			// 服务端无浏览器会话，以用户标识作为会话聚合维度
@@ -188,7 +189,7 @@ export async function getCurrentClient(
 	if (jwtPayload?.userType !== "client") return null;
 
 	// 查缓存（缓存中存有 status，读取时校验是否仍为 active）
-	const cached = clientUserCache.get(jwtPayload.userId);
+	const cached = await clientUserCache.getItem(jwtPayload.userId);
 	if (cached && cached.status === "active") {
 		return {
 			id: cached.id,
@@ -217,7 +218,9 @@ export async function getCurrentClient(
 		clientRoleIds: user.clientRoleIds,
 		status: user.status,
 	};
-	clientUserCache.set(jwtPayload.userId, cacheEntry);
+	await clientUserCache.setItem(jwtPayload.userId, cacheEntry, {
+		ttl: CLIENT_USER_CACHE_TTL,
+	});
 
 	return {
 		id: user.id,
@@ -243,7 +246,7 @@ export async function getClientUserForAuth(userId: string): Promise<
 	  }
 	| { success: false; reason: "not_found" | "disabled" }
 > {
-	const cached = clientUserCache.get(userId);
+	const cached = await clientUserCache.getItem(userId);
 	if (cached) {
 		if (cached.status !== "active") {
 			return { success: false, reason: "disabled" };
@@ -273,7 +276,9 @@ export async function getClientUserForAuth(userId: string): Promise<
 		clientRoleIds: user.clientRoleIds,
 		status: user.status,
 	};
-	clientUserCache.set(userId, cacheEntry);
+	await clientUserCache.setItem(userId, cacheEntry, {
+		ttl: CLIENT_USER_CACHE_TTL,
+	});
 
 	if (user.status !== "active") return { success: false, reason: "disabled" };
 
@@ -288,6 +293,6 @@ export async function getClientUserForAuth(userId: string): Promise<
 }
 
 /** 清除客户端用户缓存（用户信息/状态变更时调用） */
-export function clearClientUserCache(userId: string): void {
-	clientUserCache.delete(userId);
+export async function clearClientUserCache(userId: string): Promise<void> {
+	await clientUserCache.removeItem(userId);
 }

@@ -53,7 +53,7 @@
 │                           │                                        │
 │  ┌────────────────────────▼──────────────────────────────────┐    │
 │  │      @fsdx/lib（纯可复用）+ src/shared-services（app 单例）     │    │
-│  │   lib: utils / cache / infra(通用非单例)；零全局态·不读 env-db·无日志   │    │
+│  │   lib: utils / infra(通用非单例)；零全局态·不读 env-db·无日志          │    │
 │  │   导出清单见 @fsdx/lib README；shared-services 承载 logger/jwt/      │    │
 │  │   metrics/storage/scheduler/mail/sms/request-context                │    │
 │  └────────────────────────┬──────────────────────────────────┘    │
@@ -95,7 +95,7 @@ src/                                # 服务端（零框架依赖）+ 共享物
 ├── services/{module}/
 │   ├── {module}.server.ts          # 业务逻辑（可被 SFn / 其他 .server.ts 引用）
 │   ├── {module}.schemas.ts         # zod 单一来源，服务层用 z.infer 派生类型
-│   └── {module}.cache.ts           # 内存缓存实例（唯一归属）
+│   └── {module}.cache.ts           # 缓存命名空间实例（唯一归属）
 ├── shared-services/                # app 单例 + 系统级共享域
 ├── db/  middleware/  bootstrap.ts  # 服务端专属
 └── utils/  constants/  types/  permissions/  validators/  i18n/  push/   # 客户端层可引用
@@ -137,7 +137,7 @@ __root.tsx                    # HTML shell，按 pathname 前缀分发 AdminRoot
 
 ### 5. 缓存分层
 
-`MemoryCache<T>` 通用基类在 `@fsdx/lib/cache`（基于 Map，支持 TTL 过期与命名空间），实例按模块拆分在 `src/services/<module>/<module>.cache.ts`（config/dict/i18n 等系统域在 `src/shared-services/`）。每个实例只能在唯一服务模块中直接操作；读缓存函数必须懒加载（miss → 查库 → 写缓存 → 返回）。完整实例清单、设计、生命周期与失效策略 → [缓存体系](cache-system.md)。
+缓存内核是 **unstorage**（driver + mount + 命名空间前缀），宿主装配在 `src/shared-services/cache/`（进程级单例 + `namespaceCache(ns)`），实例按模块拆分在 `src/services/<module>/<module>.cache.ts`（config/dict/i18n 等系统域在 `src/shared-services/`）。每个命名空间只能在唯一服务端模块中直接操作；读缓存函数必须懒加载（`null` → 查库 → 写缓存 → 返回）；TTL 用秒、写在写入点。完整命名空间清单、驱动与落盘策略 → [缓存体系](cache-system.md)。
 
 ### 6. 缓冲写入策略
 
@@ -166,7 +166,7 @@ __root.tsx                    # HTML shell，按 pathname 前缀分发 AdminRoot
 
 - 每分钟采样进程 CPU / 内存 / 事件循环延迟 / 活跃资源 / 请求增量 / 依赖健康 / 数据库总量，按天写入 `{STORAGE_DIR}/metrics/YYYY-MM-DD.ndjson`（保留 7 天，每日清理）
 - 实时快照现读进程指标（不读文件、不探测数据库），供前端 5 秒轮询；历史趋势按范围分桶聚合采样文件
-- STORAGE_DIR 占用与数据库各表占用按需查询 + 内存缓存（手动刷新强制重算）
+- STORAGE_DIR 占用与数据库各表占用按需查询 + KV 缓存（手动刷新强制重算）
 - 与 Prometheus 指标是两套并存范式：前者面向管理端可视化，后者供外部监控系统拉取
 
 ## 数据流全景
@@ -193,7 +193,7 @@ __root.tsx                    # HTML shell，按 pathname 前缀分发 AdminRoot
 
 ## 目录职责
 
-目录层级与各目录职责见 [AGENTS.md「工程结构」](../AGENTS.md)（唯一目录树）与「包边界约定」章节；跨目录依赖遵循 [AGENTS.md「Server Function 依赖方向」](../AGENTS.md) 硬规则（`routes → services → (lib 基础库) → db`），缓存实例归属与可导入方约束见「内存缓存约定」。包级导出清单与集成约束见各子包 README（[lib](../packages/lib/README.md) / [ui-ssr](../packages/ui-ssr/README.md) / [ui-spa](../packages/ui-spa/README.md)）；AI 富文本（`@easyx/ai-rich-editor`）与图片处理（`@easyx/image-toolkit`）为外部 npm 包，约束见各自 npm 包 README。
+目录层级与各目录职责见 [AGENTS.md「工程结构」](../AGENTS.md)（唯一目录树）与「包边界约定」章节；跨目录依赖遵循 [AGENTS.md「Server Function 依赖方向」](../AGENTS.md) 硬规则（`routes → services → (lib 基础库) → db`），缓存命名空间归属与可导入方约束见「缓存（KV）约定」。包级导出清单与集成约束见各子包 README（[lib](../packages/lib/README.md) / [ui-ssr](../packages/ui-ssr/README.md) / [ui-spa](../packages/ui-spa/README.md)）；AI 富文本（`@easyx/ai-rich-editor`）与图片处理（`@easyx/image-toolkit`）为外部 npm 包，约束见各自 npm 包 README。
 
 ## 相关文档
 
@@ -204,7 +204,7 @@ __root.tsx                    # HTML shell，按 pathname 前缀分发 AdminRoot
 | [@fsdx/ui-spa README](../packages/ui-spa/README.md) | @fsdx/ui-spa 组件清单与集成约定 |
 | [认证与权限](auth-permission-model.md) | 双用户体系、RBAC、JWT、中间件链路 |
 | [数据库设计](database-design.md) | 表清单、ER 图、列命名约定、约束汇总 |
-| [缓存体系](cache-system.md) | MemoryCache 与缓存实例 |
+| [缓存体系](cache-system.md) | unstorage KV、命名空间与落盘驱动 |
 | [国际化](i18n.md) | 两层翻译模型、语言检测链路、缓存与写路径 |
 | [事件埋点](event-tracking.md) | 埋点链路与预置元数据 |
 | [部署运维](deployment-ops.md) | 启动流程、定时任务、日志、部署 |

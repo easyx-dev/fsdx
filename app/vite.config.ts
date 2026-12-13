@@ -47,6 +47,8 @@ const config = defineConfig({
 						"openai",
 						"opentype.js",
 						"node:crypto",
+						// 缓存的落盘驱动只有服务端用（Node fs + chokidar），客户端误引即构建失败
+						"unstorage/drivers/fs",
 						// 服务端专属目录（逐条列举，因为服务端与共享物同在 src/ 根）：
 						// 共享物（#/utils、#/constants、#/types、#/permissions、#/i18n 等）不在其中，视图层可正常引用
 						"#/services/**",

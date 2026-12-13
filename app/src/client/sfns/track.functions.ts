@@ -55,7 +55,8 @@ export const trackEventSFn = createServerFn({ method: "POST" })
 			getCookie(COOKIE_NAMES.CLIENT_TOKEN),
 		);
 
-		trackEvent({
+		// 入队即返回：埋点不得拖慢上报接口
+		void trackEvent({
 			...data,
 			userId: sessionUser?.id,
 			properties: { ...data.properties, ...serverProps } as JsonProperties,

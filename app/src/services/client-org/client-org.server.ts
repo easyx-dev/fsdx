@@ -5,10 +5,12 @@ import { and, eq, isNull, ne } from "drizzle-orm";
 import type { z } from "zod";
 import { db } from "#/db/index";
 import { clientDept, clientOrg } from "#/db/schema";
+import { clearNamespace } from "#/shared-services/cache";
 import { notDeleted } from "#/shared-services/query/query-utils.server";
 import {
 	type CachedClientOrg,
 	CLIENT_ORG_ALL_KEY,
+	CLIENT_ORG_CACHE_TTL,
 	clientOrgCache,
 } from "./client-org.cache";
 import type {
@@ -16,8 +18,14 @@ import type {
 	clientOrgUpdateSchema,
 } from "./client-org.schemas";
 
-/** 组织记录（服务层对外形态，不含 deletedAt） */
-export type ClientOrgRecord = CachedClientOrg;
+/** 组织记录（服务层对外形态，不含 deletedAt；时间列为 Date） */
+export type ClientOrgRecord = Omit<
+	CachedClientOrg,
+	"createdAt" | "updatedAt"
+> & {
+	createdAt: Date;
+	updatedAt: Date;
+};
 
 /** 新建组织入参（schema 单一来源） */
 export type CreateClientOrgInput = z.infer<typeof clientOrgCreateSchema>;
@@ -42,8 +50,17 @@ const clientOrgSafeCols = {
 };
 
 /** 失效组织缓存（组织任何写操作后调用） */
-export function clearClientOrgCache(): void {
-	clientOrgCache.clear();
+export async function clearClientOrgCache(): Promise<void> {
+	await clearNamespace(clientOrgCache);
+}
+
+/** 缓存读取形态 → 对外形态：时间列由 ISO 字符串还原 */
+function toClientOrgRecord(row: CachedClientOrg): ClientOrgRecord {
+	return {
+		...row,
+		createdAt: new Date(row.createdAt),
+		updatedAt: new Date(row.updatedAt),
+	};
 }
 
 /**
@@ -51,16 +68,24 @@ export function clearClientOrgCache(): void {
  * 组织数量少且列表/树/下拉都依赖，故全量缓存而非分页查询
  */
 export async function getAllClientOrgs(): Promise<ClientOrgRecord[]> {
-	const cached = clientOrgCache.get(CLIENT_ORG_ALL_KEY);
-	if (cached) return cached;
+	const cached = await clientOrgCache.getItem(CLIENT_ORG_ALL_KEY);
+	if (cached) return cached.map(toClientOrgRecord);
 
 	const rows = await db
 		.select(clientOrgSafeCols)
 		.from(clientOrg)
 		.where(notDeleted(clientOrg.deletedAt))
 		.orderBy(clientOrg.sortOrder, clientOrg.name);
-	clientOrgCache.set(CLIENT_ORG_ALL_KEY, rows);
-	return rows;
+	// 缓存值经 JSON 往返，时间列必须先序列化为 ISO 字符串
+	const cachedRows: CachedClientOrg[] = rows.map((row) => ({
+		...row,
+		createdAt: row.createdAt.toISOString(),
+		updatedAt: row.updatedAt.toISOString(),
+	}));
+	await clientOrgCache.setItem(CLIENT_ORG_ALL_KEY, cachedRows, {
+		ttl: CLIENT_ORG_CACHE_TTL,
+	});
+	return cachedRows.map(toClientOrgRecord);
 }
 
 /** 按 id 取组织摘要（供部门模块解析组织名，数据来自全量缓存） */
@@ -137,7 +162,7 @@ export async function createClientOrg(input: CreateClientOrgInput) {
 			sortOrder: input.sortOrder ?? 0,
 		})
 		.returning(clientOrgSafeCols);
-	clearClientOrgCache();
+	await clearClientOrgCache();
 	return record;
 }
 
@@ -161,7 +186,7 @@ export async function updateClientOrg(id: string, input: UpdateClientOrgInput) {
 		})
 		.where(and(eq(clientOrg.id, id), isNull(clientOrg.deletedAt)))
 		.returning(clientOrgSafeCols);
-	clearClientOrgCache();
+	await clearClientOrgCache();
 	return record;
 }
 
@@ -185,7 +210,7 @@ export async function deleteClientOrg(id: string): Promise<boolean> {
 		.update(clientOrg)
 		.set({ deletedAt: new Date() })
 		.where(eq(clientOrg.id, id));
-	clearClientOrgCache();
+	await clearClientOrgCache();
 	return true;
 }
 
@@ -204,5 +229,5 @@ export async function reorderClientOrgs(orderedIds: string[]): Promise<void> {
 				.where(eq(clientOrg.id, id));
 		}
 	});
-	clearClientOrgCache();
+	await clearClientOrgCache();
 }

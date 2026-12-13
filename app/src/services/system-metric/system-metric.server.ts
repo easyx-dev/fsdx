@@ -139,7 +139,7 @@ export async function sampleSystemMetric(): Promise<void> {
 
 	sampleBaseline = { cpu, at: now, requests };
 	await appendSample(sample);
-	latestSampleCache.set(SINGLE_KEY, sample);
+	await latestSampleCache.setItem(SINGLE_KEY, sample);
 }
 
 /**
@@ -179,7 +179,7 @@ export async function getSystemOverview(): Promise<SystemOverview> {
 		httpRequestsTotal: totals.http,
 		sfRequestsTotal: totals.sf,
 		sfErrorsTotal: totals.sfErrors,
-		lastSample: latestSampleCache.get(SINGLE_KEY) ?? null,
+		lastSample: (await latestSampleCache.getItem(SINGLE_KEY)) ?? null,
 	};
 }
 

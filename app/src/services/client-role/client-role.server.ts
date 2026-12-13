@@ -1,10 +1,13 @@
 /**
  * 客户端角色管理：CRUD 操作
  */
-import { and, eq, ilike, isNull, or } from "drizzle-orm";
+import { and, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { db } from "#/db/index";
-import { clientRole } from "#/db/schema";
+import { clientRole, clientUser } from "#/db/schema";
+import { clearClientUserCache } from "#/services/client-auth/client-auth.server";
+import { assertClientDeptsExist } from "#/services/client-dept/client-dept.server";
+import { logger } from "#/shared-services/logger";
 import {
 	buildSortClause,
 	executePaginatedQuery,
@@ -30,6 +33,24 @@ export type UpdateClientRoleInput = Omit<
 
 /** 角色列表查询参数（分页、关键词、排序） */
 export type ClientRoleListParams = z.infer<typeof clientRoleListSchema>;
+
+/**
+ * 角色变更钩子：表单数据范围与权限行依赖角色配置，由宿主（bootstrap）注入，
+ * 本模块不反向依赖表单引擎。
+ */
+export interface ClientRoleHooks {
+	/** 角色默认数据范围变更后：已缓存的数据范围条件失效 */
+	onRoleDataScopeChanged?: () => void;
+	/** 角色删除后：清理该角色在表单侧遗留的权限行 */
+	onRoleDeleted?: (roleId: string) => Promise<void> | void;
+}
+
+let hooks: ClientRoleHooks = {};
+
+/** 注入宿主能力（幂等覆盖，不累积） */
+export function setClientRoleHooks(next: ClientRoleHooks): void {
+	hooks = next;
+}
 
 /** 角色关键词搜索条件（名称 / 标识模糊匹配） */
 function keywordCondition(keyword?: string) {
@@ -105,12 +126,16 @@ async function getClientRole(id: string) {
 }
 
 export async function createClientRole(input: CreateClientRoleInput) {
+	if (input.dataScope?.scope === "custom_depts") {
+		await assertClientDeptsExist(input.dataScope.deptIds ?? []);
+	}
 	const [record] = await db
 		.insert(clientRole)
 		.values({
 			name: input.name,
 			slug: input.slug,
 			permissions: input.permissions,
+			dataScope: input.dataScope,
 			description: input.description ?? null,
 		})
 		.returning();
@@ -121,6 +146,9 @@ export async function updateClientRole(
 	id: string,
 	input: UpdateClientRoleInput,
 ) {
+	if (input.dataScope?.scope === "custom_depts") {
+		await assertClientDeptsExist(input.dataScope.deptIds ?? []);
+	}
 	const [record] = await db
 		.update(clientRole)
 		.set({
@@ -129,6 +157,9 @@ export async function updateClientRole(
 			...(input.permissions !== undefined && {
 				permissions: input.permissions,
 			}),
+			...(input.dataScope !== undefined && {
+				dataScope: input.dataScope,
+			}),
 			...(input.description !== undefined && {
 				description: input.description,
 			}),
@@ -136,16 +167,51 @@ export async function updateClientRole(
 		})
 		.where(and(eq(clientRole.id, id), isNull(clientRole.deletedAt)))
 		.returning();
+	// 角色默认范围变化后，已缓存的数据范围条件立即失效
+	if (record && input.dataScope !== undefined) hooks.onRoleDataScopeChanged?.();
 	return record;
 }
 
-/** 删除角色（软删除） */
+/**
+ * 删除角色（软删除）
+ *
+ * 一并摘除用户对该角色的引用并清掉其表单权限行：
+ * 残留 id 会随用户长期携带，而权限配置若不清则永远没有回收时机。
+ */
 export async function deleteClientRole(id: string): Promise<boolean> {
 	const existing = await getClientRole(id);
 	if (!existing) return false;
-	await db
-		.update(clientRole)
-		.set({ deletedAt: new Date() })
-		.where(eq(clientRole.id, id));
+
+	let holderIds: string[] = [];
+	await db.transaction(async (tx) => {
+		const holders = await tx
+			.select({ id: clientUser.id, clientRoleIds: clientUser.clientRoleIds })
+			.from(clientUser)
+			.where(
+				sql`${clientUser.clientRoleIds} @> ${JSON.stringify([id])}::jsonb`,
+			);
+		holderIds = holders.map((holder) => holder.id);
+
+		await tx
+			.update(clientRole)
+			.set({ deletedAt: new Date() })
+			.where(eq(clientRole.id, id));
+		for (const holder of holders) {
+			await tx
+				.update(clientUser)
+				.set({
+					clientRoleIds: holder.clientRoleIds.filter((roleId) => roleId !== id),
+					updatedAt: new Date(),
+				})
+				.where(eq(clientUser.id, holder.id));
+		}
+	});
+
+	for (const userId of holderIds) await clearClientUserCache(userId);
+	await hooks.onRoleDeleted?.(id);
+	logger.info(
+		{ roleId: id, detachedUsers: holderIds.length },
+		"删除客户端角色：已摘除用户引用并清理表单权限残留",
+	);
 	return true;
 }

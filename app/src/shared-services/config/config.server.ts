@@ -1,5 +1,5 @@
 /**
- * 系统配置管理：CRUD + 导入导出 + 内存缓存（领域实体唯一归属）
+ * 系统配置管理：CRUD + 导入导出 + 缓存（领域实体唯一归属）
  */
 
 import { and, asc, eq, isNull } from "drizzle-orm";
@@ -7,7 +7,9 @@ import type { z } from "zod";
 import { db } from "#/db/index";
 import { contentTranslation, systemConfig } from "#/db/schema";
 import { DEFAULT_LOCALE, type Locale } from "#/i18n/i18n.types";
+import { clearNamespace } from "#/shared-services/cache";
 import {
+	CONFIG_ALL_KEY,
 	configCache,
 	configTranslationCache,
 } from "#/shared-services/config/config.cache";
@@ -30,7 +32,7 @@ export async function loadConfigCache(): Promise<void> {
 		})
 		.from(systemConfig)
 		.where(isNull(systemConfig.deletedAt));
-	configCache.set("all", configs);
+	await configCache.setItem(CONFIG_ALL_KEY, configs);
 	logger.info({ count: configs.length }, "系统配置缓存加载完成");
 }
 
@@ -47,10 +49,10 @@ function readConfigValue(
  * 缓存未就绪时回源加载；敏感项在此解密，读取失败按空串返回
  */
 export async function getConfig(key: string): Promise<string> {
-	let list = configCache.get("all");
+	let list = await configCache.getItem(CONFIG_ALL_KEY);
 	if (!list) {
 		await loadConfigCache();
-		list = configCache.get("all") ?? [];
+		list = (await configCache.getItem(CONFIG_ALL_KEY)) ?? [];
 	}
 	return readConfigValue(list.find((c) => c.key === key));
 }
@@ -270,10 +272,10 @@ export async function getVisibleConfigRows(): Promise<
 		value: string;
 	}[]
 > {
-	let list = configCache.get("all");
+	let list = await configCache.getItem(CONFIG_ALL_KEY);
 	if (!list) {
 		await loadConfigCache();
-		list = configCache.get("all") ?? [];
+		list = (await configCache.getItem(CONFIG_ALL_KEY)) ?? [];
 	}
 	// 敏感配置永不外发客户端
 	return list.filter((c) => c.clientVisible && !c.isSecret);
@@ -285,7 +287,9 @@ export async function getConfigTranslations(
 ): Promise<Record<string, string>> {
 	if (locale === DEFAULT_LOCALE) return {};
 
-	const cached = configTranslationCache.get(locale);
+	// 值为记录类型，显式给出泛型：unstorage 会把记录类型的键当成条目名
+	const cached =
+		await configTranslationCache.getItem<Record<string, string>>(locale);
 	if (cached) return cached;
 
 	const translations = await db
@@ -301,7 +305,7 @@ export async function getConfigTranslations(
 	const result: Record<string, string> = {};
 	for (const t of translations) result[t.entityId] = t.value;
 
-	configTranslationCache.set(locale, result);
+	await configTranslationCache.setItem(locale, result);
 	logger.info({ locale, count: translations.length }, "系统配置翻译缓存已加载");
 	return result;
 }
@@ -311,13 +315,11 @@ export async function refreshConfigTranslationCache(
 	locale?: Locale,
 ): Promise<void> {
 	if (locale) {
-		configTranslationCache.delete(locale);
+		await configTranslationCache.removeItem(locale);
 		await getConfigTranslations(locale);
 		logger.info({ locale }, "系统配置翻译缓存已刷新");
 	} else {
-		for (const key of configTranslationCache.keys()) {
-			configTranslationCache.delete(key);
-		}
+		await clearNamespace(configTranslationCache);
 		logger.info("全部系统配置翻译缓存已清理");
 	}
 }

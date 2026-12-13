@@ -5,6 +5,7 @@
 import { DEFAULT_TASK_TIME_ZONE } from "@fsdx/lib/date-format";
 import dayjs from "dayjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { clearNamespace } from "#/shared-services/cache";
 
 const {
 	mockGetClientUserTotal,
@@ -35,17 +36,19 @@ vi.mock("#/services/system-metric/system-metric.server", () => ({
 	getStorageUsage: mockGetStorageUsage,
 	getSystemMetricHistory: mockGetSystemMetricHistory,
 }));
-vi.mock("#/shared-services/operation-log/operation-log.analytics", () => ({
-	HIGH_RISK_ACTIONS: ["delete", "reset_pwd", "change_status", "set_published"],
-	getOperationLogAnalytics: mockGetOperationLogAnalytics,
-	getOperationActionCounts: mockGetOperationActionCounts,
-}));
 
 import {
 	dashboardResourceTrendCache,
 	dashboardRiskOpsCache,
 	dashboardTrafficCache,
 } from "#/services/dashboard/dashboard.cache";
+
+vi.mock("#/shared-services/operation-log/operation-log.analytics", () => ({
+	HIGH_RISK_ACTIONS: ["delete", "reset_pwd", "change_status", "set_published"],
+	getOperationLogAnalytics: mockGetOperationLogAnalytics,
+	getOperationActionCounts: mockGetOperationActionCounts,
+}));
+
 import {
 	getDashboardOverview,
 	resolveDashboardWindow,
@@ -116,11 +119,11 @@ describe("resolveDashboardWindow", () => {
 });
 
 describe("getDashboardOverview", () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
-		dashboardTrafficCache.clear();
-		dashboardResourceTrendCache.clear();
-		dashboardRiskOpsCache.clear();
+		await clearNamespace(dashboardTrafficCache);
+		await clearNamespace(dashboardResourceTrendCache);
+		await clearNamespace(dashboardRiskOpsCache);
 		mockGetClientUserTotal.mockResolvedValue(CLIENT_USER_TOTAL);
 		mockGetTrackAnalytics.mockResolvedValue(trackResult());
 		mockGetSystemOverview.mockResolvedValue({});

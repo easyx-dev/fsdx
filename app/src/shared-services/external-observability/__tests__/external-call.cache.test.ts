@@ -34,9 +34,9 @@ import {
 	invalidateExternalTargetPolicy,
 } from "#/shared-services/external-observability/external-call.cache";
 
-beforeEach(() => {
+beforeEach(async () => {
 	vi.clearAllMocks();
-	invalidateExternalTargetPolicy();
+	await invalidateExternalTargetPolicy();
 	mockSelectRows.mockResolvedValue([]);
 });
 
@@ -46,7 +46,8 @@ describe("getExternalTargetPolicy", () => {
 		const second = await getExternalTargetPolicy("unknown.system");
 
 		expect(first).toMatchObject({ code: "unknown.system", registered: false });
-		expect(second).toBe(first);
+		// 缓存值经 JSON 往返，命中读到的是等值新对象
+		expect(second).toEqual(first);
 		// 第二次命中缓存，不再查库
 		expect(mockDb.select).toHaveBeenCalledTimes(1);
 	});

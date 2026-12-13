@@ -1,6 +1,6 @@
 # @fsdx/lib
 
-纯可复用逻辑库，无 React 依赖、零全局态、不读 env/db、不做日志耦合。`src/` 下每个 subpath 对应一个模块子文件夹（含 `index.ts` 入口与内部文件，如 `ms/`、`cache/`、`semaphore/`），是 ui-ssr / ui-spa / app / shared-services 四者的公共底座。
+纯可复用逻辑库，无 React 依赖、零全局态、不读 env/db、不做日志耦合。`src/` 下每个 subpath 对应一个模块子文件夹（含 `index.ts` 入口与内部文件，如 `ms/`、`semaphore/`），是 ui-ssr / ui-spa / app / shared-services 四者的公共底座。
 
 ## 定位与边界
 
@@ -10,7 +10,7 @@
 | 全局单例 | 零全局单例：禁止创建模块级或 globalThis 单例 |
 | 环境/DB 读取 | 禁止读取 `process.env` / DB |
 | 日志耦合 | **禁止** import 任何 logger / 日志单例；错误向上抛出（throw/reject），警告用 `console` 直接输出或经可选 `onEvent` 钩子推事件（供宿主接管，如 `batch-writer`） |
-| 客户端引用安全 | `src/utils/`、`cache/` 为同构纯逻辑，客户端可安全引用 |
+| 客户端引用安全 | `src/utils/` 为同构纯逻辑，客户端可安全引用 |
 | 服务端保护 | `infra/` 仅服务端；客户端组件禁止引用 `infra/` 对应模块，宿主 `vite.config.ts` 的 import-protection 会把服务端专属依赖（清单见其 `importProtection.client.specifiers`）拒于客户端 bundle 之外 |
 | 反向依赖 | lib 内不得出现 `#/services`、`#/shared-services`、`#/db`、`#/client/routes` 反向引用 |
 
@@ -32,12 +32,6 @@
 | `@fsdx/lib/date-format` | `src/date-format/index.ts` | `DEFAULT_TASK_TIME_ZONE`（`Asia/Shanghai`，业务统一时区）、`DATE_ONLY_REGEX`、`toDateString(date)`、`parseDateOnly(dateStr)`、`toDayRange(dateStr)`（按业务时区解析天边界，不依赖服务器时区） |
 | `@fsdx/lib/format-bytes` | `src/format-bytes/index.ts` | `formatBytes(bytes, precision?)` 字节数 → `B / KB / MB / GB / TB` 可读字符串（B 级不带小数，非正数与非法数值返回 `0 B`） |
 
-### cache/
-
-| subpath | 源文件 | 关键导出 |
-|---------|--------|----------|
-| `@fsdx/lib/cache` | `src/cache/index.ts` | `MemoryCache<T>` 泛型内存缓存：`get` / `set(key, value, ttl?)` / `delete` / `has` / `clear` / `keys` / `size`，`defaultTTL` 与 `name` 可配置，`ttl=0` 永不过期，`get()` 自动清理过期项 |
-
 ### infra/（仅服务端，通用非单例）
 
 | subpath | 源文件 | 关键导出 | 说明 |
@@ -55,11 +49,11 @@
 
 ## 测试
 
-`pnpm --filter @fsdx/lib test`。各模块测试就近放置在 `__tests__/` 子目录，覆盖 utils / cache / infra 全部导出。
+`pnpm --filter @fsdx/lib test`。各模块测试就近放置在 `__tests__/` 子目录，覆盖 utils 与 infra 全部导出。
 
 ## 相关文档
 
 - 应用层架构与目录职责：[docs/architecture-overview.md](../../docs/architecture-overview.md)
-- 缓存体系（实例归属与懒加载约定）：[docs/cache-system.md](../../docs/cache-system.md)
+- 缓存体系（unstorage 命名空间与驱动）：[docs/cache-system.md](../../docs/cache-system.md)
 - 数据库 Schema（业务层，位于 app）：[docs/database-design.md](../../docs/database-design.md)
 - 组件库：[@fsdx/ui-ssr](../ui-ssr/README.md)（shadcn）、[@fsdx/ui-spa](../ui-spa/README.md)（antd）

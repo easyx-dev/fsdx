@@ -3,6 +3,12 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { clearNamespace } from "#/shared-services/cache";
+
+const { mockOnDeptRemoved, mockOnDeptTreeChanged } = vi.hoisted(() => ({
+	mockOnDeptRemoved: vi.fn().mockResolvedValue({ roleRules: 0, overrides: 0 }),
+	mockOnDeptTreeChanged: vi.fn(),
+}));
 
 const { mockDb, mockRows, mockTx } = vi.hoisted(() => {
 	const rows = vi.fn().mockResolvedValue([]);
@@ -48,6 +54,7 @@ vi.mock("#/db", () => ({ db: mockDb }));
 import { clientDeptCache } from "#/services/client-dept/client-dept.cache";
 import {
 	assertClientDeptExists,
+	assertClientDeptsExist,
 	clearClientDeptCache,
 	countMembers,
 	createClientDept,
@@ -58,9 +65,15 @@ import {
 	getClientOrgTree,
 	moveClientDept,
 	resolveDeptOrg,
+	setClientDeptHooks,
 	updateClientDept,
 } from "#/services/client-dept/client-dept.server";
 import { clientOrgCache } from "#/services/client-org/client-org.cache";
+
+setClientDeptHooks({
+	onDeptRemoved: mockOnDeptRemoved,
+	onDeptTreeChanged: mockOnDeptTreeChanged,
+});
 
 /** 部门行构造器 */
 function dept(partial: {
@@ -115,10 +128,10 @@ function stubDeptInsert() {
 	);
 }
 
-beforeEach(() => {
+beforeEach(async () => {
 	vi.clearAllMocks();
-	clientDeptCache.clear();
-	clientOrgCache.clear();
+	await clearNamespace(clientDeptCache);
+	await clearNamespace(clientOrgCache);
 	insertedValues = undefined;
 	mockRows.mockReset().mockResolvedValue([]);
 });
@@ -254,7 +267,10 @@ describe("countMembers", () => {
 
 describe("getClientOrgTree", () => {
 	it("按组织分组挂载部门树并带成员数与全路径", async () => {
+		// 并发选取顺序：countMembers 两次（无缓存读）→ 组织 → 部门
 		mockRows
+			.mockResolvedValueOnce([{ deptId: "b", total: 2 }])
+			.mockResolvedValueOnce([{ orgId: "o-1", total: 5 }])
 			.mockResolvedValueOnce([org("o-1")])
 			.mockResolvedValueOnce([
 				dept({ id: "a", name: "研发部", path: "/a/", sortOrder: 1 }),
@@ -265,9 +281,7 @@ describe("getClientOrgTree", () => {
 					path: "/a/b/",
 					sortOrder: 1,
 				}),
-			])
-			.mockResolvedValueOnce([{ deptId: "b", total: 2 }])
-			.mockResolvedValueOnce([{ orgId: "o-1", total: 5 }]);
+			]);
 
 		const tree = await getClientOrgTree();
 
@@ -466,6 +480,22 @@ describe("moveClientDept", () => {
 		expect(mockDb.transaction).toHaveBeenCalledTimes(1);
 	});
 
+	it("移动成功后失效数据范围缓存（子树变化）", async () => {
+		mockRows.mockResolvedValue([
+			dept({ id: "p", path: "/p/" }),
+			dept({ id: "a", parentId: "p", path: "/p/a/" }),
+			dept({ id: "b", parentId: "p", path: "/p/b/" }),
+		]);
+
+		await moveClientDept({
+			id: "a",
+			parentId: "b",
+			siblingOrderIds: ["a"],
+		});
+
+		expect(mockOnDeptTreeChanged).toHaveBeenCalled();
+	});
+
 	it("跨组织移动时拒绝", async () => {
 		mockRows.mockResolvedValue([
 			dept({ id: "a", orgId: "o-1", path: "/a/" }),
@@ -571,12 +601,32 @@ describe("deleteClientDept", () => {
 		);
 	});
 
-	it("无子部门无成员时软删除成功", async () => {
+	it("无子部门无成员时软删除成功，并清理数据权限中的部门引用", async () => {
 		mockRows.mockResolvedValue([dept({ id: "a", path: "/a/" })]);
 		mockDb.$count.mockResolvedValue(0);
 
 		expect(await deleteClientDept("a")).toBe(true);
 		expect(mockDb.update).toHaveBeenCalled();
+		expect(mockOnDeptRemoved).toHaveBeenCalledWith("a");
+	});
+});
+
+describe("assertClientDeptsExist", () => {
+	beforeEach(async () => {
+		await clearClientDeptCache();
+		mockRows.mockResolvedValue([]);
+	});
+
+	it("空集合直接通过（调用方按 fail-closed 自行处理）", async () => {
+		await expect(assertClientDeptsExist([])).resolves.toBeUndefined();
+	});
+
+	it("集合中有缺失部门即拒绝", async () => {
+		mockRows.mockResolvedValue([dept({ id: "a" })]);
+
+		await expect(assertClientDeptsExist(["a", "b"])).rejects.toThrow(
+			"存在无效或已删除的部门",
+		);
 	});
 });
 
@@ -585,7 +635,7 @@ describe("clearClientDeptCache", () => {
 		mockRows.mockResolvedValue([dept({ id: "d-1" })]);
 		await getClientDeptRows();
 
-		clearClientDeptCache();
+		await clearClientDeptCache();
 		mockRows.mockResolvedValue([dept({ id: "d-2" })]);
 		const result = await getClientDeptRows();
 

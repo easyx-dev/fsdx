@@ -66,13 +66,13 @@ import {
 	verifyImageCaptcha,
 } from "#/services/captcha/captcha.server";
 
-beforeEach(() => {
+beforeEach(async () => {
 	// 限流计数跨用例残留会让后面的 verify 用例提前进锁定态
-	clearRateLimits();
+	await clearRateLimits();
 });
 
 describe("sendCaptcha（邮箱）", () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
 		mockGetConfig.mockResolvedValue("测试站点");
 	});
@@ -155,7 +155,7 @@ describe("sendCaptcha（邮箱）", () => {
 });
 
 describe("sendCaptcha（短信路径）", () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
 	});
 

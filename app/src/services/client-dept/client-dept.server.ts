@@ -9,10 +9,13 @@ import {
 	assertClientOrgExists,
 	getAllClientOrgs,
 } from "#/services/client-org/client-org.server";
+import { clearNamespace } from "#/shared-services/cache";
+import { logger } from "#/shared-services/logger";
 import { notDeleted } from "#/shared-services/query/query-utils.server";
 import {
 	type CachedClientDept,
 	CLIENT_DEPT_ALL_KEY,
+	CLIENT_DEPT_CACHE_TTL,
 	clientDeptCache,
 } from "./client-dept.cache";
 import type {
@@ -29,8 +32,14 @@ import {
 	isPathWithin,
 } from "./client-dept.tree";
 
-/** 部门记录（服务层对外形态，不含 deletedAt） */
-export type ClientDeptRecord = CachedClientDept;
+/** 部门记录（服务层对外形态，不含 deletedAt；时间列为 Date） */
+export type ClientDeptRecord = Omit<
+	CachedClientDept,
+	"createdAt" | "updatedAt"
+> & {
+	createdAt: Date;
+	updatedAt: Date;
+};
 
 /** 新建部门入参（schema 单一来源） */
 export type CreateClientDeptInput = z.infer<typeof clientDeptCreateSchema>;
@@ -76,6 +85,26 @@ export interface ClientOrgTreeNode {
 /** path 列长度上限（varchar(500)），超限即层级过深 */
 const MAX_PATH_LENGTH = 500;
 
+/**
+ * 部门变更钩子：表单数据权限依赖部门树与归属，由宿主（bootstrap）注入，
+ * 本模块不反向依赖表单引擎——删除/换父/新增后需要的外部失效与引用清理都在这里外抛。
+ */
+export interface ClientDeptHooks {
+	/** 部门树变化（新增 / 换父）后：数据权限的可用部门集合失效 */
+	onDeptTreeChanged?: () => void;
+	/** 部门删除后：清理外部配置中的部门引用，返回清理计数供审计日志使用 */
+	onDeptRemoved?: (
+		deptId: string,
+	) => Promise<{ roleRules: number; overrides: number } | undefined>;
+}
+
+let hooks: ClientDeptHooks = {};
+
+/** 注入宿主能力（幂等覆盖，不累积） */
+export function setClientDeptHooks(next: ClientDeptHooks): void {
+	hooks = next;
+}
+
 const clientDeptSafeCols = {
 	id: clientDept.id,
 	orgId: clientDept.orgId,
@@ -91,8 +120,8 @@ const clientDeptSafeCols = {
 };
 
 /** 失效部门缓存（部门任何写操作后调用） */
-export function clearClientDeptCache(): void {
-	clientDeptCache.clear();
+export async function clearClientDeptCache(): Promise<void> {
+	await clearNamespace(clientDeptCache);
 }
 
 /** 路径超长即拒绝，避免写库时才报 varchar 溢出 */
@@ -101,21 +130,38 @@ function assertPathFitsInColumn(path: string): void {
 		throw new Error("部门层级过深，超出可支持的最大层级");
 }
 
+/** 缓存读取形态 → 对外形态：时间列由 ISO 字符串还原 */
+function toClientDeptRecord(row: CachedClientDept): ClientDeptRecord {
+	return {
+		...row,
+		createdAt: new Date(row.createdAt),
+		updatedAt: new Date(row.updatedAt),
+	};
+}
+
 /**
  * 全部未删部门（懒加载：cache miss → 查库 → 写缓存）
  * 部门数量少且树 / 选择器 / 名称解析都依赖，故全量缓存而非按组织分页
  */
 export async function getClientDeptRows(): Promise<ClientDeptRecord[]> {
-	const cached = clientDeptCache.get(CLIENT_DEPT_ALL_KEY);
-	if (cached) return cached;
+	const cached = await clientDeptCache.getItem(CLIENT_DEPT_ALL_KEY);
+	if (cached) return cached.map(toClientDeptRecord);
 
 	const rows = await db
 		.select(clientDeptSafeCols)
 		.from(clientDept)
 		.where(notDeleted(clientDept.deletedAt))
 		.orderBy(clientDept.orgId, clientDept.sortOrder, clientDept.code);
-	clientDeptCache.set(CLIENT_DEPT_ALL_KEY, rows);
-	return rows;
+	// 缓存值经 JSON 往返，时间列必须先序列化为 ISO 字符串
+	const cachedRows: CachedClientDept[] = rows.map((row) => ({
+		...row,
+		createdAt: row.createdAt.toISOString(),
+		updatedAt: row.updatedAt.toISOString(),
+	}));
+	await clientDeptCache.setItem(CLIENT_DEPT_ALL_KEY, cachedRows, {
+		ttl: CLIENT_DEPT_CACHE_TTL,
+	});
+	return cachedRows.map(toClientDeptRecord);
 }
 
 /** 按 id 取部门摘要（供用户模块解析部门名与所属组织） */
@@ -134,6 +180,19 @@ export async function assertClientDeptExists(
 	const record = (await getClientDeptRows()).find((row) => row.id === deptId);
 	if (!record) throw new Error("部门不存在或已删除");
 	return record;
+}
+
+/**
+ * 校验部门集合均存在（不要求同组织）：角色数据范围 / 表单数据权限引用部门时使用
+ * 空集合视为合法——调用方按 fail-closed 自行处理「无可用部门」
+ */
+export async function assertClientDeptsExist(
+	deptIds: readonly string[],
+): Promise<void> {
+	const unique = [...new Set(deptIds)];
+	if (unique.length === 0) return;
+	const rows = await getClientDeptBriefs(unique);
+	if (rows.length !== unique.length) throw new Error("存在无效或已删除的部门");
 }
 
 /**
@@ -335,7 +394,9 @@ export async function createClientDept(
 			description: input.description ?? null,
 		})
 		.returning(clientDeptSafeCols);
-	clearClientDeptCache();
+	await clearClientDeptCache();
+	// 新部门会改变其上级部门用户的 dept_and_children 子树集合
+	hooks.onDeptTreeChanged?.();
 	return record;
 }
 
@@ -373,7 +434,7 @@ export async function updateClientDept(
 		})
 		.where(and(eq(clientDept.id, id), isNull(clientDept.deletedAt)))
 		.returning(clientDeptSafeCols);
-	clearClientDeptCache();
+	await clearClientDeptCache();
 	return record;
 }
 
@@ -475,7 +536,9 @@ export async function moveClientDept(
 				.where(eq(clientDept.id, id));
 		}
 	});
-	clearClientDeptCache();
+	await clearClientDeptCache();
+	// 换父会改变部门子树，dept_and_children 范围的可用集合随之变化
+	hooks.onDeptTreeChanged?.();
 }
 
 /** 部门负责人须是存在的未删客户端用户（外键之外的语义校验，避免写库时抛裸外键错误） */
@@ -497,6 +560,9 @@ async function assertLeaderExists(
  * 有子部门或仍有成员归属时拒绝：子部门靠 parent_id 悬挂、成员靠关联表悬挂，
  * 两者都会让数据不可解释，故一律要求管理员先显式处理。
  * 注销用户会一并清理其归属行（见 deleteClientUser），故此处统计全部关联行即可。
+ *
+ * 删除后清理数据权限里指向本部门的引用：软删部门的重建会得到新 id，
+ * 不清则旧配置永久残留且静默失效。
  */
 export async function deleteClientDept(id: string): Promise<boolean> {
 	const rows = await getClientDeptRows();
@@ -512,10 +578,36 @@ export async function deleteClientDept(id: string): Promise<boolean> {
 	if (memberCount > 0)
 		throw new Error(`该部门下仍有 ${memberCount} 位成员，请先移出成员`);
 
+	// 先清引用再软删：清理失败时部门仍在（状态一致），且引用只可能被收窄
+	const cleaned = await hooks.onDeptRemoved?.(id);
 	await db
 		.update(clientDept)
 		.set({ deletedAt: new Date() })
 		.where(eq(clientDept.id, id));
-	clearClientDeptCache();
+	await clearClientDeptCache();
+
+	if (cleaned && (cleaned.roleRules > 0 || cleaned.overrides > 0)) {
+		logger.info(
+			{
+				deptId: id,
+				roleRules: cleaned.roleRules,
+				overrides: cleaned.overrides,
+			},
+			"删除部门：已清理数据权限中的部门引用",
+		);
+	}
 	return true;
+}
+
+/** 部门负责人（id + 用户名）：审批「部门负责人」规则使用 */
+export async function getClientDeptLeader(
+	deptId: string,
+): Promise<{ userId: string; name: string } | null> {
+	const record = (await getClientDeptRows()).find((row) => row.id === deptId);
+	if (!record?.leaderUserId) return null;
+	const names = await getLeaderNameMap([record.leaderUserId]);
+	return {
+		userId: record.leaderUserId,
+		name: names.get(record.leaderUserId) ?? "",
+	};
 }

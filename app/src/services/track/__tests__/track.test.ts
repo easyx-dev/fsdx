@@ -8,31 +8,18 @@ vi.mock("#/shared-services/logger", () => ({
 	logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
 
-const { mockTrackEventMetaCache, mockTrackPropertyMetaCache } = vi.hoisted(
-	() => {
-		const eventStore = new Map<string, boolean>();
-		const propertyStore = new Map<string, string>();
-		return {
-			mockTrackEventMetaCache: {
-				clear: vi.fn(() => eventStore.clear()),
-				set: vi.fn((k: string, v: boolean) => eventStore.set(k, v)),
-				get: vi.fn((k: string) => eventStore.get(k)),
-				has: vi.fn((k: string) => eventStore.has(k)),
-			},
-			mockTrackPropertyMetaCache: {
-				clear: vi.fn(() => propertyStore.clear()),
-				set: vi.fn((k: string, v: string) => propertyStore.set(k, v)),
-				get: vi.fn((k: string) => propertyStore.get(k)),
-				has: vi.fn((k: string) => propertyStore.has(k)),
-			},
-		};
-	},
-);
+vi.mock("#/services/track/track.cache", async () => {
+	const { createTestCache } = await import("#/test-utils/cache-mock");
+	return {
+		trackEventMetaCache: createTestCache(),
+		trackPropertyMetaCache: createTestCache(),
+	};
+});
 
-vi.mock("#/services/track/track.cache", () => ({
-	trackEventMetaCache: mockTrackEventMetaCache,
-	trackPropertyMetaCache: mockTrackPropertyMetaCache,
-}));
+import {
+	trackEventMetaCache,
+	trackPropertyMetaCache,
+} from "#/services/track/track.cache";
 
 const { mockDb } = vi.hoisted(() => {
 	const q = () => ({ findFirst: vi.fn(), findMany: vi.fn() });
@@ -134,7 +121,8 @@ const defaultSelectChain = () => ({
 
 beforeEach(async () => {
 	vi.clearAllMocks();
-	resetTrackMetaCacheForTest();
+	await resetTrackMetaCacheForTest();
+	await clearTrackRateLimit();
 	// 恢复 select 默认链，避免用例间 mock 实现残留
 	mockDb.select.mockImplementation(defaultSelectChain);
 	// 清空事件缓冲，避免测试间残留
@@ -157,8 +145,8 @@ describe("loadTrackMetaCache", () => {
 
 		await loadTrackMetaCache();
 
-		expect(mockTrackEventMetaCache.has("PageView")).toBe(true);
-		expect(mockTrackPropertyMetaCache.get("$ip")).toBe("string");
+		expect(await trackEventMetaCache.hasItem("PageView")).toBe(true);
+		expect(await trackPropertyMetaCache.getItem("$ip")).toBe("string");
 	});
 
 	it("缓存加载完成后重复调用不重复查库", async () => {
@@ -179,7 +167,7 @@ describe("trackEvent（缓存未就绪兜底）", () => {
 		const valuesMock = vi.fn((_data: unknown) => Promise.resolve());
 		mockDb.insert.mockReturnValue({ values: valuesMock } as any);
 
-		trackEvent({
+		await trackEvent({
 			time: Date.now(),
 			sessionId: "session-boot",
 			name: "UnknownEvent",
@@ -200,15 +188,15 @@ describe("trackEvent（缓存就绪校验链路）", () => {
 		});
 		await loadTrackMetaCache();
 		// 预置元数据缓存：注册事件与属性
-		mockTrackEventMetaCache.set("PageView", true);
-		mockTrackPropertyMetaCache.set("page_name", "string");
+		await trackEventMetaCache.setItem("PageView", true);
+		await trackPropertyMetaCache.setItem("page_name", "string");
 	});
 
 	it("合法事件进入缓冲并写入数据库", async () => {
 		const valuesMock = vi.fn((_data: unknown) => Promise.resolve());
 		mockDb.insert.mockReturnValue({ values: valuesMock } as any);
 
-		trackEvent({
+		await trackEvent({
 			time: Date.now(),
 			sessionId: "s",
 			name: "PageView",
@@ -232,7 +220,7 @@ describe("trackEvent（缓存就绪校验链路）", () => {
 	});
 
 	it("事件名未注册时丢弃，不写入缓冲", async () => {
-		trackEvent({
+		await trackEvent({
 			time: Date.now(),
 			sessionId: "s",
 			name: "Ghost",
@@ -243,7 +231,7 @@ describe("trackEvent（缓存就绪校验链路）", () => {
 	});
 
 	it("属性键未注册时丢弃事件", async () => {
-		trackEvent({
+		await trackEvent({
 			time: Date.now(),
 			sessionId: "s",
 			name: "PageView",
@@ -254,7 +242,7 @@ describe("trackEvent（缓存就绪校验链路）", () => {
 	});
 
 	it("系统属性键未注册时丢弃事件", async () => {
-		trackEvent({
+		await trackEvent({
 			time: Date.now(),
 			sessionId: "s",
 			name: "PageView",
@@ -265,7 +253,7 @@ describe("trackEvent（缓存就绪校验链路）", () => {
 	});
 
 	it("属性值类型与声明不符时丢弃事件", async () => {
-		trackEvent({
+		await trackEvent({
 			time: Date.now(),
 			sessionId: "s",
 			name: "PageView",
@@ -281,7 +269,7 @@ describe("trackEvent（缓存就绪校验链路）", () => {
 
 		// 连续上报 60 条合法事件
 		for (let i = 0; i < TRACK_LIMIT; i++) {
-			trackEvent({
+			await trackEvent({
 				time: Date.now(),
 				sessionId: "session-rate",
 				name: "PageView",
@@ -289,7 +277,7 @@ describe("trackEvent（缓存就绪校验链路）", () => {
 			});
 		}
 		// 第 61 条超限被丢弃
-		trackEvent({
+		await trackEvent({
 			time: Date.now(),
 			sessionId: "session-rate",
 			name: "PageView",
@@ -306,7 +294,7 @@ describe("trackEvent（缓存就绪校验链路）", () => {
 		mockDb.insert.mockReturnValue({ values: valuesMock } as any);
 
 		const futureTime = Date.now() + 10 * 365 * 24 * 3600 * 1000;
-		trackEvent({
+		await trackEvent({
 			time: futureTime,
 			sessionId: "s-time",
 			name: "PageView",
@@ -323,15 +311,15 @@ describe("trackEvent（缓存就绪校验链路）", () => {
 		mockDb.insert.mockReturnValue({ values: valuesMock } as any);
 
 		for (let i = 0; i < TRACK_LIMIT; i++) {
-			trackEvent({
+			await trackEvent({
 				time: Date.now(),
 				sessionId: "s-clear",
 				name: "PageView",
 				properties: {},
 			});
 		}
-		clearTrackRateLimit();
-		trackEvent({
+		await clearTrackRateLimit();
+		await trackEvent({
 			time: Date.now(),
 			sessionId: "s-clear",
 			name: "PageView",
@@ -349,8 +337,8 @@ describe("trackServerEvent（服务端可信入口）", () => {
 			from: vi.fn(() => Promise.resolve([])),
 		});
 		await loadTrackMetaCache();
-		mockTrackEventMetaCache.set("Register", true);
-		mockTrackPropertyMetaCache.set("form_name", "string");
+		await trackEventMetaCache.setItem("Register", true);
+		await trackPropertyMetaCache.setItem("form_name", "string");
 	});
 
 	it("跳过 per-session 频控：超过匿名上限仍写入缓冲", async () => {
@@ -358,7 +346,7 @@ describe("trackServerEvent（服务端可信入口）", () => {
 		mockDb.insert.mockReturnValue({ values: valuesMock } as any);
 
 		for (let i = 0; i < TRACK_LIMIT + 1; i++) {
-			trackServerEvent({
+			await trackServerEvent({
 				time: Date.now(),
 				userId: "u-1",
 				sessionId: "srv-u-1",
@@ -373,7 +361,7 @@ describe("trackServerEvent（服务端可信入口）", () => {
 	});
 
 	it("仍执行事件名校验：未注册事件丢弃", async () => {
-		trackServerEvent({
+		await trackServerEvent({
 			time: Date.now(),
 			sessionId: "srv-ghost",
 			name: "Ghost",

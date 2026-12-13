@@ -22,6 +22,7 @@ import {
 	HIGH_RISK_ACTIONS,
 } from "#/shared-services/operation-log/operation-log.analytics";
 import {
+	DASHBOARD_CACHE_TTL,
 	dashboardResourceTrendCache,
 	dashboardRiskOpsCache,
 	dashboardTrafficCache,
@@ -75,7 +76,7 @@ export function resolveDashboardWindow(range: DashboardRange): {
 async function getDashboardTraffic(
 	range: DashboardRange,
 ): Promise<DashboardTraffic> {
-	const cached = dashboardTrafficCache.get(range);
+	const cached = await dashboardTrafficCache.getItem(range);
 	if (cached) return cached;
 
 	const { startDate, endDate, granularity } = resolveDashboardWindow(range);
@@ -109,7 +110,9 @@ async function getDashboardTraffic(
 			ratio: pageViews > 0 ? page.count / pageViews : 0,
 		})),
 	};
-	dashboardTrafficCache.set(range, traffic);
+	await dashboardTrafficCache.setItem(range, traffic, {
+		ttl: DASHBOARD_CACHE_TTL,
+	});
 	return traffic;
 }
 
@@ -118,7 +121,7 @@ const RESOURCE_METRIC_SET = new Set<string>(DASHBOARD_RESOURCE_METRICS);
 
 /** 系统资源历史趋势：按范围映射后读取采样文件并裁掉不可选指标，缓存 1 分钟 */
 async function getDashboardResourceTrend(range: DashboardRange) {
-	const cached = dashboardResourceTrendCache.get(range);
+	const cached = await dashboardResourceTrendCache.getItem(range);
 	if (cached) return cached;
 
 	const history = await getSystemMetricHistory(
@@ -130,7 +133,9 @@ async function getDashboardResourceTrend(range: DashboardRange) {
 			RESOURCE_METRIC_SET.has(point.metric),
 		),
 	};
-	dashboardResourceTrendCache.set(range, trend);
+	await dashboardResourceTrendCache.setItem(range, trend, {
+		ttl: DASHBOARD_CACHE_TTL,
+	});
 	return trend;
 }
 
@@ -138,7 +143,7 @@ async function getDashboardResourceTrend(range: DashboardRange) {
 async function getDashboardRiskOps(
 	range: DashboardRange,
 ): Promise<DashboardRiskOps> {
-	const cached = dashboardRiskOpsCache.get(range);
+	const cached = await dashboardRiskOpsCache.getItem(range);
 	if (cached) return cached;
 
 	const { startDate, endDate, granularity } = resolveDashboardWindow(range);
@@ -156,7 +161,9 @@ async function getDashboardRiskOps(
 			ratio: totalOperations > 0 ? item.count / totalOperations : 0,
 		})),
 	};
-	dashboardRiskOpsCache.set(range, riskOps);
+	await dashboardRiskOpsCache.setItem(range, riskOps, {
+		ttl: DASHBOARD_CACHE_TTL,
+	});
 	return riskOps;
 }
 

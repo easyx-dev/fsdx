@@ -161,7 +161,7 @@ description: 全量代码审查命令：扫描全项目，按 10 维度审查并
 - `src/client/components/admin` ↔ `client` ↔ `providers` 不串层；纯逻辑下沉 `@fsdx/lib`；`#/*` 仅 app 内、跨包 `@fsdx/*`
 
 ### 状态
-- `useXxx` 统一；`MemoryCache<T>` 实例只在其所属模块直接操作（懒加载 miss→查库→写缓存→返回）；不重复造轮子
+- `useXxx` 统一；缓存命名空间实例只在其所属模块直接操作（懒加载 `null`→查库→写缓存→返回，TTL 用秒）；不重复造轮子
 
 ### 错误处理
 - 管理端 `message/modal/notification` 只经 `@fsdx/ui-spa/antd-static`；前台 `sonner toast`；SFn 错误经 `toClientError()` 归一化再抛；禁止吞错静默失败
@@ -200,4 +200,4 @@ description: 全量代码审查命令：扫描全项目，按 10 维度审查并
 
 - `.agents/skills/`：architecture / server-function / db-schema / permission / test-writing / cache / i18n / admin-crud
 - `.agents/checklists/`：`sfn-checklist` / `route-checklist` / `component-checklist`
-- AGENTS.md：路由、组件约定、错误处理与通知、安全、数据库、内存缓存约定、接口约定（Server Function）
+- AGENTS.md：路由、组件约定、错误处理与通知、安全、数据库、缓存（KV）约定、接口约定（Server Function）

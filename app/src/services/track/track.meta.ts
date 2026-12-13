@@ -8,6 +8,7 @@ import {
 	trackEventMetaCache,
 	trackPropertyMetaCache,
 } from "#/services/track/track.cache";
+import { clearNamespace } from "#/shared-services/cache";
 import type {
 	TrackEventMetaInput,
 	TrackEventMetaRecord,
@@ -31,15 +32,15 @@ async function ensureTrackMetaCache(): Promise<void> {
 			.from(trackPropertyMeta),
 	]);
 
-	trackEventMetaCache.clear();
-	trackPropertyMetaCache.clear();
+	await clearNamespace(trackEventMetaCache);
+	await clearNamespace(trackPropertyMetaCache);
 
-	for (const row of eventRows) {
-		trackEventMetaCache.set(row.name, true);
-	}
-	for (const row of propertyRows) {
-		trackPropertyMetaCache.set(row.key, row.dataType);
-	}
+	await trackEventMetaCache.setItems(
+		eventRows.map((row) => ({ key: row.name, value: true })),
+	);
+	await trackPropertyMetaCache.setItems(
+		propertyRows.map((row) => ({ key: row.key, value: row.dataType })),
+	);
 
 	trackMetaCacheLoaded = true;
 }
@@ -50,17 +51,24 @@ function invalidateTrackMetaCache(): void {
 }
 
 /** 元事件名是否已注册（缓存未就绪时返回 false，由调用方先经 loadTrackMetaCache 兜底） */
-export function isTrackEventNameRegistered(name: string): boolean {
-	return trackEventMetaCache.has(name);
+export async function isTrackEventNameRegistered(
+	name: string,
+): Promise<boolean> {
+	return trackEventMetaCache.hasItem(name);
 }
 
-export function isTrackPropertyKeyRegistered(key: string): boolean {
-	return trackPropertyMetaCache.has(key);
+/** 元属性键是否已注册 */
+export async function isTrackPropertyKeyRegistered(
+	key: string,
+): Promise<boolean> {
+	return trackPropertyMetaCache.hasItem(key);
 }
 
 /** 读取元属性的数据类型；未注册返回 undefined */
-export function getTrackPropertyDataType(key: string): string | undefined {
-	return trackPropertyMetaCache.get(key);
+export async function getTrackPropertyDataType(
+	key: string,
+): Promise<string | undefined> {
+	return (await trackPropertyMetaCache.getItem(key)) ?? undefined;
 }
 
 /** 元数据缓存是否已加载（供 trackEvent 启动阶段兜底判断） */
@@ -69,10 +77,10 @@ export function isTrackMetaCacheLoaded(): boolean {
 }
 
 /** 测试专用：重置元数据缓存加载状态与内容，隔离用例间缓存状态 */
-export function resetTrackMetaCacheForTest(): void {
+export async function resetTrackMetaCacheForTest(): Promise<void> {
 	trackMetaCacheLoaded = false;
-	trackEventMetaCache.clear();
-	trackPropertyMetaCache.clear();
+	await clearNamespace(trackEventMetaCache);
+	await clearNamespace(trackPropertyMetaCache);
 }
 
 /** 导出缓存加载函数供启动流程预加载 */

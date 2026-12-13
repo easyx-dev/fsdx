@@ -36,27 +36,24 @@ const { mockDb, mockRows, mockSelectChain } = vi.hoisted(() => {
 });
 vi.mock("#/db", () => ({ db: mockDb }));
 
-// 通过 vi.hoisted 持有 mock 对象引用，避免在测试中直接 import 缓存实例
-const { mockCacheMethods } = vi.hoisted(() => {
-	const cacheStore = new Map();
+vi.mock("#/services/client-auth/client-user.cache", async () => {
+	const { createTestCache } = await import("#/test-utils/cache-mock");
 	return {
-		mockCacheMethods: {
-			get: vi.fn((key: string) => cacheStore.get(key)),
-			set: vi.fn((key: string, value: unknown) => cacheStore.set(key, value)),
-			clear: vi.fn(() => cacheStore.clear()),
-		},
+		CLIENT_USER_CACHE_TTL: 300,
+		clientUserCache: createTestCache(),
 	};
 });
-vi.mock("#/services/client-auth/client-user.cache", () => ({
-	clientUserCache: mockCacheMethods,
-}));
 
 import { getCurrentClient } from "#/services/client-auth/client-auth.server";
+import { clientUserCache as clientUserCacheMock } from "#/services/client-auth/client-user.cache";
+import type { TestCache } from "#/test-utils/cache-mock";
+
+const clientUserCache = clientUserCacheMock as unknown as TestCache;
 
 describe("getCurrentClient", () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
-		mockCacheMethods.clear();
+		clientUserCache.reset();
 	});
 
 	it("查询客户端用户时 where 条件同时包含 id 等值与未删除约束（防止 && 吞条件）", async () => {

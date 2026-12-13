@@ -5,6 +5,7 @@
 import { DEFAULT_TASK_TIME_ZONE } from "@fsdx/lib/date-format";
 import dayjs from "dayjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { clearNamespace } from "#/shared-services/cache";
 
 const { mockGetLogAnalytics } = vi.hoisted(() => ({
 	mockGetLogAnalytics: vi.fn(),
@@ -15,6 +16,7 @@ vi.mock("#/services/logs/log-analytics.server", () => ({
 }));
 
 import { dashboardErrorSummaryCache } from "#/services/dashboard/dashboard.cache";
+
 import {
 	getDashboardErrorSummary,
 	resolveLogWindow,
@@ -63,9 +65,9 @@ describe("resolveLogWindow", () => {
 });
 
 describe("getDashboardErrorSummary", () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
-		dashboardErrorSummaryCache.clear();
+		await clearNamespace(dashboardErrorSummaryCache);
 		mockGetLogAnalytics.mockResolvedValue(logResult());
 	});
 

@@ -1,11 +1,15 @@
 /**
- * 字典管理：CRUD + 导入导出 + 内存缓存（领域实体唯一归属）
+ * 字典管理：CRUD + 导入导出 + 缓存（领域实体唯一归属）
  */
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { PRESET_DICTS, SEED_DICTS } from "#/constants";
 import { db, withTransaction } from "#/db/index";
 import { dict, dictItem } from "#/db/schema";
-import { dictCache } from "#/shared-services/dict/dict.cache";
+import { clearNamespace } from "#/shared-services/cache";
+import {
+	type DictItemCache,
+	dictCache,
+} from "#/shared-services/dict/dict.cache";
 import { logger } from "#/shared-services/logger";
 import {
 	buildSortClause,
@@ -47,13 +51,18 @@ export async function loadDictCache(): Promise<void> {
 			.where(isNull(dictItem.deletedAt))
 			.orderBy(asc(dictItem.sortOrder)),
 	]);
-	dictCache.clear();
-	for (const d of dicts) dictCache.set(d.slug, {});
+
+	// 先在内存里拼好整份视图再一次性写入：逐条读改写会放大 KV 往返
+	const bySlug = new Map<string, Record<string, DictItemCache>>();
+	for (const d of dicts) bySlug.set(d.slug, {});
 	for (const item of items) {
-		const map = dictCache.get(item.slug) || {};
+		const map = bySlug.get(item.slug);
+		if (!map) continue;
 		map[item.value] = { label: item.label, color: item.color };
-		dictCache.set(item.slug, map);
 	}
+
+	await clearNamespace(dictCache);
+	await dictCache.setItems([...bySlug].map(([key, value]) => ({ key, value })));
 	cacheLoaded = true;
 	logger.info({ count: dicts.length }, "字典缓存加载完成");
 }
@@ -71,12 +80,14 @@ export async function getAllDictOptions(): Promise<
 > {
 	await ensureCache();
 	const result: Record<string, DictOption[]> = {};
-	for (const slug of dictCache.keys()) {
-		const map = dictCache.get(slug);
-		if (map) {
-			result[slug] = Object.entries(map).map(([value, info]) => ({
+	const entries = await dictCache.getItems<Record<string, DictItemCache>>(
+		await dictCache.getKeys(),
+	);
+	for (const { key, value } of entries) {
+		if (value) {
+			result[key] = Object.entries(value).map(([itemValue, info]) => ({
 				label: info.label,
-				value,
+				value: itemValue,
 				color: info.color,
 			}));
 		}
@@ -100,7 +111,7 @@ export async function createDict(params: {
 	description?: string;
 }) {
 	const [record] = await db.insert(dict).values(params).returning();
-	dictCache.set(record.slug, {});
+	await dictCache.setItem(record.slug, {});
 	return record;
 }
 

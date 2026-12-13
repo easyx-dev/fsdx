@@ -11,6 +11,7 @@ import type {
 	AdminUser,
 } from "#/services/admin-auth/admin-auth.types";
 import {
+	ADMIN_USER_CACHE_TTL,
 	adminUserCache,
 	type CachedAdminUser,
 } from "#/services/admin-auth/admin-user.cache";
@@ -142,7 +143,7 @@ export async function getAdminUserForAuth(userId: string): Promise<
 	  }
 	| { success: false; reason: "not_found" | "disabled" }
 > {
-	const cached = adminUserCache.get(userId);
+	const cached = await adminUserCache.getItem(userId);
 	if (cached) {
 		if (cached.status !== "active") {
 			return { success: false, reason: "disabled" };
@@ -184,7 +185,9 @@ export async function getAdminUserForAuth(userId: string): Promise<
 		adminRoleIds: user.adminRoleIds,
 		status: user.status,
 	};
-	adminUserCache.set(userId, cacheEntry);
+	await adminUserCache.setItem(userId, cacheEntry, {
+		ttl: ADMIN_USER_CACHE_TTL,
+	});
 
 	if (user.status !== "active") return { success: false, reason: "disabled" };
 
@@ -206,6 +209,6 @@ export async function getAdminUserForAuth(userId: string): Promise<
 }
 
 /** 使管理员用户缓存失效（更新/删除/重置密码后调用） */
-export function clearAdminUserCache(userId: string): void {
-	adminUserCache.delete(userId);
+export async function clearAdminUserCache(userId: string): Promise<void> {
+	await adminUserCache.removeItem(userId);
 }

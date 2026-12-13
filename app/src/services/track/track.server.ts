@@ -65,26 +65,41 @@ const eventWriter = new BatchWriter<TrackEventBufferItem>({
 /**
  * 埋点事件入口（浏览器匿名路径）：经 per-session 频控
  * 依次校验：频控 → 事件名 → 属性键 → 属性值类型 → 安全限制，不合法则记录日志后丢弃
+ *
+ * 校验链要读缓存（KV 异步），故内部异步执行；对外保持「入队即返回」，
+ * 失败只记日志——埋点不得影响业务请求。
  */
-export function trackEvent(input: TrackEventInput): void {
-	trackEventInternal(input, false);
+export async function trackEvent(input: TrackEventInput): Promise<void> {
+	await runTrackEvent(input, false);
 }
 
 /**
  * 服务端可信事件入口：面向低频可信的服务端调用，跳过匿名 per-session 频控
  * （服务端事件不依赖浏览器会话），其余校验与 trackEvent 一致
  */
-export function trackServerEvent(input: TrackEventInput): void {
-	trackEventInternal(input, true);
+export async function trackServerEvent(input: TrackEventInput): Promise<void> {
+	await runTrackEvent(input, true);
+}
+
+/** 执行校验并入队；异常在此收口，避免漂浮 Promise 变成未处理拒绝 */
+async function runTrackEvent(
+	input: TrackEventInput,
+	skipRateLimit: boolean,
+): Promise<void> {
+	try {
+		await trackEventInternal(input, skipRateLimit);
+	} catch (err) {
+		logger.warn({ err, name: input.name }, "埋点事件处理失败，已丢弃");
+	}
 }
 
 /** 埋点事件入队内部实现：skipRateLimit 为 true 时跳过 per-session 频控 */
-function trackEventInternal(
+async function trackEventInternal(
 	input: TrackEventInput,
 	skipRateLimit: boolean,
-): void {
+): Promise<void> {
 	// 频控：单会话超限直接丢弃（服务端可信事件跳过）
-	if (!skipRateLimit && isTrackSessionRateLimited(input.sessionId)) {
+	if (!skipRateLimit && (await isTrackSessionRateLimited(input.sessionId))) {
 		logger.warn(
 			{ sessionId: input.sessionId, ip: input.ip },
 			"埋点事件被丢弃：会话上报频率超限",
@@ -111,7 +126,7 @@ function trackEventInternal(
 	}
 
 	// 校验事件名是否在元事件中注册
-	if (!isTrackEventNameRegistered(input.name)) {
+	if (!(await isTrackEventNameRegistered(input.name))) {
 		logger.warn(
 			{ name: input.name, sessionId: input.sessionId, ip: input.ip },
 			"埋点事件被丢弃：事件名未注册",
@@ -125,7 +140,7 @@ function trackEventInternal(
 
 		// $ 开头的系统属性只校验键是否存在，不做类型校验（服务端补齐）
 		if (key.startsWith("$")) {
-			if (!isTrackPropertyKeyRegistered(key)) {
+			if (!(await isTrackPropertyKeyRegistered(key))) {
 				logger.warn(
 					{ name: input.name, key, sessionId: input.sessionId, ip: input.ip },
 					"埋点事件被丢弃：系统属性键未注册",
@@ -135,7 +150,7 @@ function trackEventInternal(
 			continue;
 		}
 
-		const expectedType = getTrackPropertyDataType(key);
+		const expectedType = await getTrackPropertyDataType(key);
 		if (!expectedType) {
 			logger.warn(
 				{ name: input.name, key, sessionId: input.sessionId, ip: input.ip },

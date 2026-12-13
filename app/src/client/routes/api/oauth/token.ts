@@ -72,14 +72,14 @@ export const Route = createFileRoute("/api/oauth/token")({
 
 				const ip = getRequestIP({ xForwardedFor: true }) ?? "unknown";
 				const limitKey = `${credentials.clientId}:${ip}`;
-				if (isTokenAttemptLimited(limitKey)) return fail("RATE_LIMITED");
+				if (await isTokenAttemptLimited(limitKey)) return fail("RATE_LIMITED");
 
 				const result = await issueAccessToken(credentials);
 				if (!result.ok) {
-					recordTokenFailure(limitKey);
+					await recordTokenFailure(limitKey);
 					return fail(result.code);
 				}
-				clearTokenFailures(limitKey);
+				await clearTokenFailures(limitKey);
 				recordOpenApiRequest({
 					endpoint,
 					clientType: result.clientType,

@@ -9,7 +9,6 @@
     "./expression": "./src/expression/index.ts",
     "./format-bytes": "./src/format-bytes/index.ts",
     "./export": "./src/export/index.ts",
-    "./cache": "./src/cache/index.ts",
     "./match-permission": "./src/match-permission/index.ts",
     "./cn": "./src/cn/index.ts",
     "./clipboard": "./src/clipboard/index.ts",
