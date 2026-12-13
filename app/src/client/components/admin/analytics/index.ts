@@ -4,6 +4,7 @@
 
 export {
 	AnalyticsChart,
+	AnalyticsChartBase,
 	type AnalyticsChartConfig,
 	type AnalyticsChartKind,
 } from "./AnalyticsChart";

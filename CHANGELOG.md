@@ -116,6 +116,8 @@
 
 ### Infrastructure
 
+- **门户权限自省与主题域无关图表变体（[infra]）**：`getPortalPermissionsSFn`（`clientAuthGuard` 保护，返回当前客户端用户的生效权限码并集）供门户判断入口可见性——服务端 `clientPermGuard` 仍是唯一权威；`AnalyticsChartBase` 从 `AnalyticsChart` 中析出，允许非管理端主题域（员工门户）显式传 `isDark`，此前图表只能读管理端主题，门户下会与页面配色相反。可被衍生项目吸收
+
 - **站内信写入与 CRUD 审计补齐事务与可空操作者入参（[infra]）**：`writeInbox` / `writeInboxBatch` 新增可选 `executor: Db | Tx`（默认 `db`），让「站内信必须与业务状态同生共死」的场景在业务事务内落库；`CrudLogOperator.id` 放宽为 `string | null`，应用令牌与系统动作没有站内用户时不再被迫造一个假 id（落库列是 uuid，不可传空串）。可被衍生项目吸收
 
 - **通知与推送补齐宿主登记入口（[infra]）**：把「站内信与业务状态同事务」和「宿主自带推送场景」两种真实需求所需的通用入口放回基座。

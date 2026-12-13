@@ -26,10 +26,25 @@ interface AnalyticsChartProps {
 	height: number;
 }
 
-/** 图表外壳：统一懒加载 + Suspense 兜底，避免首屏拉入全量图表库 */
-export function AnalyticsChart({ kind, config, height }: AnalyticsChartProps) {
+/**
+ * 管理端图表：暗色状态取自管理端主题
+ *
+ * 非管理端主题域（员工门户等）用 AnalyticsChartBase 显式传 isDark——
+ * 门户主题与管理端主题是两个独立偏好，读错主题会让图表与页面配色相反。
+ */
+export function AnalyticsChart(props: AnalyticsChartProps) {
 	const { isDark } = useAdminTheme();
 
+	return <AnalyticsChartBase {...props} isDark={isDark} />;
+}
+
+/** 图表外壳：统一懒加载 + Suspense 兜底，避免首屏拉入全量图表库 */
+export function AnalyticsChartBase({
+	kind,
+	config,
+	height,
+	isDark,
+}: AnalyticsChartProps & { isDark: boolean }) {
 	return (
 		<div style={{ height }}>
 			<Suspense
