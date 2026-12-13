@@ -7,7 +7,7 @@
  */
 
 import type { FormSchema, JsonValue } from "@fsdx/form-engine/schema";
-import { and, eq, isNull, lte, or } from "drizzle-orm";
+import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
 import { db } from "#/db/index";
 import {
 	type AutomationTrigger,
@@ -150,7 +150,9 @@ export async function retryPendingApprovalStarts(limit = 50): Promise<number> {
 				eq(approvalBinding.kind, "flow"),
 				eq(approvalBinding.isEnabled, true),
 				or(
-					eq(approvalBinding.subjectId, formInstance.definitionId),
+					// subject_id 是多态主体的 varchar 列，definition_id 是 uuid：
+					// 直接相等比较会被 Postgres 拒绝（operator does not exist: character varying = uuid）
+					sql`${approvalBinding.subjectId} = ${formInstance.definitionId}::text`,
 					isNull(approvalBinding.subjectId),
 				),
 			),

@@ -365,6 +365,8 @@
 
 - **客户端用户 e2e 断言与页面不同步**：`admin-client-users.spec.ts` 的「编辑客户端用户信息」仍在主表行内断言邮箱，而邮箱列早已按「详情性内容 → 行展开」收进行展开面板（组织架构上线时收紧主表列宽），断言恒为 0——该用例在基座上是稳定失败，并因串行块连带跳过后续 2 个用例。改为按用户名定位行、展开后再断言邮箱。
 
+- **审批启动补偿任务的 SQL 类型冲突**：`retryPendingApprovalStarts` 把 `approval_binding.subject_id`（多态主体的 `varchar` 列）与 `form_engine_instance.definition_id`（`uuid`）直接做相等比较，Postgres 报 `operator does not exist: character varying = uuid`——「审批超时与催办」任务每 5 分钟必然失败一次（`sfn.error` 运维告警随之连发），提交后审批启动失败的补偿因此永不生效。改为显式 `definition_id::text` 比较（本仓 `approval_binding.subject_id` 是字符串化的主体 id，跨类型比较必须在 SQL 侧转型）。
+
 - **开放 API 令牌审查整改（[infra]）**：指标按最终响应状态判定成败；空 body 的 POST 按空对象处理；技术错误日志脱敏；webhook 签名密钥只过滤软删（停用不影响在途单据回调）；入站链路惰性建链；接入应用支持在列表手动「查看」密钥（按需请求并记审计）。
 
 - **前台账号区聚合与客户端紫色主题（[infra]）**：Header 右侧收拢为「消息铃铛 + 用户菜单」，账号操作区抽为共用 `HeaderActions` 供门户复用；消息中心标题与「查看详情」支持站内跳转与外链；客户端（前台 + 门户）品牌色改紫、圆角 3px；修复经客户端跳转进门户后整页失样式（客户端启动即固定注入 `@layer` 顺序）。
