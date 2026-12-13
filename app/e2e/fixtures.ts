@@ -27,13 +27,13 @@ export async function goto(page: Page, path: string): Promise<void> {
 	await page.waitForLoadState("networkidle");
 }
 
-/** 前台客户端用户登录（/login） */
+/** 员工门户客户端用户登录（/portal/login，antd 表单，登录后落地门户首页） */
 export async function clientLogin(page: Page): Promise<void> {
-	await goto(page, "/login");
-	await page.locator('input[name="username"]').fill(CLIENT_USER.username);
-	await page.locator('input[name="password"]').fill(CLIENT_USER.password);
+	await goto(page, "/portal/login");
+	await page.getByLabel("用户名").fill(CLIENT_USER.username);
+	await page.getByLabel("密码").fill(CLIENT_USER.password);
 	await page.locator("form button[type='submit']").click();
-	await page.waitForURL((url) => url.pathname === "/");
+	await page.waitForURL((url) => url.pathname === "/portal");
 }
 
 /** 后台 root 管理员登录（/admin/login） */

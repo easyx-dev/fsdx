@@ -23,15 +23,13 @@ function formItem(page: Page, label: string) {
 test.describe("员工门户", () => {
 	test("未登录访问门户跳转登录页，客户端账号可登录", async ({ page }) => {
 		await page.goto("/portal");
-		await page.waitForURL(/\/login/);
-		await expect(page.getByText("用户登录")).toBeVisible();
+		await page.waitForURL(/\/portal\/login/);
+		await expect(page.getByRole("heading", { name: "登录" })).toBeVisible();
 
 		await page.getByLabel("用户名").fill(CLIENT_USER.username);
 		await page.getByLabel("密码").fill(CLIENT_USER.password);
-		await page
-			.getByRole("main")
-			.getByRole("button", { name: /登\s*录/ })
-			.click();
+		// 登录页是独立窗口（无门户 Layout，故无 main 地标），按表单提交按钮定位
+		await page.locator("form button[type='submit']").click();
 
 		await page.waitForURL("**/portal");
 		await expect(page.getByText("表单中心").first()).toBeVisible();
@@ -79,7 +77,9 @@ test.describe("员工门户", () => {
 		await expect(
 			page.locator(".ant-message-notice").filter({ hasText: "已提交" }),
 		).toHaveCount(1, { timeout: 10_000 });
-		await page.waitForURL("**/portal/instances");
+		// 提交后直接进详情（审批中的单据可立刻看进度），回列表再核对
+		await page.waitForURL(/\/portal\/instances\/[0-9a-f-]{36}$/);
+		await page.goto("/portal/instances");
 		await expect(page.getByRole("cell", { name: destination })).toBeVisible();
 
 		// 3) 详情：只读渲染 + 打印（新窗口）
@@ -95,7 +95,7 @@ test.describe("员工门户", () => {
 		).toBeVisible();
 
 		const popupPromise = page.waitForEvent("popup");
-		await page.getByRole("button", { name: /打\s*印/ }).click();
+		await page.getByRole("button", { name: /打印单据/ }).click();
 		const popup = await popupPromise;
 		await popup.waitForLoadState("domcontentloaded");
 		await expect(popup.locator("body")).toContainText(destination);
