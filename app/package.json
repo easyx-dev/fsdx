@@ -32,6 +32,7 @@
     "@easyx/ai-rich-editor": "^2.0.0",
     "@easyx/editor": "catalog:",
     "@easyx/image-toolkit": "^1.0.0",
+    "@fsdx/ai-chat": "workspace:*",
     "@fsdx/lib": "workspace:*",
     "@fsdx/ui-spa": "workspace:*",
     "@fsdx/ui-ssr": "workspace:*",

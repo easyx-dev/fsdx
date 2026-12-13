@@ -9,11 +9,12 @@ export { expect };
 
 /**
  * 隐藏 dev 期 TanStack Devtools 的悬浮徽标。
- * 徽标 `position: fixed` 固定在右下角、z-index 99999，会盖住 Drawer 底部的主按钮
- * （如「保存」）导致点击被 Playwright 判为 pointer events 被拦截；其类名由 CSS Module
- * 生成（形如 `go350417626`）不稳定，故按内部图标的结构特征定位。
+ * 徽标 `position: fixed` 固定在右下角、z-index 99999，会盖住右下角的主按钮
+ * （如 Drawer 的「保存」、AI 面板的「发送」）导致点击被 Playwright 判为 pointer events 被拦截；
+ * 其类名由 CSS Module 生成（形如 `go350417626`）不稳定，故按内部图标的结构特征定位
+ * （当前版本是内联 SVG 的 `tsd-trigger-mark` 圆形，旧版本是 `img[alt="TanStack Devtools"]`）。
  */
-const HIDE_DEVTOOLS_CSS = `button:has(img[alt="TanStack Devtools"]) { display: none !important; }`;
+const HIDE_DEVTOOLS_CSS = `button:has(img[alt="TanStack Devtools"]), button:has(svg circle[fill*="tsd-trigger-mark"]) { display: none !important; }`;
 
 /** 生成带时间戳后缀的唯一标识，避免并行/重复运行数据冲突 */
 export function uniqueName(prefix: string): string {
