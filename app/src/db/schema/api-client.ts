@@ -2,7 +2,8 @@
  * 开放 API 接入应用（OAuth client）
  *
  * 双轨令牌：client_type = user 绑定某个站内用户（令牌代表该用户、继承其角色权限），
- * application 不绑用户（app-only，等价系统管理员）。凭证明文存储，创建/轮换时一次性交付。
+ * application 不绑用户（app-only，等价系统管理员）。凭证明文存储：
+ * 创建/轮换时回显一次，列表页可手动点击「查看」按需读取（每次查看记审计）。
  */
 
 import {

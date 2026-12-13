@@ -46,12 +46,12 @@ function logCrudAction(
 async function assertOwned(
 	id: string,
 	userId: string,
-): Promise<{ id: string; name: string }> {
+): Promise<{ id: string; name: string; clientSecret: string }> {
 	const row = await getApiClientById(id);
 	if (!row || row.deletedAt || row.clientUserId !== userId) {
 		throw new Error("无权限操作该应用");
 	}
-	return { id: row.id, name: row.name };
+	return { id: row.id, name: row.name, clientSecret: row.clientSecret };
 }
 
 /** 我创建的接入应用（用户令牌） */
@@ -112,6 +112,21 @@ export const rotateMyApiClientSecretSFn = createServerFn({ method: "POST" })
 			"client",
 		);
 		return result;
+	});
+
+/** 查看本人的密钥（手动触发读取，记审计） */
+export const revealMyApiClientSecretSFn = createServerFn({ method: "POST" })
+	.middleware([clientAuthGuard])
+	.validator(apiClientIdSchema)
+	.handler(async ({ data, context }) => {
+		const target = await assertOwned(data.id, context.userId);
+		logCrudAction(
+			{ id: context.userId, username: context.username },
+			"reveal_secret",
+			target,
+			"client",
+		);
+		return { clientSecret: target.clientSecret };
 	});
 
 /** 停用并删除本人的应用 */
@@ -185,6 +200,22 @@ export const rotateAppApiClientSecretSFn = createServerFn({ method: "POST" })
 			"admin",
 		);
 		return result;
+	});
+
+/** 查看应用令牌的密钥（手动触发读取，记审计） */
+export const revealAppApiClientSecretSFn = createServerFn({ method: "POST" })
+	.middleware([adminPermGuard(ADMIN_PERMISSIONS.API_CLIENT_MANAGE)])
+	.validator(apiClientIdSchema)
+	.handler(async ({ data, context }) => {
+		const row = await getApiClientById(data.id);
+		if (!row || row.deletedAt) throw new Error("应用不存在");
+		logCrudAction(
+			{ id: context.user.id, username: context.user.username },
+			"reveal_secret",
+			{ id: row.id, name: row.name },
+			"admin",
+		);
+		return { clientSecret: row.clientSecret };
 	});
 
 /** 停用并删除应用令牌 */

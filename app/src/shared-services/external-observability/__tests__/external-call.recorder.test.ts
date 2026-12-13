@@ -53,6 +53,11 @@ vi.mock("#/shared-services/metrics", () => ({
 
 import { DEFAULT_EXTERNAL_TARGET_POLICY } from "#/constants/external-call";
 import {
+	getExternalCallContext,
+	runWithExternalCallContext,
+	updateExternalCallContext,
+} from "#/shared-services/external-observability/external-call.context";
+import {
 	recordExternalCall,
 	recordExternalCallAsync,
 	runExternalCall,
@@ -406,5 +411,46 @@ describe("observeExternalStream", () => {
 		}
 
 		expect(callRows()).toHaveLength(0);
+	});
+});
+
+describe("懒性建链（ensureTrace）", () => {
+	it("出站调用前建链，并采用建链后的 traceId 与步骤序号", async () => {
+		mockPolicy.mockResolvedValue(DEFAULT_EXTERNAL_TARGET_POLICY);
+		let built = false;
+		let seenTraceId: string | undefined;
+
+		await runWithExternalCallContext(
+			{
+				traceKey: "k".repeat(32),
+				source: "open-api",
+				ensureTrace: async () => {
+					if (built) return;
+					built = true;
+					updateExternalCallContext({
+						traceId: "trace-lazy",
+						nextStep: () => ({ stepIndex: 7 }),
+					});
+				},
+			},
+			async () => {
+				const result = await runExternalCall(
+					{ system: "demo", operation: "probe" },
+					async () => {
+						seenTraceId = getExternalCallContext()?.traceId;
+						return 1;
+					},
+				);
+				expect(result).toBe(1);
+			},
+		);
+
+		expect(built).toBe(true);
+		expect(seenTraceId).toBe("trace-lazy");
+		expect(callRows()[0]).toMatchObject({
+			traceId: "trace-lazy",
+			stepIndex: 7,
+			status: "success",
+		});
 	});
 });

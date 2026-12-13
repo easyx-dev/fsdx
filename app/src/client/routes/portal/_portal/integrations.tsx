@@ -2,7 +2,7 @@
  * 我的集成：用户令牌应用（client_id / client_secret 换 token，代表本人调用开放 API）
  */
 
-import { PlusOutlined, SyncOutlined } from "@ant-design/icons";
+import { EyeOutlined, PlusOutlined, SyncOutlined } from "@ant-design/icons";
 import { message } from "@fsdx/ui-spa/antd-static";
 import {
 	actionsWidth,
@@ -28,6 +28,7 @@ import {
 	createMyApiClientSFn,
 	deleteMyApiClientSFn,
 	listMyApiClientsSFn,
+	revealMyApiClientSecretSFn,
 	rotateMyApiClientSecretSFn,
 	updateMyApiClientSFn,
 } from "#/client/sfns/api-client.functions";
@@ -62,6 +63,11 @@ function MyIntegrationsPage() {
 		clientSecret: string;
 	} | null>(null);
 	const [rotated, setRotated] = useState<string | null>(null);
+	/** 手动查看的密钥（点击「查看」后按需请求返回，关闭即丢弃） */
+	const [revealed, setRevealed] = useState<{
+		name: string;
+		clientSecret: string;
+	} | null>(null);
 	const [form] = Form.useForm<{ name: string; description?: string }>();
 
 	const reload = async (): Promise<void> => {
@@ -94,6 +100,15 @@ function MyIntegrationsPage() {
 		);
 		if (err || !result) return;
 		setRotated(result.clientSecret);
+	};
+
+	const reveal = async (row: ApiClientRow): Promise<void> => {
+		const [result, err] = await sfnUnwrap(
+			revealMyApiClientSecretSFn({ data: { id: row.id } }),
+			{ error: "读取密钥失败" },
+		);
+		if (err || !result) return;
+		setRevealed({ name: row.name, clientSecret: result.clientSecret });
 	};
 
 	const toggle = async (
@@ -185,10 +200,20 @@ function MyIntegrationsPage() {
 						{
 							title: "操作",
 							key: "actions",
-							width: actionsWidth("轮换", "删除"),
+							width: actionsWidth("查看", "轮换", "删除"),
 							elastic: true,
 							render: (_: unknown, row) => (
 								<TableOperate>
+									<TableOperate.Custom>
+										<Button
+											type="link"
+											size="small"
+											icon={<EyeOutlined />}
+											onClick={() => void reveal(row)}
+										>
+											查看
+										</Button>
+									</TableOperate.Custom>
 									<TableOperate.Custom>
 										<Popconfirm
 											title="轮换后旧密钥立即失效，确定继续？"
@@ -244,7 +269,7 @@ function MyIntegrationsPage() {
 				<Alert
 					type="warning"
 					showIcon
-					message="请立即保存 client_secret，关闭后无法再次查看（可轮换重新生成）"
+					message="请妥善保管 client_secret（列表中可随时「查看」，每次查看均记入审计）"
 					className="!mb-3"
 				/>
 				<Space direction="vertical" size={8} className="w-full">
@@ -288,8 +313,47 @@ function MyIntegrationsPage() {
 				/>
 				<Input readOnly value={rotated ?? ""} />
 			</Modal>
+
+			<Modal
+				open={revealed !== null}
+				title={`查看密钥：${revealed?.name ?? ""}`}
+				onCancel={() => setRevealed(null)}
+				onOk={() => setRevealed(null)}
+				okText="我已保存"
+				destroyOnHidden
+			>
+				<Alert
+					type="warning"
+					showIcon
+					message="密钥等同于你的身份凭据，请勿在聊天、代码仓库或日志中明文传播"
+					className="!mb-3"
+				/>
+				<Input
+					readOnly
+					value={revealed?.clientSecret ?? ""}
+					addonAfter={
+						<Typography.Link
+							onClick={() => {
+								if (revealed) void copyText(revealed.clientSecret);
+							}}
+						>
+							复制
+						</Typography.Link>
+					}
+				/>
+			</Modal>
 		</PortalPage>
 	);
+}
+
+/** 复制到剪贴板（挂载环境无 API 时静默失败） */
+async function copyText(text: string): Promise<void> {
+	try {
+		await navigator.clipboard.writeText(text);
+		message.success("已复制");
+	} catch {
+		message.warning("复制失败，请手动选择文本复制");
+	}
 }
 
 /** 换取令牌的示例命令 */

@@ -1,7 +1,8 @@
 /**
  * 开放 API 接入应用：client 凭证的生成、轮换与校验
  *
- * client_secret 明文存储（列表只回传前缀），完整密钥只在创建/轮换时一次性交付；
+ * client_secret 明文存储（列表只回传前缀），完整密钥由创建/轮换一次性返回，
+ * 管理页可手动点击「查看」按需读取（SFn 侧记 `reveal_secret` 审计）。
  * 令牌签发与身份解析见 api-client.tokens.server.ts。
  */
 
@@ -9,6 +10,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "#/db/index";
 import { apiClient, type ClientType } from "#/db/schema";
+import { lastUsedWriteCache } from "./api-client.cache";
 
 /** 凭证行 */
 export type ApiClientRow = typeof apiClient.$inferSelect;
@@ -184,8 +186,14 @@ export async function verifyClientCredentials(
 	return row;
 }
 
-/** 刷新最近使用时间（令牌签发与每次调用都会刷新） */
+/**
+ * 刷新最近使用时间
+ *
+ * 高频调用不每请求写库：同一应用 60 秒内只落一次（内存节流，进程重启后重新计）。
+ */
 export async function touchLastUsedAt(id: string): Promise<void> {
+	if (lastUsedWriteCache.get(id)) return;
+	lastUsedWriteCache.set(id, Date.now());
 	await db
 		.update(apiClient)
 		.set({ lastUsedAt: new Date() })

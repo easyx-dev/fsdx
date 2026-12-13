@@ -13,6 +13,8 @@
 
 对应业内口径：用户令牌是 **delegated token**（代表用户），应用令牌是 **application token**（app-only / M2M）。应用本身是标准 OAuth client（`client_id` / `client_secret`），换取令牌的 grant 为 `client_credentials`。
 
+密钥交付：创建与轮换时回显一次；列表页可点「查看」按需请求读取（`reveal_secret` 写入操作审计，门户记本人、管理端记管理员）。
+
 ## 命名空间约定
 
 - `/api/user/**` 只接受用户令牌，`/api/app/**` 只接受应用令牌；类型不符返回 403 `TOKEN_KIND_NOT_ALLOWED`
@@ -48,7 +50,7 @@ curl -H "Authorization: Basic $(printf '%s' 'CLIENT_ID:CLIENT_SECRET' | base64)"
 - `code`：`OK` 或错误码（`INVALID_PARAMS` / `UNAUTHORIZED` / `INVALID_CREDENTIALS` / `TOKEN_INVALID` / `APP_DISABLED` / `USER_DISABLED` / `TOKEN_KIND_NOT_ALLOWED` / `PERMISSION_DENIED` / `NOT_FOUND` / `CONFLICT` / `RATE_LIMITED` / `INTERNAL_ERROR`），定义见 `services/api-client/api-response.server.ts`
 - `requestId`：与日志、操作审计同源（响应头 `x-request-id` 亦回写）
 - `traceId`：本次请求的 W3C trace-id；上游若带 `traceparent` 则延续，响应头会回写 `traceparent`
-- 每个开放请求在管理端「调用链」中对应一条 `source=open-api` 的链，链内出站调用（如 webhook）挂在同一链上；指标为 `open_api_requests_total` / `open_api_duration_seconds`
+- 每个开放请求都会透传/生成 trace-id 并在响应头与信封回写；**只有请求内部真正发生出站调用时才落一条 `source=open-api` 的调用链**（纯查询请求不产生空链），链内出站调用挂在同一链上；指标为 `open_api_requests_total` / `open_api_duration_seconds`
 
 ## 失效语义
 

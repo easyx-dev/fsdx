@@ -1,5 +1,5 @@
 /**
- * 开放 API 观测：入站请求开一条调用链（source = open-api），并延续上游 traceparent 身份
+ * 开放 API 观测：透传/生成 traceparent，并在首次出站调用时惰性建立调用链
  *
  * 链路内所有出站调用（webhook 等）自动挂到同一条链上，管理端「调用链」可按 trace-id 回溯；
  * 响应信封与响应头回写同一 trace-id，调用方据此对照排障。
@@ -12,8 +12,14 @@ import {
 	getRequestIP,
 } from "@tanstack/react-start/server";
 import type { ClientType } from "#/db/schema";
-import { newTraceKey } from "#/shared-services/external-observability/external-call.context";
-import { startTrace } from "#/shared-services/external-observability/external-call.recorder";
+import {
+	newTraceKey,
+	runWithExternalCallContext,
+} from "#/shared-services/external-observability/external-call.context";
+import {
+	type ExternalTraceScope,
+	startTrace,
+} from "#/shared-services/external-observability/external-call.recorder";
 import {
 	openApiDurationSeconds,
 	openApiRequestsTotal,
@@ -70,23 +76,45 @@ export function recordOpenApiRequest(input: {
 }
 
 /**
- * 入站链路中间件：每个开放 API 请求一条链
- * 失败不阻断业务——链路写入异常在 startTrace 内部降级
+ * 入站链路中间件：惰性建链——只有请求内部真正发生出站调用时才落链行
+ *
+ * 纯查询类请求（列表、换 token）不产生 `total=0` 的空链，避免淹没管理端「调用链」；
+ * 无论是否建链，trace-id 都会透传给下游出站调用并在响应头/信封回写，仍可跨系统串联。
  */
 export const openApiObservability = createMiddleware().server(
 	async ({ next }) => {
 		const upstream = parseTraceparent(getRequestHeader("traceparent"));
-		const scope = await startTrace({
-			source: "open-api",
-			name: openApiEndpoint(),
-			traceKey: upstream?.traceKey ?? newTraceKey(),
-			parentSpanId: upstream?.parentSpanId,
-			context: { ip: getRequestIP({ xForwardedFor: true }) ?? null },
-		});
+		const traceKey = upstream?.traceKey ?? newTraceKey();
+		const parentSpanId = upstream?.parentSpanId;
+		const name = openApiEndpoint();
+		const ip = getRequestIP({ xForwardedFor: true }) ?? null;
+
+		let scope: ExternalTraceScope | undefined;
+		let pending: Promise<void> | undefined;
+		/** 首次出站调用前建立链路行并入当前上下文（幂等） */
+		const ensureTrace = async (): Promise<void> => {
+			if (scope) return;
+			pending ??= (async () => {
+				const created = await startTrace({
+					source: "open-api",
+					name,
+					traceKey,
+					parentSpanId,
+					context: { ip },
+				});
+				created.attach();
+				scope = created;
+			})();
+			await pending;
+		};
+
 		try {
-			return await scope.run(async () => next());
+			return await runWithExternalCallContext(
+				{ traceKey, parentSpanId, source: "open-api", ensureTrace },
+				async () => next(),
+			);
 		} finally {
-			await scope.finish();
+			await scope?.finish();
 		}
 	},
 );
