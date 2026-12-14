@@ -23,12 +23,12 @@ import {
 } from "#/shared-services/i18n/i18n.server";
 import { logCrud } from "#/shared-services/operation-log/operation-log.server";
 
-export const getListSFn = createServerFn({ method: "GET" })
+export const getUiTranslationListSFn = createServerFn({ method: "GET" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.TRANSLATION_VIEW)])
 	.validator(uiTranslationListSchema)
 	.handler(async ({ data }) => listUITranslations(data));
 
-export const saveSFn = createServerFn({ method: "POST" })
+export const saveUiTranslationSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.TRANSLATION_MANAGE)])
 	.validator(formSchema)
 	.handler(async ({ data, context }) => {
@@ -39,7 +39,7 @@ export const saveSFn = createServerFn({ method: "POST" })
 		return result;
 	});
 
-export const deleteSFn = createServerFn({ method: "POST" })
+export const deleteUiTranslationSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.TRANSLATION_MANAGE)])
 	.validator(deleteSchema)
 	.handler(async ({ data, context }) => {

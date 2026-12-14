@@ -24,7 +24,7 @@ import { useListQuery } from "#/utils/use-list-query";
 import {
 	createAdminRoleSFn,
 	deleteAdminRoleSFn,
-	getAdminRolesSFn,
+	getAdminRoleListSFn,
 	updateAdminRoleSFn,
 } from "./-mods/admin-roles.functions";
 import { adminRoleColumns } from "./-mods/adminRoleColumns";
@@ -38,7 +38,7 @@ interface AdminRoleFilters {
 
 export const Route = createFileRoute("/admin/_admin/admin-roles/")({
 	component: AdminRolesPage,
-	loader: async () => getAdminRolesSFn({ data: {} }),
+	loader: async () => getAdminRoleListSFn({ data: {} }),
 });
 
 function AdminRolesPage() {
@@ -56,7 +56,7 @@ function AdminRolesPage() {
 		errorMessage: "加载角色列表失败",
 		fetcher: useCallback(
 			({ page, pageSize, sortField, sortOrder, filters }) =>
-				getAdminRolesSFn({
+				getAdminRoleListSFn({
 					data: {
 						page,
 						pageSize,

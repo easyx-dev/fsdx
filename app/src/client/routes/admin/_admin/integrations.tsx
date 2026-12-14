@@ -28,7 +28,7 @@ import { AdminListPage, useAdminAuth } from "#/client/components/admin";
 import {
 	createAppApiClientSFn,
 	deleteAppApiClientSFn,
-	listAppApiClientsSFn,
+	getAppApiClientListSFn,
 	revealAppApiClientSecretSFn,
 	rotateAppApiClientSecretSFn,
 	updateAppApiClientSFn,
@@ -37,7 +37,7 @@ import { ADMIN_PERMISSIONS } from "#/permissions/admin-permissions";
 import { sfnUnwrap } from "#/utils/sfn-error";
 
 export const Route = createFileRoute("/admin/_admin/integrations")({
-	loader: async () => listAppApiClientsSFn(),
+	loader: async () => getAppApiClientListSFn(),
 	component: AppApiClientsPage,
 });
 
@@ -73,7 +73,7 @@ function AppApiClientsPage() {
 	const canManage = hasPermission(ADMIN_PERMISSIONS.API_CLIENT_MANAGE);
 
 	const reload = async (): Promise<void> => {
-		const [result] = await sfnUnwrap(listAppApiClientsSFn(), {
+		const [result] = await sfnUnwrap(getAppApiClientListSFn(), {
 			error: "读取应用令牌失败",
 		});
 		setRows((result ?? []) as ApiClientRow[]);

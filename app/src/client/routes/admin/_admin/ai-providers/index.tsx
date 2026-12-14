@@ -18,7 +18,7 @@ import { Button, Tag, Typography } from "antd";
 import { useState } from "react";
 import { AdminListPage, useAdminAuth } from "#/client/components/admin";
 import {
-	getAiProvidersSFn,
+	getAiProviderListSFn,
 	saveAiProvidersSFn,
 } from "#/client/sfns/ai-providers.functions";
 import { ADMIN_PERMISSIONS } from "#/permissions/admin-permissions";
@@ -33,7 +33,7 @@ const { Text } = Typography;
 
 export const Route = createFileRoute("/admin/_admin/ai-providers/")({
 	component: AiProvidersPage,
-	loader: async () => await getAiProvidersSFn(),
+	loader: async () => await getAiProviderListSFn(),
 });
 
 /** 默认厂商展示选项 */

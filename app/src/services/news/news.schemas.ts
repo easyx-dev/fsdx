@@ -18,7 +18,7 @@ export const newsListSchema = listSchema.extend({
 });
 
 /** 变更新闻发布状态（上架 / 下架）：与列表内联开关共用通用 schema，避免同形定义两处维护 */
-export const publishNewsSchema = togglePublishedSchema;
+export const newsPublishSchema = togglePublishedSchema;
 
 /** 列表内联修改排序权重 */
 export const newsSortUpdateSchema = sortOrderUpdateSchema;
@@ -41,7 +41,7 @@ export const newsImportSchema = z.object({
 });
 
 /** 新闻导出 */
-export const exportSchema = z.object({
+export const newsExportSchema = z.object({
 	format: z.enum(["csv", "json"]),
 });
 

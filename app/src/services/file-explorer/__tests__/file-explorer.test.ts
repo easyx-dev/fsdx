@@ -16,7 +16,7 @@ import {
 	vi,
 } from "vitest";
 
-// mock getConfig
+// 桩：覆盖 getConfig
 const { mockGetConfig } = vi.hoisted(() => ({
 	mockGetConfig: vi.fn(),
 }));
@@ -30,7 +30,7 @@ import {
 	createDirectory,
 	createFileReadStream,
 	deleteEntry,
-	getDirectoryInfo,
+	getDirectoryDetail,
 	getFileInfo,
 	getTextContent,
 	isPathSafe,
@@ -205,11 +205,11 @@ describe("buildBreadcrumb", () => {
 	});
 });
 
-describe("getDirectoryInfo", () => {
+describe("getDirectoryDetail", () => {
 	let testDir: string;
 
 	beforeAll(async () => {
-		testDir = createTestStorageDir("getDirectoryInfo");
+		testDir = createTestStorageDir("getDirectoryDetail");
 		process.env.STORAGE_DIR = testDir;
 		await mkdir(testDir, { recursive: true });
 		await mkdir(join(testDir, "sub"), { recursive: true });
@@ -225,7 +225,7 @@ describe("getDirectoryInfo", () => {
 	it("返回目录内容、面包屑与写保护状态", async () => {
 		mockGetConfig.mockResolvedValue("");
 
-		const result = await getDirectoryInfo("sub");
+		const result = await getDirectoryDetail("sub");
 
 		expect(result.total).toBe(0);
 		expect(result.currentPath).toBe("sub");
@@ -239,7 +239,7 @@ describe("getDirectoryInfo", () => {
 	it("写保护目录时标记 writeProtected 为 true", async () => {
 		mockGetConfig.mockResolvedValue(JSON.stringify(["sub"]));
 
-		const result = await getDirectoryInfo("sub");
+		const result = await getDirectoryDetail("sub");
 
 		expect(result.writeProtected).toBe(true);
 	});

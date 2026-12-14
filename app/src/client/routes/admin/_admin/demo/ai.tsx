@@ -17,7 +17,7 @@ import {
 import { useState } from "react";
 import type { z } from "zod";
 import { AdminPageContent } from "#/client/components/admin";
-import { getAiProvidersSFn } from "#/client/sfns/ai-providers.functions";
+import { getAiProviderListSFn } from "#/client/sfns/ai-providers.functions";
 import type { AiProviderView } from "#/shared-services/ai/ai.schemas";
 import { callSfn } from "#/utils/sfn-error";
 import { type aiTestSchema, aiTestSFn } from "./-mods/ai.functions";
@@ -29,7 +29,7 @@ type AiTestInput = z.infer<typeof aiTestSchema>;
 export const Route = createFileRoute("/admin/_admin/demo/ai")({
 	loader: async () => {
 		try {
-			return await getAiProvidersSFn();
+			return await getAiProviderListSFn();
 		} catch {
 			return [];
 		}

@@ -12,7 +12,7 @@ import {
 import {
 	createDirectory,
 	deleteEntry,
-	getDirectoryInfo,
+	getDirectoryDetail,
 	getTextContent,
 	renameEntry,
 	saveUploadedFile,
@@ -20,11 +20,11 @@ import {
 import { logCrud } from "#/shared-services/operation-log/operation-log.server";
 
 /** 获取目录全量信息（内容 + 面包屑 + 写保护状态） */
-export const listDirectorySFn = createServerFn({ method: "GET" })
+export const getDirectoryDetailSFn = createServerFn({ method: "GET" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.FILE_EXPLORER_VIEW)])
 	.validator(subPathSchema)
 	.handler(async ({ data }) => {
-		return getDirectoryInfo(data.subPath);
+		return getDirectoryDetail(data.subPath);
 	});
 
 /** 获取文本文件内容 */

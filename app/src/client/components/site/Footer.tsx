@@ -5,8 +5,8 @@
 import { Link } from "@tanstack/react-router";
 import { useGlobalStore, useTranslation } from "#/client/components/providers";
 import { ClientLogo } from "#/client/components/site";
-import { TRACK_SOURCES, TRACK_TARGETS } from "#/client/track/track.constants";
 import { trackClick } from "#/client/track/track.taxonomy";
+import { TRACK_SOURCES, TRACK_TARGETS } from "#/constants/track.constants";
 
 export function Footer() {
 	const year = new Date().getFullYear();

@@ -105,7 +105,7 @@ export const reorderOrgsSFn = createServerFn({ method: "POST" })
 	});
 
 /** 部门成员列表（组织看全组织、部门看该部门并可含下级） */
-export const getMembersSFn = createServerFn({ method: "GET" })
+export const getMemberListSFn = createServerFn({ method: "GET" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.CLIENT_ORG_VIEW)])
 	.validator(clientUserListSchema)
 	.handler(async ({ data }) => getClientUserList(data));

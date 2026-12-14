@@ -25,13 +25,13 @@ import {
 	AdminFilters,
 	AdminListPage,
 	UserRefCell,
+	useClientUserBriefs,
 } from "#/client/components/admin";
 import {
 	getTrackEventMetaSFn,
 	getTrackPropertyMetaSFn,
 } from "#/client/sfns/track.functions";
 import type { TrackEventRecord, TrackPropertyMetaRecord } from "#/types/track";
-import { useClientUserBriefs } from "#/utils/use-client-user-briefs";
 import { useListQuery } from "#/utils/use-list-query";
 import {
 	getTrackEventNamesSFn,

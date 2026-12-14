@@ -18,7 +18,7 @@ import {
 	TRACK_PROPERTIES,
 	TRACK_SOURCES,
 	TRACK_TARGETS,
-} from "#/client/track/track.constants";
+} from "#/constants/track.constants";
 import { PRESET_EVENTS, PRESET_PROPERTIES } from "#/services/track/track.meta";
 
 /** 扫描根：app/src（本源文件位于 app/src/services/track/__tests__） */

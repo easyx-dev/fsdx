@@ -26,7 +26,7 @@ import { notifyMany } from "#/services/notify/notify.server";
 import { logCrud } from "#/shared-services/operation-log/operation-log.server";
 
 /** 分页查询自己的消息 */
-export const getMyMessagesSFn = createServerFn({ method: "GET" })
+export const getMyMessageListSFn = createServerFn({ method: "GET" })
 	.middleware([clientAuthGuard])
 	.validator(messageListSchema)
 	.handler(async ({ data, context }) =>
@@ -78,7 +78,7 @@ export const deleteMyMessageSFn = createServerFn({ method: "POST" })
 	});
 
 /** 分页查询自己的消息 */
-export const getAdminMessagesSFn = createServerFn({ method: "GET" })
+export const getAdminMessageListSFn = createServerFn({ method: "GET" })
 	.middleware([adminAuthGuard])
 	.validator(messageListSchema)
 	.handler(async ({ data, context }) =>
@@ -130,7 +130,7 @@ export const deleteAdminMessageSFn = createServerFn({ method: "POST" })
 	});
 
 /** 全量分页查询所有用户消息 */
-export const listAllMessagesSFn = createServerFn({ method: "GET" })
+export const getAllMessageListSFn = createServerFn({ method: "GET" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.MESSAGE_VIEW)])
 	.validator(adminMessageListSchema)
 	.handler(async ({ data }) =>

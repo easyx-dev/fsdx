@@ -25,11 +25,11 @@ import {
 	buildOperationDistributionConfig,
 	buildOperationTrendConfig,
 } from "./-mods/operation-log-analytics.config";
-import { getOperationLogModulesSFn } from "./-mods/operation-logs.functions";
 import {
 	getOperationLogAnalyticsSFn,
 	type OperationLogAnalyticsParams,
-} from "./-mods/operation-logs-analytics.functions";
+} from "./-mods/operation-log-analytics.functions";
+import { getOperationLogModulesSFn } from "./-mods/operation-logs.functions";
 
 /** 默认筛选：近 7 天、按天、按动作分组、不对比 */
 function defaultFilter(): OperationLogAnalyticsFilterState {

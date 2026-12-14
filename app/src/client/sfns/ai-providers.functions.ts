@@ -2,10 +2,12 @@
  * AI 厂商管理 Server Function：读取/保存 ai_providers 配置（供专属管理页与 demo 选择器共用）
  */
 import { createServerFn } from "@tanstack/react-start";
-import { z } from "zod";
 import { adminPermGuard } from "#/middleware/admin-auth";
 import { ADMIN_PERMISSIONS } from "#/permissions/admin-permissions";
-import { saveAiProvidersSchema } from "#/shared-services/ai/ai.schemas";
+import {
+	fetchProviderModelsInputSchema,
+	saveAiProvidersSchema,
+} from "#/shared-services/ai/ai.schemas";
 import {
 	fetchProviderModels,
 	getAiProviderList,
@@ -13,14 +15,8 @@ import {
 } from "#/shared-services/ai/ai-providers.server";
 import { logCrud } from "#/shared-services/operation-log/operation-log.server";
 
-/** 拉取厂商模型的入参 */
-export const fetchProviderModelsInputSchema = z.object({
-	baseUrl: z.string().min(1, "API 基础地址不能为空"),
-	apiKey: z.string().min(1, "API 密钥不能为空"),
-});
-
 /** 获取 AI 厂商配置列表 */
-export const getAiProvidersSFn = createServerFn({ method: "GET" })
+export const getAiProviderListSFn = createServerFn({ method: "GET" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.AI_PROVIDER_MANAGE)])
 	.handler(async () => getAiProviderList());
 

@@ -42,7 +42,7 @@ export const getDictListSFn = createServerFn({ method: "GET" })
 	});
 
 /** 获取字典条目列表（分页） */
-export const getDictItemsSFn = createServerFn({ method: "GET" })
+export const getDictItemListSFn = createServerFn({ method: "GET" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.DICT_VIEW)])
 	.validator(dictListSchema)
 	.handler(async ({ data }) => {

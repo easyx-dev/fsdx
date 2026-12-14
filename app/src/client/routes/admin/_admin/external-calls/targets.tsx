@@ -9,7 +9,7 @@ import { Button } from "antd";
 import { useState } from "react";
 import { AdminListPage, useAdminAuth } from "#/client/components/admin";
 import { ADMIN_PERMISSIONS } from "#/permissions/admin-permissions";
-import type { ExternalTargetSaveInput } from "#/services/external-call/external-call.schemas";
+import type { ExternalTargetUpsertInput } from "#/services/external-call/external-call.schemas";
 import { sfnUnwrap } from "#/utils/sfn-error";
 import {
 	type ExternalTargetRow,
@@ -46,7 +46,7 @@ function ExternalTargetsPage() {
 		if (result) setRecords(result.records as ExternalTargetRow[]);
 	};
 
-	const handleSubmit = async (values: ExternalTargetSaveInput) => {
+	const handleSubmit = async (values: ExternalTargetUpsertInput) => {
 		setSubmitting(true);
 		const [result] = await sfnUnwrap(saveExternalTargetSFn({ data: values }), {
 			error: "保存外部系统失败",

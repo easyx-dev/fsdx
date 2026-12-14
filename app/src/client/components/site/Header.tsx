@@ -15,8 +15,8 @@ import {
 	useClientAuth,
 } from "#/client/components/site";
 import { track } from "#/client/track/track";
-import { TRACK_SOURCES, TRACK_TARGETS } from "#/client/track/track.constants";
 import { trackClick } from "#/client/track/track.taxonomy";
+import { TRACK_SOURCES, TRACK_TARGETS } from "#/constants/track.constants";
 import { LOCALE_COOKIE, type Locale } from "#/i18n/i18n.types";
 
 /** 导航项：一律不换行 */

@@ -8,7 +8,7 @@ import type { FormInstance } from "antd";
 import { Form, Input, Select } from "antd";
 import { useMemo } from "react";
 import { AdminFormModal, FORM_MODAL_WIDTH } from "#/client/components/admin";
-import { useUserSearch } from "./useUserSearch";
+import { useUserSearch } from "./use-user-search";
 
 /** 表单 <form id>：弹窗底部按钮据此触发提交 */
 const FORM_ID = "client-dept-form";

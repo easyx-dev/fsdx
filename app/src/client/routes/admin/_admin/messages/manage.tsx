@@ -14,7 +14,7 @@ import {
 } from "#/client/components/admin";
 import {
 	deleteAnyMessageSFn,
-	listAllMessagesSFn,
+	getAllMessageListSFn,
 	searchRecipientsSFn,
 	sendMessageSFn,
 } from "#/client/sfns/message.functions";
@@ -30,7 +30,7 @@ import { SendMessageModal } from "./-mods/SendMessageModal";
 
 export const Route = createFileRoute("/admin/_admin/messages/manage")({
 	component: MessageManagePage,
-	loader: async () => await listAllMessagesSFn({ data: {} }),
+	loader: async () => await getAllMessageListSFn({ data: {} }),
 });
 
 /** 全量消息列表筛选条件（空串表示不筛选） */
@@ -77,7 +77,7 @@ function MessageManagePage() {
 		}),
 		fetcher: useCallback(
 			({ page, pageSize, filters }) =>
-				listAllMessagesSFn({
+				getAllMessageListSFn({
 					data: {
 						userType: filters.userType || undefined,
 						status: filters.status || undefined,

@@ -3,14 +3,14 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-	exportSchema,
 	getNewsSchema,
 	newsCreateSchema,
+	newsExportSchema,
 	newsImportSchema,
 	newsListSchema,
+	newsPublishSchema,
 	newsSortUpdateSchema,
 	newsUpdateSchema,
-	publishNewsSchema,
 } from "#/services/news/news.schemas";
 
 describe("newsListSchema", () => {
@@ -60,15 +60,15 @@ describe("getNewsSchema", () => {
 	});
 });
 
-describe("publishNewsSchema", () => {
+describe("newsPublishSchema", () => {
 	it("合法发布状态变更通过", () => {
 		expect(
-			publishNewsSchema.safeParse({ id: "n-1", isPublished: true }).success,
+			newsPublishSchema.safeParse({ id: "n-1", isPublished: true }).success,
 		).toBe(true);
 	});
 
 	it("缺少 isPublished 失败", () => {
-		expect(publishNewsSchema.safeParse({ id: "n-1" }).success).toBe(false);
+		expect(newsPublishSchema.safeParse({ id: "n-1" }).success).toBe(false);
 	});
 });
 
@@ -166,16 +166,16 @@ describe("newsImportSchema", () => {
 	});
 });
 
-describe("exportSchema", () => {
+describe("newsExportSchema", () => {
 	it("csv 格式通过", () => {
-		expect(exportSchema.safeParse({ format: "csv" }).success).toBe(true);
+		expect(newsExportSchema.safeParse({ format: "csv" }).success).toBe(true);
 	});
 
 	it("json 格式通过", () => {
-		expect(exportSchema.safeParse({ format: "json" }).success).toBe(true);
+		expect(newsExportSchema.safeParse({ format: "json" }).success).toBe(true);
 	});
 
 	it("非法格式失败", () => {
-		expect(exportSchema.safeParse({ format: "xml" }).success).toBe(false);
+		expect(newsExportSchema.safeParse({ format: "xml" }).success).toBe(false);
 	});
 });

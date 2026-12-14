@@ -6,8 +6,8 @@
 import { Form, Select } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { AdminFormModal, FORM_MODAL_WIDTH } from "#/client/components/admin";
-import type { UserSearchOption } from "./useUserSearch";
-import { useUserSearch } from "./useUserSearch";
+import type { UserSearchOption } from "./use-user-search";
+import { useUserSearch } from "./use-user-search";
 
 interface AddMembersModalProps {
 	open: boolean;

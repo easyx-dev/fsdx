@@ -83,3 +83,9 @@ export interface AiProviderView {
 export const saveAiProvidersSchema = z.object({
 	providers: aiProvidersSchema,
 });
+
+/** 拉取厂商可用模型的入参（OpenAI 兼容 /models 探测） */
+export const fetchProviderModelsInputSchema = z.object({
+	baseUrl: z.string().min(1, "API 基础地址不能为空"),
+	apiKey: z.string().min(1, "API 密钥不能为空"),
+});

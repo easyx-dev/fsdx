@@ -7,7 +7,7 @@
 import { Input, InputNumber, Switch } from "antd";
 import type { ChangeEvent } from "react";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { getFileInfoSFn } from "#/client/sfns/file.functions";
+import { getFileDetailSFn } from "#/client/sfns/file.functions";
 import { toBool } from "#/utils/bool";
 import { sfnUnwrap } from "#/utils/sfn-error";
 import { RichEditor } from "../RichEditor";
@@ -91,7 +91,7 @@ function FilePreview({ fileId }: { fileId: string }) {
 		// 文件名仅用于预览展示，失败静默并回落展示文件 ID
 		const loadFileName = async () => {
 			const [name, err] = await sfnUnwrap(
-				getFileInfoSFn({ data: { id: fileId } }),
+				getFileDetailSFn({ data: { id: fileId } }),
 				{ silent: true },
 			);
 			if (cancelled) return;

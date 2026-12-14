@@ -18,14 +18,14 @@ import { useTranslation } from "#/client/components/providers";
 import { getCurrentClientSFn } from "#/client/sfns/client-auth.functions";
 import {
 	deleteMyMessageSFn,
-	getMyMessagesSFn,
+	getMyMessageListSFn,
 	getMyUnreadCountSFn,
 	markAllMyMessagesAsReadSFn,
 	markMyMessageAsReadSFn,
 } from "#/client/sfns/message.functions";
-import { TRACK_SOURCES, TRACK_TARGETS } from "#/client/track/track.constants";
 import { trackInteract } from "#/client/track/track.taxonomy";
 import { MESSAGE_CATEGORY_LABELS } from "#/constants/message-categories";
+import { TRACK_SOURCES, TRACK_TARGETS } from "#/constants/track.constants";
 import type { MessageRecord } from "#/services/message/message.server";
 import { sfnUnwrap } from "#/utils/sfn-error";
 
@@ -36,7 +36,7 @@ export const Route = createFileRoute("/messages")({
 	},
 	loader: async () => {
 		const [result, unread] = await Promise.all([
-			getMyMessagesSFn({ data: { page: 1 } }),
+			getMyMessageListSFn({ data: { page: 1 } }),
 			getMyUnreadCountSFn(),
 		]);
 		return { result, unread };
@@ -94,7 +94,7 @@ function MessagesPage() {
 	const load = useCallback(async (p: number, s: typeof status) => {
 		setLoading(true);
 		const [result] = await sfnUnwrap(
-			getMyMessagesSFn({
+			getMyMessageListSFn({
 				data: {
 					page: p,
 					pageSize: PAGE_SIZE,

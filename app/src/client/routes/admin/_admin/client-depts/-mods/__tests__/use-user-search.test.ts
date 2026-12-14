@@ -4,8 +4,8 @@
  */
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { UserSearchOption } from "../useUserSearch";
-import { useUserSearch } from "../useUserSearch";
+import type { UserSearchOption } from "../use-user-search";
+import { useUserSearch } from "../use-user-search";
 
 const searchUsersSFn = vi.hoisted(() => vi.fn());
 vi.mock("../client-depts.functions", () => ({ searchUsersSFn }));

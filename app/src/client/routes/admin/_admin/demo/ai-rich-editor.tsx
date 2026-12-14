@@ -10,13 +10,13 @@ import { ClientOnly, createFileRoute } from "@tanstack/react-router";
 import { Select } from "antd";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { AdminPageContent } from "#/client/components/admin";
-import { getAiProvidersSFn } from "#/client/sfns/ai-providers.functions";
+import { getAiProviderListSFn } from "#/client/sfns/ai-providers.functions";
 import type { AiProviderView } from "#/shared-services/ai/ai.schemas";
 
 export const Route = createFileRoute("/admin/_admin/demo/ai-rich-editor")({
 	loader: async () => {
 		try {
-			return await getAiProvidersSFn();
+			return await getAiProviderListSFn();
 		} catch {
 			return [];
 		}

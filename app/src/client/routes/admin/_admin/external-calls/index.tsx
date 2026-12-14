@@ -331,7 +331,9 @@ function ExternalCallsPage() {
 								title="待重试"
 								value={stats.pendingRetry}
 								valueStyle={
-									stats.pendingRetry > 0 ? { color: "#ed6c02" } : undefined
+									stats.pendingRetry > 0
+										? { color: "var(--s-warning)" }
+										: undefined
 								}
 							/>
 						</Card>
@@ -341,7 +343,9 @@ function ExternalCallsPage() {
 							<Statistic
 								title="已终结"
 								value={stats.dead}
-								valueStyle={stats.dead > 0 ? { color: "#c62828" } : undefined}
+								valueStyle={
+									stats.dead > 0 ? { color: "var(--s-danger)" } : undefined
+								}
 							/>
 						</Card>
 					</Col>

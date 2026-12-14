@@ -9,7 +9,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import {
 	aiBatchTranslateSFn,
 	aiTranslateFieldSFn,
-	getFieldTranslationsSFn,
+	getFieldTranslationListSFn,
 	saveContentTranslationSFn,
 } from "#/client/sfns/i18n.functions";
 import type { EditorType } from "#/constants/editor-types";
@@ -76,7 +76,7 @@ export function FieldTranslationDrawer({
 	const loadTranslations = useCallback(
 		async (fieldName: string) => {
 			const [result] = await sfnUnwrap(
-				getFieldTranslationsSFn({
+				getFieldTranslationListSFn({
 					data: { entityType, entityId, fieldName },
 				}),
 				{ error: "加载翻译失败" },

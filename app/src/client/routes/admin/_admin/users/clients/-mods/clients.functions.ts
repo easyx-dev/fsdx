@@ -28,13 +28,13 @@ export const getClientRolesForSelectSFn = createServerFn({ method: "GET" })
 	.handler(async () => getAllClientRoles());
 
 /** 获取客户端用户列表（分页、筛选、排序） */
-export const getListSFn = createServerFn({ method: "GET" })
+export const getClientUserListSFn = createServerFn({ method: "GET" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.CLIENT_VIEW)])
 	.validator(clientUserListSchema)
 	.handler(async ({ data }) => getClientUserList(data));
 
 /** 新建客户端用户 */
-export const createSFn = createServerFn({ method: "POST" })
+export const createClientUserSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.CLIENT_CREATE)])
 	.validator(clientUserCreateSchema)
 	.handler(async ({ data, context }) => {
@@ -50,7 +50,7 @@ export const createSFn = createServerFn({ method: "POST" })
 	});
 
 /** 更新客户端用户信息 */
-export const updateSFn = createServerFn({ method: "POST" })
+export const updateClientUserSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.CLIENT_EDIT)])
 	.validator(clientUserUpdateSchema)
 	.handler(async ({ data, context }) => {
@@ -66,7 +66,7 @@ export const updateSFn = createServerFn({ method: "POST" })
 	});
 
 /** 删除客户端用户（软删除） */
-export const deleteSFn = createServerFn({ method: "POST" })
+export const deleteClientUserSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.CLIENT_DELETE)])
 	.validator(idSchema)
 	.handler(async ({ data, context }) => {
@@ -83,7 +83,7 @@ export const deleteSFn = createServerFn({ method: "POST" })
 	});
 
 /** 重置客户端用户密码 */
-export const resetPwdSFn = createServerFn({ method: "POST" })
+export const resetClientUserPasswordSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.CLIENT_EDIT)])
 	.validator(resetPwdSchema)
 	.handler(async ({ data, context }) => {

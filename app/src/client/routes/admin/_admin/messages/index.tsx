@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AdminListPage } from "#/client/components/admin";
 import {
 	deleteAdminMessageSFn,
-	getAdminMessagesSFn,
+	getAdminMessageListSFn,
 	getAdminUnreadCountSFn,
 	markAdminMessageAsReadSFn,
 	markAllAdminMessagesAsReadSFn,
@@ -22,7 +22,7 @@ import { messageInboxColumns } from "./-mods/messageInboxColumns";
 
 export const Route = createFileRoute("/admin/_admin/messages/")({
 	component: AdminInboxPage,
-	loader: async () => await getAdminMessagesSFn({ data: {} }),
+	loader: async () => await getAdminMessageListSFn({ data: {} }),
 });
 
 /** 收件箱状态筛选（空串表示全部） */
@@ -47,7 +47,7 @@ function AdminInboxPage() {
 		}),
 		fetcher: useCallback(
 			({ page, pageSize, filters }) =>
-				getAdminMessagesSFn({
+				getAdminMessageListSFn({
 					data: {
 						status: filters.status || undefined,
 						page,

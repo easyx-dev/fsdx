@@ -38,7 +38,7 @@ export const getLocaleBundleSFn = createServerFn({ method: "GET" }).handler(
 );
 
 /** 获取某实体某字段的所有语言翻译（抽屉用；schema 与实体翻译页共用单一来源） */
-export const getFieldTranslationsSFn = createServerFn({ method: "GET" })
+export const getFieldTranslationListSFn = createServerFn({ method: "GET" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.TRANSLATION_VIEW)])
 	.validator(fieldTranslationQuerySchema)
 	.handler(async ({ data: { entityType, entityId, fieldName } }) => {

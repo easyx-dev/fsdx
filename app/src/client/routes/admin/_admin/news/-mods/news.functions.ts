@@ -5,14 +5,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { adminPermGuard } from "#/middleware/admin-auth";
 import { ADMIN_PERMISSIONS } from "#/permissions/admin-permissions";
 import {
-	exportSchema,
 	getNewsSchema,
 	newsCreateSchema,
+	newsExportSchema,
 	newsImportSchema,
 	newsListSchema,
+	newsPublishSchema,
 	newsSortUpdateSchema,
 	newsUpdateSchema,
-	publishNewsSchema,
 } from "#/services/news/news.schemas";
 import {
 	checkRecommendedLimit,
@@ -147,7 +147,7 @@ export const deleteNewsSFn = createServerFn({ method: "POST" })
 /** 变更新闻发布状态（上架 / 下架） */
 export const setNewsPublishedSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.NEWS_PUBLISH)])
-	.validator(publishNewsSchema)
+	.validator(newsPublishSchema)
 	.handler(async ({ data: { id, isPublished }, context }) => {
 		const newsRecord = await getNewsById(id);
 		const result = await setNewsPublished(id, isPublished);
@@ -197,7 +197,7 @@ export const importNewsSFn = createServerFn({ method: "POST" })
 /** 导出新闻数据（CSV 或 JSON） */
 export const exportNewsSFn = createServerFn({ method: "GET" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.NEWS_EXPORT)])
-	.validator(exportSchema)
+	.validator(newsExportSchema)
 	.handler(async ({ data: { format } }) => {
 		const records = await exportAllNews();
 		return formatNewsExport(records, format);

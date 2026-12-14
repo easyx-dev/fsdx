@@ -55,7 +55,7 @@ async function assertOwned(
 }
 
 /** 我创建的接入应用（用户令牌） */
-export const listMyApiClientsSFn = createServerFn({ method: "GET" })
+export const getMyApiClientListSFn = createServerFn({ method: "GET" })
 	.middleware([clientAuthGuard])
 	.handler(async ({ context }) =>
 		listApiClients({ clientType: "user", ownerId: context.userId }),
@@ -146,7 +146,7 @@ export const deleteMyApiClientSFn = createServerFn({ method: "POST" })
 	});
 
 /** 全部应用令牌（管理端） */
-export const listAppApiClientsSFn = createServerFn({ method: "GET" })
+export const getAppApiClientListSFn = createServerFn({ method: "GET" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.API_CLIENT_MANAGE)])
 	.handler(async () => listApiClients({ clientType: "application" }));
 

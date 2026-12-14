@@ -82,7 +82,7 @@ export const externalTraceRetrySchema = z.object({
 });
 
 /** 外部系统档案保存（新建与编辑共用） */
-export const externalTargetSaveSchema = z.object({
+export const externalTargetUpsertSchema = z.object({
 	id: z.string().optional(),
 	code: z
 		.string()
@@ -111,7 +111,9 @@ export const externalTargetSaveSchema = z.object({
 });
 
 /** 档案保存入参类型 */
-export type ExternalTargetSaveInput = z.infer<typeof externalTargetSaveSchema>;
+export type ExternalTargetUpsertInput = z.infer<
+	typeof externalTargetUpsertSchema
+>;
 
 /** 分析查询：时间范围 + 粒度 + 维度 */
 export const externalCallAnalyticsSchema = z.object({

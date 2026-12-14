@@ -15,7 +15,7 @@ import { sfnUnwrap } from "#/utils/sfn-error";
 import { AddMembersModal } from "./AddMembersModal";
 import {
 	assignMembersSFn,
-	getMembersSFn,
+	getMemberListSFn,
 	removeMembersSFn,
 	setPrimaryDeptSFn,
 } from "./client-depts.functions";
@@ -61,7 +61,7 @@ export function DeptMembersDrawer({
 			if (!dept) return;
 			setLoading(true);
 			const [result] = await sfnUnwrap(
-				getMembersSFn({
+				getMemberListSFn({
 					data: {
 						deptId: dept.id,
 						includeSubDepts: false,

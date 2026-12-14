@@ -28,7 +28,7 @@ import { PortalPage } from "#/client/components/portal";
 import {
 	createMyApiClientSFn,
 	deleteMyApiClientSFn,
-	listMyApiClientsSFn,
+	getMyApiClientListSFn,
 	revealMyApiClientSecretSFn,
 	rotateMyApiClientSecretSFn,
 	updateMyApiClientSFn,
@@ -36,7 +36,7 @@ import {
 import { sfnUnwrap } from "#/utils/sfn-error";
 
 export const Route = createFileRoute("/portal/_portal/integrations")({
-	loader: async () => listMyApiClientsSFn(),
+	loader: async () => getMyApiClientListSFn(),
 	component: MyIntegrationsPage,
 });
 
@@ -72,7 +72,7 @@ function MyIntegrationsPage() {
 	const [form] = Form.useForm<{ name: string; description?: string }>();
 
 	const reload = async (): Promise<void> => {
-		const [result] = await sfnUnwrap(listMyApiClientsSFn(), {
+		const [result] = await sfnUnwrap(getMyApiClientListSFn(), {
 			error: "读取集成失败",
 		});
 		setRows((result ?? []) as ApiClientRow[]);

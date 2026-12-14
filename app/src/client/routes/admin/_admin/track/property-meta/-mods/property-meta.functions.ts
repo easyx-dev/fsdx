@@ -15,15 +15,8 @@ import {
 	updateTrackPropertyMeta,
 } from "#/services/track/track.server";
 
-/** 元属性支持的数据类型 */
-export const PROPERTY_DATA_TYPES = [
-	{ label: "string", value: "string" },
-	{ label: "number", value: "number" },
-	{ label: "boolean", value: "boolean" },
-	{ label: "date", value: "date" },
-	{ label: "array", value: "array" },
-	{ label: "object", value: "object" },
-] as const;
+/** 数据类型常量由 constants 文件承载，此处转出以保证调用方 import 路径不变 */
+export { PROPERTY_DATA_TYPES } from "./property-meta.constants";
 
 /** 创建元属性 */
 export const createPropertyMetaSFn = createServerFn({ method: "POST" })

@@ -28,7 +28,7 @@ import type { ExternalErrorKind } from "#/types/external-call";
 import { RejectionError } from "#/utils/error-utils";
 import type {
 	ExternalCallListParams,
-	ExternalTargetSaveInput,
+	ExternalTargetUpsertInput,
 	ExternalTraceListParams,
 } from "./external-call.schemas";
 
@@ -376,7 +376,7 @@ export async function getTargetSuccessRates(): Promise<
 
 /** 保存档案（新建 / 编辑），成功后失效策略缓存 */
 export async function saveExternalTarget(
-	input: ExternalTargetSaveInput,
+	input: ExternalTargetUpsertInput,
 	operator: { id: string; username: string },
 ): Promise<ExternalTargetRecord> {
 	const values = {

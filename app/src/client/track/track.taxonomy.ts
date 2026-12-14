@@ -7,7 +7,8 @@
  * - **需要独立统计口径**的动作（浏览、搜索、登录、注册）才单独成事件，直接 `track()`；
  * - 服务端上报的事件不经过本模块（没有浏览器上下文）。
  *
- * 名称与属性键见 `track.constants.ts`，客户端只引这一层即可，不必两处 import。
+ * 名称与属性键见 `#/constants/track.constants`（该模块与服务端共用的同一份清单），
+ * 客户端只引这一层即可，不必两处 import。
  */
 import { track } from "#/client/track/track";
 import {
@@ -15,7 +16,7 @@ import {
 	TRACK_PROPERTIES,
 	type TrackSource,
 	type TrackTarget,
-} from "./track.constants";
+} from "#/constants/track.constants";
 
 /** 交互结果：仅在动作可能失败时有意义 */
 export type TrackResult = "success" | "failed";

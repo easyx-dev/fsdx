@@ -18,7 +18,7 @@ export const publishedNewsSchema = z.object({
 /** 前台新闻详情 slug */
 export const newsSlugSchema = z.object({ slug: z.string().min(1) });
 
-export const getPublishedNewsSFn = createServerFn({ method: "GET" })
+export const getPublishedNewsListSFn = createServerFn({ method: "GET" })
 	.validator(publishedNewsSchema)
 	.handler(async ({ data, context }) => {
 		const { records, ...rest } = await getNewsList({

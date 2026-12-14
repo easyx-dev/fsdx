@@ -20,19 +20,19 @@ import {
 	ERROR_KIND_OPTIONS,
 	TARGET_KIND_OPTIONS,
 } from "#/constants/external-call-meta";
-import type { ExternalTargetSaveInput } from "#/services/external-call/external-call.schemas";
+import type { ExternalTargetUpsertInput } from "#/services/external-call/external-call.schemas";
 import type { ExternalTargetRow } from "./external-call.columns";
 
 interface TargetFormModalProps {
 	open: boolean;
 	record: ExternalTargetRow | null;
 	submitting: boolean;
-	onSubmit: (values: ExternalTargetSaveInput) => void;
+	onSubmit: (values: ExternalTargetUpsertInput) => void;
 	onClose: () => void;
 }
 
 /** 默认表单值（新建时） */
-const DEFAULTS: ExternalTargetSaveInput = {
+const DEFAULTS: ExternalTargetUpsertInput = {
 	code: "",
 	name: "",
 	kind: "http",
@@ -56,11 +56,11 @@ export function TargetFormModal({
 	onSubmit,
 	onClose,
 }: TargetFormModalProps) {
-	const [form] = Form.useForm<ExternalTargetSaveInput>();
+	const [form] = Form.useForm<ExternalTargetUpsertInput>();
 
 	useEffect(() => {
 		if (!open) return;
-		const initial: ExternalTargetSaveInput = record
+		const initial: ExternalTargetUpsertInput = record
 			? {
 					id: record.id,
 					code: record.code,

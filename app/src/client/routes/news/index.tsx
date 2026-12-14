@@ -19,7 +19,7 @@ import dayjs from "dayjs";
 import { useTranslation } from "#/client/components/providers";
 import type { NewsRecord } from "#/services/news/news.server";
 import { getDisplayErrorMessage } from "#/utils/error-utils";
-import { getPublishedNewsSFn } from "./-mods/news.functions";
+import { getPublishedNewsListSFn } from "./-mods/news.functions";
 
 export const Route = createFileRoute("/news/")({
 	component: NewsListPage,
@@ -32,7 +32,7 @@ export const Route = createFileRoute("/news/")({
 	search: { middlewares: [stripSearchParams({ page: 1 })] },
 	loaderDeps: ({ search }) => ({ page: search.page }),
 	loader: async ({ deps }) =>
-		await getPublishedNewsSFn({ data: { page: deps.page } }),
+		await getPublishedNewsListSFn({ data: { page: deps.page } }),
 	errorComponent: NewsListError,
 });
 

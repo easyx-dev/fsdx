@@ -16,11 +16,11 @@ import { ArrowRight } from "lucide-react";
 import { useTranslation } from "#/client/components/providers";
 import type { NewsRecord } from "#/services/news/news.server";
 import { getDisplayErrorMessage } from "#/utils/error-utils";
-import { getLatestNewsSFn } from "./index.functions";
+import { getLatestNewsListSFn } from "./index.functions";
 
 export const Route = createFileRoute("/")({
 	component: HomePage,
-	loader: async () => await getLatestNewsSFn(),
+	loader: async () => await getLatestNewsListSFn(),
 	errorComponent: HomeError,
 });
 

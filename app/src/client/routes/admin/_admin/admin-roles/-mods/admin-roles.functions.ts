@@ -19,7 +19,7 @@ import {
 import { logCrud } from "#/shared-services/operation-log/operation-log.server";
 
 /** 获取角色列表（分页、筛选、排序） */
-export const getAdminRolesSFn = createServerFn({ method: "GET" })
+export const getAdminRoleListSFn = createServerFn({ method: "GET" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.ADMIN_ROLE_VIEW)])
 	.validator(adminRoleListSchema)
 	.handler(async ({ data }) => getAdminRoleList(data));

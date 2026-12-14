@@ -29,7 +29,7 @@ import {
 	type ModelFormValues,
 } from "./ai-provider-form.model";
 
-interface AiProviderFormProps {
+interface AiProviderFormModalProps {
 	open: boolean;
 	editing: AiProviderView | null;
 	onSubmit: (provider: AiProviderView) => void;
@@ -47,7 +47,7 @@ export function AiProviderFormModal({
 	editing,
 	onSubmit,
 	onCancel,
-}: AiProviderFormProps) {
+}: AiProviderFormModalProps) {
 	const [seq, setSeq] = useState(0);
 	useEffect(() => {
 		if (open) setSeq((s) => s + 1);
@@ -69,7 +69,7 @@ function AiProviderFormContent({
 	editing,
 	onSubmit,
 	onCancel,
-}: AiProviderFormProps) {
+}: AiProviderFormModalProps) {
 	const [form] = Form.useForm<FormValues>();
 	const [fetching, setFetching] = useState(false);
 	const [availableModels, setAvailableModels] = useState<string[]>([]);

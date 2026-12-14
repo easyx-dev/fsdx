@@ -176,7 +176,7 @@ export async function listDirectory(
 }
 
 /** 目录全量信息：内容列表 + 面包屑 + 写保护状态 */
-export async function getDirectoryInfo(subPath: string): Promise<{
+export async function getDirectoryDetail(subPath: string): Promise<{
 	entries: FsEntry[];
 	total: number;
 	currentPath: string;

@@ -19,8 +19,8 @@ import { AdminFilters, AdminListPage } from "#/client/components/admin";
 import {
 	createDirectorySFn,
 	deleteEntrySFn,
+	getDirectoryDetailSFn,
 	getTextContentSFn,
-	listDirectorySFn,
 	renameEntrySFn,
 	uploadFileSFn,
 } from "#/client/routes/admin/_admin/file-explorer/-mods/file-explorer.functions";
@@ -38,7 +38,7 @@ import { fileExplorerColumns } from "./-mods/fileExplorerColumns";
 export const Route = createFileRoute("/admin/_admin/file-explorer/")({
 	component: FileExplorerPage,
 	loader: async () => {
-		return listDirectorySFn({ data: { subPath: "" } });
+		return getDirectoryDetailSFn({ data: { subPath: "" } });
 	},
 });
 
@@ -75,7 +75,7 @@ function FileExplorerPage() {
 			setLoading(true);
 			try {
 				const result = await callSfn(
-					listDirectorySFn({ data: { subPath: path } }),
+					getDirectoryDetailSFn({ data: { subPath: path } }),
 				);
 				setData(result);
 				setCurrentPath(path);

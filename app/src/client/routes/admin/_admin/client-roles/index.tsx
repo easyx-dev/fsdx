@@ -32,7 +32,7 @@ import {
 	createClientRoleSFn,
 	deleteClientRoleSFn,
 	getClientDeptOptionsSFn,
-	getClientRolesSFn,
+	getClientRoleListSFn,
 	updateClientRoleSFn,
 } from "./-mods/client-roles.functions";
 import { clientRoleColumns } from "./-mods/clientRoleColumns";
@@ -61,7 +61,7 @@ export const Route = createFileRoute("/admin/_admin/client-roles/")({
 	component: ClientRolesPage,
 	loader: async () => {
 		const [list, deptOptions] = await Promise.all([
-			getClientRolesSFn({ data: {} }),
+			getClientRoleListSFn({ data: {} }),
 			getClientDeptOptionsSFn(),
 		]);
 		return { list, deptOptions };
@@ -94,7 +94,7 @@ function ClientRolesPage() {
 		errorMessage: "加载客户端角色列表失败",
 		fetcher: useCallback(
 			({ page, pageSize, sortField, sortOrder, filters }) =>
-				getClientRolesSFn({
+				getClientRoleListSFn({
 					data: {
 						page,
 						pageSize,

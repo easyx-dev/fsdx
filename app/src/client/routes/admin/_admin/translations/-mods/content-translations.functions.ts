@@ -1,5 +1,8 @@
 /**
  * 实体翻译页面 Server Function
+ *
+ * 单条「实体翻译」的保存复用跨页共享的 `saveContentTranslationSFn`
+ * （`#/client/sfns/i18n.functions`，与字段翻译抽屉同一实现），此处不再另立一份。
  */
 
 import { toJson } from "@fsdx/lib/export";
@@ -8,7 +11,6 @@ import { z } from "zod";
 import {
 	contentTranslationListSchema,
 	deleteSchema,
-	formSchema,
 } from "#/i18n/i18n.content.schemas";
 import { adminPermGuard } from "#/middleware/admin-auth";
 import { ADMIN_PERMISSIONS } from "#/permissions/admin-permissions";
@@ -19,27 +21,15 @@ import {
 	importContentTranslations,
 	listContentTranslations,
 	type TranslationImportResult,
-	upsertContentTranslation,
 } from "#/shared-services/i18n/i18n.server";
 import { logCrud } from "#/shared-services/operation-log/operation-log.server";
 
-export const getListSFn = createServerFn({ method: "GET" })
+export const getContentTranslationListSFn = createServerFn({ method: "GET" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.TRANSLATION_VIEW)])
 	.validator(contentTranslationListSchema)
 	.handler(async ({ data }) => listContentTranslations(data));
 
-export const saveSFn = createServerFn({ method: "POST" })
-	.middleware([adminPermGuard(ADMIN_PERMISSIONS.TRANSLATION_MANAGE)])
-	.validator(formSchema)
-	.handler(async ({ data, context }) => {
-		const result = await upsertContentTranslation(data);
-		logCrud(context.user, "translation", "update", undefined, {
-			targetType: "content_translation",
-		});
-		return result;
-	});
-
-export const deleteSFn = createServerFn({ method: "POST" })
+export const deleteContentTranslationSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.TRANSLATION_MANAGE)])
 	.validator(deleteSchema)
 	.handler(async ({ data, context }) => {

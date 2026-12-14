@@ -37,12 +37,12 @@ import { callSfn, sfnUnwrap } from "#/utils/sfn-error";
 import { useListQuery } from "#/utils/use-list-query";
 import type { UserStatus } from "#/validators/common.schemas";
 import {
-	createSFn,
-	deleteSFn,
+	createClientUserSFn,
+	deleteClientUserSFn,
 	getClientRolesForSelectSFn,
-	getListSFn,
-	resetPwdSFn,
-	updateSFn,
+	getClientUserListSFn,
+	resetClientUserPasswordSFn,
+	updateClientUserSFn,
 } from "./-mods/clients.functions";
 import {
 	clientUserColumns,
@@ -76,7 +76,7 @@ export const Route = createFileRoute("/admin/_admin/users/clients/")({
 	component: ClientsPage,
 	loader: async () => {
 		const [result, roles, tree] = await Promise.all([
-			getListSFn({ data: {} }),
+			getClientUserListSFn({ data: {} }),
 			getClientRolesForSelectSFn(),
 			getClientOrgTreeSFn(),
 		]);
@@ -114,7 +114,7 @@ function ClientsPage() {
 		errorMessage: "加载客户端用户列表失败",
 		fetcher: useCallback(
 			({ page, pageSize, sortField, sortOrder, filters }) =>
-				getListSFn({
+				getClientUserListSFn({
 					data: {
 						page,
 						pageSize,
@@ -206,13 +206,13 @@ function ClientsPage() {
 			setSaving(true);
 			if (editingUser) {
 				await callSfn(
-					updateSFn({
+					updateClientUserSFn({
 						data: { id: editingUser.id, ...values },
 					}),
 				);
 				message.success("用户信息已更新");
 			} else {
-				await callSfn(createSFn({ data: values }));
+				await callSfn(createClientUserSFn({ data: values }));
 				message.success("用户已创建");
 			}
 			setModalOpen(false);
@@ -225,9 +225,12 @@ function ClientsPage() {
 	};
 
 	const handleDelete = async (record: ClientUserListItem) => {
-		const [, err] = await sfnUnwrap(deleteSFn({ data: { id: record.id } }), {
-			error: "删除失败",
-		});
+		const [, err] = await sfnUnwrap(
+			deleteClientUserSFn({ data: { id: record.id } }),
+			{
+				error: "删除失败",
+			},
+		);
 		if (err) return;
 		message.success("用户已删除");
 		await list.reload();
@@ -247,7 +250,7 @@ function ClientsPage() {
 		try {
 			const values = await pwdForm.validateFields();
 			await callSfn(
-				resetPwdSFn({
+				resetClientUserPasswordSFn({
 					data: { id: editingUser.id, password: values.password },
 				}),
 			);

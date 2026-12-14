@@ -172,7 +172,7 @@ export const replaceFileContentSFn = createServerFn({ method: "POST" })
 	});
 
 /** 根据文件 ID 查询原始文件名（供预览组件使用） */
-export const getFileInfoSFn = createServerFn({ method: "GET" })
+export const getFileDetailSFn = createServerFn({ method: "GET" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.FILE_VIEW)])
 	.validator(fileIdSchema)
 	.handler(async ({ data }) => getFileInfo(data.id));

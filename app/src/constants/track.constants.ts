@@ -2,8 +2,9 @@
  * 埋点分类常量：事件名、属性键、交互目标与来源区域的单一来源
  *
  * 服务端只接收已注册进元事件 / 元属性的名称，未注册的会**丢弃整条事件**，因此名称不手写：
- * 页面与服务端都引用此模块，预置清单见 `track.meta.ts`，两侧一致性由
- * `__tests__/track.taxonomy.test.ts` 与 `__tests__/track-guard.test.ts` 守门。
+ * 客户端 SDK 与服务端校验共用此模块（置于 `src/constants` 而非客户端层，服务端才无需跨层引用），
+ * 预置清单见 `services/track/track.meta.ts`，两侧一致性由该模块 `__tests__/track.taxonomy.test.ts`
+ * 与 `__tests__/track-guard.test.ts` 守门。
  *
  * 本模块零依赖（不引客户端 SDK、不读环境），客户端与服务端均可安全引用。
  */

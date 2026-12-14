@@ -2,7 +2,7 @@
  * 操作日志分析 Schema 验证测试
  */
 import { describe, expect, it } from "vitest";
-import { operationLogAnalyticsSchema } from "../-mods/operation-logs-analytics.functions";
+import { operationLogAnalyticsSchema } from "../-mods/operation-log-analytics.functions";
 
 const validWindow = { startDate: "2024-01-01", endDate: "2024-01-31" };
 

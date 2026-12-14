@@ -19,8 +19,8 @@ import type { ReactNode } from "react";
 import { useClientAuth } from "#/client/components/site";
 import { CLIENT_THEME } from "#/client/theme/themes";
 import { track } from "#/client/track/track";
-import { TRACK_SOURCES, TRACK_TARGETS } from "#/client/track/track.constants";
 import { trackClick } from "#/client/track/track.taxonomy";
+import { TRACK_SOURCES, TRACK_TARGETS } from "#/constants/track.constants";
 import type { Locale } from "#/i18n/i18n.types";
 
 /** 图标操作项（消息入口）：与用户菜单触发器等高 */

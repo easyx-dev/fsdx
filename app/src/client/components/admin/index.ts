@@ -31,3 +31,4 @@ export { RoleCell } from "./RoleCell";
 export * from "./stores";
 export { splitPanelBudget, TABLE_BUDGET } from "./table-budget";
 export { UserRefCell } from "./UserRefCell";
+export { useClientUserBriefs } from "./use-client-user-briefs";

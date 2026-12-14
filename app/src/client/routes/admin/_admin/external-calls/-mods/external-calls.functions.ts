@@ -13,7 +13,7 @@ import {
 	externalCallAnalyticsSchema,
 	externalCallListSchema,
 	externalCallRetrySchema,
-	externalTargetSaveSchema,
+	externalTargetUpsertSchema,
 	externalTraceListSchema,
 	externalTraceRetrySchema,
 } from "#/services/external-call/external-call.schemas";
@@ -121,7 +121,7 @@ export const getExternalTargetListSFn = createServerFn({ method: "GET" })
 /** 保存档案（新建 / 编辑） */
 export const saveExternalTargetSFn = createServerFn({ method: "POST" })
 	.middleware([adminPermGuard(ADMIN_PERMISSIONS.EXTERNAL_CALL_CONFIG)])
-	.validator(externalTargetSaveSchema)
+	.validator(externalTargetUpsertSchema)
 	.handler(async ({ data, context }) =>
 		saveExternalTarget(data, {
 			id: context.user.id,

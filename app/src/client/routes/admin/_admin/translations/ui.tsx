@@ -37,11 +37,11 @@ import { downloadExport } from "#/utils/export-file";
 import { callSfn, sfnUnwrap } from "#/utils/sfn-error";
 import { useListQuery } from "#/utils/use-list-query";
 import {
-	deleteSFn,
+	deleteUiTranslationSFn,
 	exportUITranslationsSFn,
-	getListSFn,
+	getUiTranslationListSFn,
 	importUITranslationsSFn,
-	saveSFn,
+	saveUiTranslationSFn,
 } from "./-mods/ui-translations.functions";
 
 /** UI 翻译行记录类型 */
@@ -67,7 +67,7 @@ const NO_MANAGE_PERMISSION = "无「管理翻译」权限";
 
 export const Route = createFileRoute("/admin/_admin/translations/ui")({
 	component: UITranslationPage,
-	loader: async () => await getListSFn({ data: {} }),
+	loader: async () => await getUiTranslationListSFn({ data: {} }),
 });
 
 function UITranslationPage() {
@@ -87,7 +87,7 @@ function UITranslationPage() {
 		errorMessage: "加载翻译列表失败",
 		fetcher: useCallback(
 			({ page, pageSize, sortField, sortOrder, filters }) =>
-				getListSFn({
+				getUiTranslationListSFn({
 					data: {
 						locale: filters.locale,
 						keyword: filters.keyword || undefined,
@@ -122,7 +122,7 @@ function UITranslationPage() {
 			message.error(err instanceof Error ? err.message : "操作失败");
 			return;
 		}
-		const [, err] = await sfnUnwrap(saveSFn({ data: parsed }));
+		const [, err] = await sfnUnwrap(saveUiTranslationSFn({ data: parsed }));
 		if (err) return;
 		message.success(editing ? "翻译已更新" : "翻译已创建");
 		setModalOpen(false);
@@ -145,7 +145,7 @@ function UITranslationPage() {
 	}
 
 	async function handleDelete(id: string) {
-		const [, err] = await sfnUnwrap(deleteSFn({ data: { id } }), {
+		const [, err] = await sfnUnwrap(deleteUiTranslationSFn({ data: { id } }), {
 			error: "删除失败",
 		});
 		if (err) return;

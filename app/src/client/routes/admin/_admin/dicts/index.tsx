@@ -38,7 +38,7 @@ import {
 	deleteDictItemSFn,
 	deleteDictSFn,
 	exportDictsSFn,
-	getDictItemsSFn,
+	getDictItemListSFn,
 	getDictListSFn,
 	importDictsSFn,
 	setDictItemStatusSFn,
@@ -88,7 +88,7 @@ function DictsPage() {
 			({ page, pageSize, sortField, sortOrder, filters }) => {
 				// 未选择字典时不发请求，直接返回空结果
 				if (!filters.dictSlug) return Promise.resolve(EMPTY_ITEM_PAGE);
-				return getDictItemsSFn({
+				return getDictItemListSFn({
 					data: {
 						dictSlug: filters.dictSlug,
 						page,
