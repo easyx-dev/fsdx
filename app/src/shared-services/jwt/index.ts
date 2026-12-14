@@ -83,6 +83,12 @@ export function createJwt(opts: { secret: string; logger: Logger }): JwtModule {
 				.sign(key);
 		},
 		async verifyToken(token: string): Promise<JwtPayload | null> {
+			// 密钥缺失时 jose 会因零长度密钥直接抛错，这里显式短路：否则「配置缺失」会伪装成
+			// 「令牌无效」——只表现为所有人 401，排查成本高（启动期另有 fail-fast 断言）
+			if (!opts.secret) {
+				opts.logger.error("环境变量 JWT_SECRET 未配置，JWT 校验一律失败");
+				return null;
+			}
 			try {
 				const { payload } = await jwtVerify(token, key);
 				const parsed = jwtPayloadSchema.safeParse(payload);
@@ -112,6 +118,11 @@ export function createJwt(opts: { secret: string; logger: Logger }): JwtModule {
 				.sign(key);
 		},
 		async verifyApiToken(token: string): Promise<ApiTokenPayload | null> {
+			// 同 verifyToken：密钥缺失属配置问题，不与「令牌非法」混为一谈
+			if (!opts.secret) {
+				opts.logger.error("环境变量 JWT_SECRET 未配置，API 令牌校验一律失败");
+				return null;
+			}
 			try {
 				const { payload } = await jwtVerify(token, key, {
 					audience: API_TOKEN_AUDIENCE,

@@ -41,6 +41,18 @@ import { setTaskErrorHandler } from "#/shared-services/scheduler";
 const GRACEFUL_SHUTDOWN_TIMEOUT = 10_000;
 
 /**
+ * 必填环境变量断言：缺失即启动失败
+ *
+ * `JWT_SECRET` 缺失时签发抛错、校验恒为 null，症状是「所有人登录失败 / 401」而不是明确报错，
+ * 排查成本高；在启动期拦截，让漏配在部署阶段就暴露。
+ */
+function assertRequiredEnv() {
+	if (!process.env.JWT_SECRET) {
+		throw new Error("环境变量 JWT_SECRET 未配置，无法签发与校验 JWT Token");
+	}
+}
+
+/**
  * 推送渠道重放器：把观测层的重试转发到既有投递重发
  * 投递记录是幂等单元（重发会把状态复位后立即再投），因此观测层无需重复实现
  */
@@ -54,6 +66,7 @@ async function replayPushDelivery(ctx: { key?: string }): Promise<void> {
 
 export async function bootstrap() {
 	logger.info("服务启动初始化开始");
+	assertRequiredEnv();
 	// 程序化数据库迁移（fail-fast：迁移失败即应用启动失败，避免 schema 不一致静默运行，
 	// 生产部署由 deploy.sh 通过健康检查捕获迁移结果）
 	await runMigrations();
