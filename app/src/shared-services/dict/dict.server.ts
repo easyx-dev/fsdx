@@ -3,7 +3,7 @@
  */
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { PRESET_DICTS, SEED_DICTS } from "#/constants";
-import { db, withTransaction } from "#/db/index";
+import { db, type Tx, withTransaction } from "#/db/index";
 import { dict, dictItem } from "#/db/schema";
 import { clearNamespace } from "#/shared-services/cache";
 import {
@@ -433,85 +433,111 @@ export async function importDicts(
 	};
 
 	await withTransaction(async (tx) => {
-		const importedSlugs = new Set(data.dicts.map((d) => d.slug));
-		const existingDicts = await tx
-			.select({ slug: dict.slug })
-			.from(dict)
-			.where(isNull(dict.deletedAt));
-		for (const d of existingDicts) importedSlugs.add(d.slug);
-
-		for (const d of data.dicts) {
-			const [existing] = await tx
-				.select()
-				.from(dict)
-				.where(and(eq(dict.slug, d.slug), isNull(dict.deletedAt)))
-				.limit(1);
-			if (existing) {
-				await tx
-					.update(dict)
-					.set({
-						name: d.name,
-						description: d.description ?? existing.description,
-						updatedAt: new Date(),
-					})
-					.where(eq(dict.id, existing.id));
-				result.dictsUpdated++;
-			} else {
-				await tx.insert(dict).values({
-					name: d.name,
-					slug: d.slug,
-					description: d.description,
-				});
-				result.dictsCreated++;
-			}
+		const importedSlugs = await collectImportedSlugs(tx, data);
+		for (const item of data.dicts) {
+			await upsertImportedDict(tx, item, result);
 		}
-
 		for (const item of data.dictItems) {
-			if (!importedSlugs.has(item.dictSlug)) {
-				result.itemsSkipped++;
-				continue;
-			}
-			const [existing] = await tx
-				.select()
-				.from(dictItem)
-				.where(
-					and(
-						eq(dictItem.dictSlug, item.dictSlug),
-						eq(dictItem.value, item.value),
-						isNull(dictItem.deletedAt),
-					),
-				)
-				.limit(1);
-			if (existing) {
-				await tx
-					.update(dictItem)
-					.set({
-						label: item.label,
-						sortOrder: item.sortOrder ?? existing.sortOrder,
-						status: item.status ?? existing.status,
-						extraType: item.extraType ?? existing.extraType,
-						extra: item.extra ?? existing.extra,
-						color: item.color ?? existing.color,
-						updatedAt: new Date(),
-					})
-					.where(eq(dictItem.id, existing.id));
-				result.itemsUpdated++;
-			} else {
-				await tx.insert(dictItem).values({
-					dictSlug: item.dictSlug,
-					label: item.label,
-					value: item.value,
-					sortOrder: item.sortOrder ?? 0,
-					status: item.status ?? "active",
-					extraType: item.extraType ?? null,
-					extra: item.extra ?? null,
-					color: item.color ?? null,
-				});
-				result.itemsCreated++;
-			}
+			await upsertImportedDictItem(tx, item, importedSlugs, result);
 		}
 	});
 
 	await loadDictCache();
 	return result;
+}
+
+/** 已存在（含软删）与本次待导入的 slug 全集，供条目判断所属字典是否已落库 */
+async function collectImportedSlugs(
+	tx: Tx,
+	data: DictImportData,
+): Promise<Set<string>> {
+	const importedSlugs = new Set(data.dicts.map((d) => d.slug));
+	const existingDicts = await tx
+		.select({ slug: dict.slug })
+		.from(dict)
+		.where(isNull(dict.deletedAt));
+	for (const d of existingDicts) importedSlugs.add(d.slug);
+	return importedSlugs;
+}
+
+/** 单个字典：同名未删则改名与描述（描述缺省保留原值），否则新建 */
+async function upsertImportedDict(
+	tx: Tx,
+	item: DictImportData["dicts"][number],
+	result: DictImportResult,
+): Promise<void> {
+	const [existing] = await tx
+		.select()
+		.from(dict)
+		.where(and(eq(dict.slug, item.slug), isNull(dict.deletedAt)))
+		.limit(1);
+	if (existing) {
+		await tx
+			.update(dict)
+			.set({
+				name: item.name,
+				description: item.description ?? existing.description,
+				updatedAt: new Date(),
+			})
+			.where(eq(dict.id, existing.id));
+		result.dictsUpdated++;
+		return;
+	}
+	await tx.insert(dict).values({
+		name: item.name,
+		slug: item.slug,
+		description: item.description,
+	});
+	result.dictsCreated++;
+}
+
+/** 单个字典条目：所属字典不在导入范围内则跳过；同名同值未删则更新（缺省字段保留原值），否则新建 */
+async function upsertImportedDictItem(
+	tx: Tx,
+	item: DictImportData["dictItems"][number],
+	importedSlugs: Set<string>,
+	result: DictImportResult,
+): Promise<void> {
+	if (!importedSlugs.has(item.dictSlug)) {
+		result.itemsSkipped++;
+		return;
+	}
+	const [existing] = await tx
+		.select()
+		.from(dictItem)
+		.where(
+			and(
+				eq(dictItem.dictSlug, item.dictSlug),
+				eq(dictItem.value, item.value),
+				isNull(dictItem.deletedAt),
+			),
+		)
+		.limit(1);
+	if (existing) {
+		await tx
+			.update(dictItem)
+			.set({
+				label: item.label,
+				sortOrder: item.sortOrder ?? existing.sortOrder,
+				status: item.status ?? existing.status,
+				extraType: item.extraType ?? existing.extraType,
+				extra: item.extra ?? existing.extra,
+				color: item.color ?? existing.color,
+				updatedAt: new Date(),
+			})
+			.where(eq(dictItem.id, existing.id));
+		result.itemsUpdated++;
+		return;
+	}
+	await tx.insert(dictItem).values({
+		dictSlug: item.dictSlug,
+		label: item.label,
+		value: item.value,
+		sortOrder: item.sortOrder ?? 0,
+		status: item.status ?? "active",
+		extraType: item.extraType ?? null,
+		extra: item.extra ?? null,
+		color: item.color ?? null,
+	});
+	result.itemsCreated++;
 }

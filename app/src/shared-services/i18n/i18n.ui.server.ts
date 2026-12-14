@@ -165,7 +165,6 @@ export async function upsertUITranslation(params: {
 			});
 	}
 
-	// 失效缓存
 	await refreshUITranslationCache(params.locale);
 
 	return { success: true };
@@ -184,6 +183,12 @@ export async function deleteUITranslation(id: string): Promise<boolean> {
 
 	return true;
 }
+
+/** 待导入的 UI 翻译行（已去重、valueType 已规范化） */
+type UiTranslationRow = Omit<
+	typeof uiTranslation.$inferInsert,
+	"id" | "createdAt" | "updatedAt"
+>;
 
 /** UI 翻译导出数据格式 */
 export interface UiTranslationExportData {
@@ -215,42 +220,14 @@ export async function getAllUITranslationsForExport(): Promise<
 export async function importUiTranslations(
 	data: UiTranslationExportData,
 ): Promise<TranslationImportResult> {
-	// 规范化 valueType 并去重（拷贝数据，避免污染入参）
-	const dedupMap = new Map<
-		string,
-		Omit<typeof uiTranslation.$inferInsert, "id" | "createdAt" | "updatedAt">
-	>();
-	for (const item of data.translations) {
-		const valueType = EDITOR_TYPES.includes(item.valueType as EditorType)
-			? (item.valueType as EditorType)
-			: "input";
-		dedupMap.set(`${item.locale}::${item.key}`, {
-			locale: item.locale,
-			key: item.key,
-			value: item.value,
-			valueType,
-		});
-	}
-	const batch = Array.from(dedupMap.values());
+	const batch = dedupUiTranslationRows(data.translations);
 	if (batch.length === 0) return { created: 0, updated: 0 };
 
 	const affectedLocales = [...new Set(batch.map((item) => item.locale))];
-
-	// 统计：单次查询已存在的 (locale, key)，据此判定新增/更新，避免逐条 select
-	const existingRows = await db
-		.select({ locale: uiTranslation.locale, key: uiTranslation.key })
-		.from(uiTranslation)
-		.where(inArray(uiTranslation.locale, affectedLocales));
-	const existingKeys = new Set(
-		existingRows.map((row) => `${row.locale}::${row.key}`),
+	const { created, updated } = await countUiTranslationChanges(
+		batch,
+		affectedLocales,
 	);
-
-	let created = 0;
-	let updated = 0;
-	for (const item of batch) {
-		if (existingKeys.has(`${item.locale}::${item.key}`)) updated++;
-		else created++;
-	}
 
 	// 批量原子 upsert：整批一次写入，基于唯约束冲突更新
 	await db
@@ -265,12 +242,52 @@ export async function importUiTranslations(
 			},
 		});
 
-	// 失效受影响语言的缓存
 	await Promise.all(
 		affectedLocales.map((locale) =>
 			refreshUITranslationCache(locale as Locale),
 		),
 	);
 
+	return { created, updated };
+}
+
+/** 规范化 valueType 并按 (locale, key) 去重（拷贝数据，避免污染入参） */
+function dedupUiTranslationRows(
+	translations: UiTranslationExportData["translations"],
+): UiTranslationRow[] {
+	const dedupMap = new Map<string, UiTranslationRow>();
+	for (const item of translations) {
+		const valueType = EDITOR_TYPES.includes(item.valueType as EditorType)
+			? (item.valueType as EditorType)
+			: "input";
+		dedupMap.set(`${item.locale}::${item.key}`, {
+			locale: item.locale,
+			key: item.key,
+			value: item.value,
+			valueType,
+		});
+	}
+	return Array.from(dedupMap.values());
+}
+
+/** 统计：单次查询已存在的 (locale, key)，据此判定新增/更新，避免逐条 select */
+async function countUiTranslationChanges(
+	batch: UiTranslationRow[],
+	affectedLocales: string[],
+): Promise<{ created: number; updated: number }> {
+	const existingRows = await db
+		.select({ locale: uiTranslation.locale, key: uiTranslation.key })
+		.from(uiTranslation)
+		.where(inArray(uiTranslation.locale, affectedLocales));
+	const existingKeys = new Set(
+		existingRows.map((row) => `${row.locale}::${row.key}`),
+	);
+
+	let created = 0;
+	let updated = 0;
+	for (const item of batch) {
+		if (existingKeys.has(`${item.locale}::${item.key}`)) updated++;
+		else created++;
+	}
 	return { created, updated };
 }

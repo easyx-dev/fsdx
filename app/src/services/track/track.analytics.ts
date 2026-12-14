@@ -310,6 +310,99 @@ async function resolveBreakdown(key: string): Promise<string | undefined> {
 	return rows.length > 0 ? key : undefined;
 }
 
+/** 主查询窗口的聚合：KPI、事件排行、维度分布、Top 页面与趋势 */
+function loadAnalyticsBase(params: {
+	start: Date;
+	end: Date;
+	granularity: "hour" | "day" | "week";
+	metric: "count" | "users";
+	eventNames: string[] | undefined;
+	breakdown: string | undefined;
+	fillGaps: boolean;
+}) {
+	const { start, end, granularity, metric, eventNames, breakdown } = params;
+	return Promise.all([
+		getAnalyticsKpis(start, end, eventNames),
+		getEventRanking(start, end, eventNames),
+		getDimensionDistributions(start, end, metric, eventNames),
+		getTopPages(start, end),
+		getAnalyticsTrend(
+			start,
+			end,
+			granularity,
+			metric,
+			eventNames,
+			breakdown,
+			"current",
+			params.fillGaps,
+		),
+	]);
+}
+
+/** 对比窗口的 KPI 与趋势（单系列趋势补齐空桶，保证与主窗口按索引对齐） */
+async function loadAnalyticsCompare(params: {
+	start: Date;
+	end: Date;
+	granularity: "hour" | "day" | "week";
+	metric: "count" | "users";
+	eventNames: string[] | undefined;
+	breakdown: string | undefined;
+	compare: Exclude<TrackAnalyticsQuery["compare"], "none" | undefined>;
+}): Promise<{
+	kpis: Awaited<ReturnType<typeof getAnalyticsKpis>>;
+	trend: TimeSeriesPoint[];
+}> {
+	const window = buildCompareWindow(params.start, params.end, params.compare);
+	const [kpis, trend] = await Promise.all([
+		getAnalyticsKpis(window.start, window.end, params.eventNames),
+		getAnalyticsTrend(
+			window.start,
+			window.end,
+			params.granularity,
+			params.metric,
+			params.eventNames,
+			params.breakdown,
+			params.compare,
+			true,
+		),
+	]);
+	return { kpis, trend };
+}
+
+/** 给事件排行与维度分布补上相对总量的占比 */
+function withAnalyticsRatios(
+	totalEvents: number,
+	ranking: Omit<EventRankingItem, "ratio">[],
+	dimensions: Record<string, Omit<DimensionDistributionItem, "ratio">[]>,
+): {
+	eventRanking: EventRankingItem[];
+	dimensionDistributions: Record<string, DimensionDistributionItem[]>;
+} {
+	return {
+		eventRanking: ranking.map((r) => ({
+			...r,
+			ratio: toRatio(r.count, totalEvents),
+		})),
+		dimensionDistributions: Object.fromEntries(
+			Object.entries(dimensions).map(([key, items]) => [
+				key,
+				items.map((d) => ({ ...d, ratio: toRatio(d.count, totalEvents) })),
+			]),
+		),
+	};
+}
+
+/** 周期对比的指标变化率 */
+function buildAnalyticsDeltas(
+	kpis: Awaited<ReturnType<typeof getAnalyticsKpis>>,
+	deltaKpis: Awaited<ReturnType<typeof getAnalyticsKpis>>,
+): NonNullable<TrackAnalyticsResult["deltas"]> {
+	return {
+		totalEvents: calcDelta(kpis.totalEvents, deltaKpis.totalEvents),
+		uniqueUsers: calcDelta(kpis.uniqueUsers, deltaKpis.uniqueUsers),
+	};
+}
+
 /** 执行事件分析，返回趋势、事件排行、维度分布、Top 页面与 KPI */
 export async function getTrackAnalytics(
 	query: TrackAnalyticsQuery,
@@ -328,77 +421,40 @@ export async function getTrackAnalytics(
 	const start = toDayRange(startDate).start;
 	const end = toDayRange(endDate).end;
 
-	// 拆解维度走元属性白名单校验，非法则忽略拆解
-	const validBreakdown = breakdown
-		? await resolveBreakdown(breakdown)
-		: undefined;
+	const context = {
+		start,
+		end,
+		granularity,
+		metric,
+		eventNames,
+		// 拆解维度走元属性白名单校验，非法则忽略拆解
+		breakdown: breakdown ? await resolveBreakdown(breakdown) : undefined,
+	};
 
-	const [kpis, ranking, dimensions, topPages, trend] = await Promise.all([
-		getAnalyticsKpis(start, end, eventNames),
-		getEventRanking(start, end, eventNames),
-		getDimensionDistributions(start, end, metric, eventNames),
-		getTopPages(start, end),
-		getAnalyticsTrend(
-			start,
-			end,
-			granularity,
-			metric,
-			eventNames,
-			validBreakdown,
-			"current",
-			compare !== "none",
-		),
-	]);
+	const [kpis, ranking, dimensions, topPages, trend] = await loadAnalyticsBase({
+		...context,
+		fillGaps: compare !== "none",
+	});
 
 	// 周期对比：额外查询对比窗口的 KPI 与趋势并合并
-	let timeSeries = trend;
-	let deltaKpis: Awaited<ReturnType<typeof getAnalyticsKpis>> | null = null;
-	if (compare !== "none") {
-		const window = buildCompareWindow(start, end, compare);
-		const [cmpKpis, cmpTrend] = await Promise.all([
-			getAnalyticsKpis(window.start, window.end, eventNames),
-			getAnalyticsTrend(
-				window.start,
-				window.end,
-				granularity,
-				metric,
-				eventNames,
-				validBreakdown,
-				compare,
-				true,
-			),
-		]);
-		deltaKpis = cmpKpis;
-		timeSeries = [...trend, ...cmpTrend];
-	}
+	const compared =
+		compare === "none"
+			? undefined
+			: await loadAnalyticsCompare({ ...context, compare });
 
-	const totalEvents = kpis.totalEvents;
-	const eventRanking: EventRankingItem[] = ranking.map((r) => ({
-		...r,
-		ratio: toRatio(r.count, totalEvents),
-	}));
-	const dimensionDistributions = Object.fromEntries(
-		Object.entries(dimensions).map(([key, items]) => [
-			key,
-			items.map((d) => ({ ...d, ratio: toRatio(d.count, totalEvents) })),
-		]),
+	const { eventRanking, dimensionDistributions } = withAnalyticsRatios(
+		kpis.totalEvents,
+		ranking,
+		dimensions,
 	);
 
-	const deltas =
-		compare !== "none" && deltaKpis
-			? {
-					totalEvents: calcDelta(kpis.totalEvents, deltaKpis.totalEvents),
-					uniqueUsers: calcDelta(kpis.uniqueUsers, deltaKpis.uniqueUsers),
-				}
-			: undefined;
-
 	return {
-		totalEvents,
+		totalEvents: kpis.totalEvents,
 		uniqueUsers: kpis.uniqueUsers,
-		timeSeries,
+		timeSeries: compared ? [...trend, ...compared.trend] : trend,
 		eventRanking,
 		dimensionDistributions,
 		topPages,
-		deltas,
+		deltas: compared ? buildAnalyticsDeltas(kpis, compared.kpis) : undefined,
 	};
 }

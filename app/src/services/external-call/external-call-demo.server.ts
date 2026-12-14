@@ -146,6 +146,61 @@ const CHAIN_STEPS = [
 	{ key: "push_result", operation: "demo.push_result" },
 ] as const;
 
+/** 单个链路步骤定义 */
+type ChainStep = (typeof CHAIN_STEPS)[number];
+
+/**
+ * 执行单步链路调用
+ *
+ * 网络 / 超时类失败会抛错，与 5xx 一样只返回 failed——是否中断由循环顶部的
+ * failMode 分支决定，页面因此始终能拿到步骤摘要。
+ */
+async function runChainStep(
+	step: ChainStep,
+	shouldFail: boolean,
+): Promise<"success" | "failed"> {
+	try {
+		const response = await externalFetch<unknown>(
+			{
+				system: DEMO_SYSTEM,
+				operation: step.operation,
+				kind: "http",
+				method: "POST",
+				url: `https://demo.mock/v1/${step.key}`,
+				headers: DEMO_SECRET_HEADERS,
+				requestBody: { step: step.key },
+				replay: {
+					mode: "handler",
+					key: step.key,
+					payload: { step: step.key },
+				},
+			},
+			{
+				transport: createMockTransport(
+					shouldFail
+						? { status: 500, body: { error: "boom" } }
+						: { status: 200 },
+				),
+			},
+		);
+		return response.ok ? "success" : "failed";
+	} catch {
+		return "failed";
+	}
+}
+
+/** 中断后续步骤：显式留痕，避免链路看起来「少了一步」 */
+async function skipChainStep(
+	trace: Awaited<ReturnType<typeof startTrace>>,
+	step: ChainStep,
+	failedAt: string,
+): Promise<void> {
+	await trace.skip(
+		{ system: DEMO_SYSTEM, operation: step.operation, kind: "http" },
+		`前序步骤 ${failedAt} 失败，按 failMode=abort 跳过`,
+	);
+}
+
 /** 场景 ②：跑一条三步链路 */
 export async function runDemoChain(
 	input: DemoChainInput,
@@ -163,54 +218,13 @@ export async function runDemoChain(
 			for (const [index, step] of CHAIN_STEPS.entries()) {
 				const stepNo = index + 1;
 				if (failedAt && input.failMode === "abort") {
-					// 中断后续步骤：显式留痕，避免链路看起来「少了一步」
-					await trace.skip(
-						{
-							system: DEMO_SYSTEM,
-							operation: step.operation,
-							kind: "http",
-						},
-						`前序步骤 ${failedAt} 失败，按 failMode=abort 跳过`,
-					);
+					await skipChainStep(trace, step, failedAt);
 					steps.push({ key: step.key, status: "skipped" });
 					continue;
 				}
-				const shouldFail = input.failAt === stepNo;
-				try {
-					const response = await externalFetch<unknown>(
-						{
-							system: DEMO_SYSTEM,
-							operation: step.operation,
-							kind: "http",
-							method: "POST",
-							url: `https://demo.mock/v1/${step.key}`,
-							headers: DEMO_SECRET_HEADERS,
-							requestBody: { step: step.key },
-							replay: {
-								mode: "handler",
-								key: step.key,
-								payload: { step: step.key },
-							},
-						},
-						{
-							transport: createMockTransport(
-								shouldFail
-									? { status: 500, body: { error: "boom" } }
-									: { status: 200 },
-							),
-						},
-					);
-					steps.push({
-						key: step.key,
-						status: response.ok ? "success" : "failed",
-					});
-					if (!response.ok) failedAt = step.key;
-				} catch {
-					// 网络 / 超时类失败会抛错：与 5xx 一样只记账，交给循环顶部的
-					// failMode 分支决定后续步骤是跳过还是继续，页面因此始终能拿到步骤摘要
-					steps.push({ key: step.key, status: "failed" });
-					failedAt = step.key;
-				}
+				const status = await runChainStep(step, input.failAt === stepNo);
+				steps.push({ key: step.key, status });
+				if (status === "failed") failedAt = step.key;
 			}
 		});
 	} finally {

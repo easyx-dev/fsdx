@@ -16,10 +16,10 @@ import type {
 	TrackEventQueryResult,
 } from "#/types/track";
 
-/** 分页查询埋点事件 */
-export async function searchTrackEvents(
+/** 组装筛选项为条件数组：未传的筛选项不生成条件 */
+function buildTrackEventConditions(
 	query: TrackEventQuery,
-): Promise<TrackEventQueryResult> {
+): (SQLWrapper | undefined)[] {
 	const {
 		name: eventName,
 		userId,
@@ -27,12 +27,7 @@ export async function searchTrackEvents(
 		keyword,
 		startDate,
 		endDate,
-		page = 1,
-		pageSize = 20,
-		sortField,
-		sortOrder,
 	} = query;
-
 	const conditions: (SQLWrapper | undefined)[] = [];
 
 	if (eventName) {
@@ -60,6 +55,16 @@ export async function searchTrackEvents(
 		conditions.push(lt(trackEventTable.time, toDayRange(endDate).end));
 	}
 
+	return conditions;
+}
+
+/** 分页查询埋点事件 */
+export async function searchTrackEvents(
+	query: TrackEventQuery,
+): Promise<TrackEventQueryResult> {
+	const { page = 1, pageSize = 20, sortField, sortOrder } = query;
+
+	const conditions = buildTrackEventConditions(query);
 	const whereCondition = conditions.length > 0 ? and(...conditions) : undefined;
 
 	const offset = paginationOffset(page, pageSize);

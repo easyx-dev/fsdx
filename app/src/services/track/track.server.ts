@@ -99,22 +99,9 @@ async function trackEventInternal(
 	skipRateLimit: boolean,
 ): Promise<void> {
 	// 频控：单会话超限直接丢弃（服务端可信事件跳过）
-	if (!skipRateLimit && (await isTrackSessionRateLimited(input.sessionId))) {
-		logger.warn(
-			{ sessionId: input.sessionId, ip: input.ip },
-			"埋点事件被丢弃：会话上报频率超限",
-		);
-		return;
-	}
+	if (!skipRateLimit && (await dropBySessionRateLimit(input))) return;
 
-	// 时间钳制：异常客户端时间以服务端时间为准
-	const time = clampTrackEventTime(input.time);
-	if (time !== input.time) {
-		logger.warn(
-			{ originalTime: input.time, sessionId: input.sessionId, ip: input.ip },
-			"埋点事件时间超出合理区间，已改用服务端时间",
-		);
-	}
+	const time = resolveEventTime(input);
 
 	// 缓存未就绪时不校验，允许写入（启动阶段兜底）
 	if (!isTrackMetaCacheLoaded()) {
@@ -125,16 +112,51 @@ async function trackEventInternal(
 		return;
 	}
 
-	// 校验事件名是否在元事件中注册
+	if (!(await passesTrackValidation(input))) return;
+
+	pushToBuffer(input, time);
+}
+
+/** 会话频控：超限时记日志并返回 true（调用方据此丢弃事件） */
+async function dropBySessionRateLimit(
+	input: TrackEventInput,
+): Promise<boolean> {
+	if (!(await isTrackSessionRateLimited(input.sessionId))) return false;
+	logger.warn(
+		{ sessionId: input.sessionId, ip: input.ip },
+		"埋点事件被丢弃：会话上报频率超限",
+	);
+	return true;
+}
+
+/** 时间钳制：异常客户端时间以服务端时间为准 */
+function resolveEventTime(input: TrackEventInput): number {
+	const time = clampTrackEventTime(input.time);
+	if (time !== input.time) {
+		logger.warn(
+			{ originalTime: input.time, sessionId: input.sessionId, ip: input.ip },
+			"埋点事件时间超出合理区间，已改用服务端时间",
+		);
+	}
+	return time;
+}
+
+/** 校验事件名与属性；任一不通过即记日志并返回 false（该事件整条丢弃） */
+async function passesTrackValidation(input: TrackEventInput): Promise<boolean> {
 	if (!(await isTrackEventNameRegistered(input.name))) {
 		logger.warn(
 			{ name: input.name, sessionId: input.sessionId, ip: input.ip },
 			"埋点事件被丢弃：事件名未注册",
 		);
-		return;
+		return false;
 	}
+	return passesPropertyValidation(input);
+}
 
-	// 校验属性键和值类型
+/** 逐键校验属性：$ 开头只校验键是否注册，其余还需值类型匹配 */
+async function passesPropertyValidation(
+	input: TrackEventInput,
+): Promise<boolean> {
 	for (const key of Object.keys(input.properties)) {
 		const value = input.properties[key];
 
@@ -145,7 +167,7 @@ async function trackEventInternal(
 					{ name: input.name, key, sessionId: input.sessionId, ip: input.ip },
 					"埋点事件被丢弃：系统属性键未注册",
 				);
-				return;
+				return false;
 			}
 			continue;
 		}
@@ -156,7 +178,7 @@ async function trackEventInternal(
 				{ name: input.name, key, sessionId: input.sessionId, ip: input.ip },
 				"埋点事件被丢弃：属性键未注册",
 			);
-			return;
+			return false;
 		}
 
 		if (!isValidPropertyValue(value, expectedType)) {
@@ -171,11 +193,10 @@ async function trackEventInternal(
 				},
 				"埋点事件被丢弃：属性值类型校验失败",
 			);
-			return;
+			return false;
 		}
 	}
-
-	pushToBuffer(input, time);
+	return true;
 }
 
 function pushToBuffer(input: TrackEventInput, time: number): void {

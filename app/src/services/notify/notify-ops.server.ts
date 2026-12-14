@@ -63,6 +63,68 @@ function isSuppressed(eventKey: string, windowSeconds: number): boolean {
 }
 
 /**
+ * 站内信兜底：接收人动态解析（root 与持有 push:ops 的管理员），人员变动自动跟进
+ *
+ * 单条落库失败只记日志，不影响其余收件人与后续外发。
+ */
+async function writeOpsInbox(input: NotifyOpsInput): Promise<void> {
+	const inboxRecipients = await listAdminRecipientsByPermission(
+		ADMIN_PERMISSIONS.PUSH_OPS,
+	);
+	await Promise.all(
+		inboxRecipients.map((admin) =>
+			writeInbox({
+				user: { type: "admin", id: admin.id },
+				title: input.title,
+				content: input.content,
+				category: "ops",
+			}).catch((err: unknown) => {
+				logger.error(
+					{ error: err instanceof Error ? err.message : String(err) },
+					"运维通知站内信落库失败",
+				);
+			}),
+		),
+	);
+}
+
+/** 组装运维收件人：配置的邮箱 + 恒带一条端点接收人（没配群机器人时被静默跳过） */
+async function buildOpsRecipients(): Promise<PushRecipient[]> {
+	const emails = await resolveOpsEmails();
+	return [
+		...emails.map((address) => ({ kind: "email" as const, address })),
+		{ kind: "endpoint" as const },
+	];
+}
+
+/** 外发一条运维通知，并按投递结果埋点；一条都没送达时记 error（仍不外流告警） */
+async function dispatchOpsNotice(input: NotifyOpsInput): Promise<void> {
+	const recipients = await buildOpsRecipients();
+
+	const result = await send({
+		scene: PUSH_SCENES.opsDefault,
+		recipients,
+		title: input.title,
+		content: input.content,
+		eventKey: input.eventKey,
+		variables: {
+			title: input.title,
+			content: input.content,
+			time: new Date().toISOString(),
+		},
+	});
+
+	const resultLabel = result.delivered > 0 ? "delivered" : "failed";
+	notifyOpsTotal.inc({ event_key: input.eventKey, result: resultLabel });
+	if (result.delivered === 0) {
+		logger.error(
+			{ eventKey: input.eventKey, skipped: result.skipped },
+			"运维通知未投递成功（无可用渠道或全部失败），不再递归告警",
+		);
+	}
+}
+
+/**
  * 发一条运维告警
  *
  * 永不抛错：任何失败都只落日志与指标，调用方（错误处理链）不会被二次触发。
@@ -79,54 +141,8 @@ export async function notifyOps(input: NotifyOpsInput): Promise<void> {
 			return;
 		}
 
-		// 站内信兜底：接收人动态解析（root 与持有 push:ops 的管理员），人员变动自动跟进
-		const inboxRecipients = await listAdminRecipientsByPermission(
-			ADMIN_PERMISSIONS.PUSH_OPS,
-		);
-		await Promise.all(
-			inboxRecipients.map((admin) =>
-				writeInbox({
-					user: { type: "admin", id: admin.id },
-					title: input.title,
-					content: input.content,
-					category: "ops",
-				}).catch((err: unknown) => {
-					logger.error(
-						{ error: err instanceof Error ? err.message : String(err) },
-						"运维通知站内信落库失败",
-					);
-				}),
-			),
-		);
-
-		const emails = await resolveOpsEmails();
-		const recipients: PushRecipient[] = [
-			...emails.map((address) => ({ kind: "email" as const, address })),
-			// 恒带一条端点接收人：策略里配了群机器人就能收到，没配则被静默跳过
-			{ kind: "endpoint" as const },
-		];
-
-		const result = await send({
-			scene: PUSH_SCENES.opsDefault,
-			recipients,
-			title: input.title,
-			content: input.content,
-			eventKey: input.eventKey,
-			variables: {
-				title: input.title,
-				content: input.content,
-				time: new Date().toISOString(),
-			},
-		});
-
-		const resultLabel = result.delivered > 0 ? "delivered" : "failed";
-		notifyOpsTotal.inc({ event_key: input.eventKey, result: resultLabel });
-		if (result.delivered === 0) {
-			logger.error(
-				{ eventKey: input.eventKey, skipped: result.skipped },
-				"运维通知未投递成功（无可用渠道或全部失败），不再递归告警",
-			);
-		}
+		await writeOpsInbox(input);
+		await dispatchOpsNotice(input);
 	} catch (err) {
 		notifyOpsTotal.inc({ event_key: input.eventKey, result: "failed" });
 		logger.error(

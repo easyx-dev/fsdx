@@ -14,7 +14,7 @@ import {
 	configTranslationCache,
 } from "#/shared-services/config/config.cache";
 import { logger } from "#/shared-services/logger";
-import { PRESET_CONFIGS } from "./config.presets";
+import { PRESET_CONFIGS, type PresetConfig } from "./config.presets";
 import type { configImportSchema } from "./config.schemas";
 import { decryptConfigValue, encryptConfigValue } from "./config-secret.server";
 
@@ -208,60 +208,80 @@ export async function ensurePresetConfigs(): Promise<void> {
 			.where(eq(systemConfig.key, preset.key))
 			.limit(1);
 		if (existing?.deletedAt) {
-			// 预置配置不允许删除，恢复软删除的记录
-			await db
-				.update(systemConfig)
-				.set({
-					value:
-						preset.isSecret && preset.value
-							? encryptConfigValue(preset.value)
-							: preset.value,
-					isSecret: preset.isSecret ?? false,
-					clientVisible: preset.clientVisible,
-					valueType: preset.valueType,
-					groupName: preset.groupName,
-					description: preset.description,
-					deletedAt: null,
-					updatedAt: new Date(),
-				})
-				.where(eq(systemConfig.id, existing.id));
-			logger.info({ key: preset.key }, "预置系统配置已恢复");
+			await restorePresetConfig(preset, existing);
 			continue;
 		}
 		if (!existing) {
-			await db.insert(systemConfig).values({
-				...preset,
-				value:
-					preset.isSecret && preset.value
-						? encryptConfigValue(preset.value)
-						: preset.value,
-				isSecret: preset.isSecret ?? false,
-			});
-			logger.info({ key: preset.key }, "预置系统配置已创建");
+			await insertPresetConfig(preset);
 			continue;
 		}
-		// 已存在：仅同步 valueType 变更（value / description / groupName / clientVisible 属用户可编辑项，不被覆盖）。
-		// 预置项标记为敏感且当前值仍为空时同步 isSecret——空值无需加密，避免启动期强制依赖主密钥；
-		// 已有明文值不自动转密文（保持 isSecret=false），否则读取时会走错解密切径。
-		const valueTypeChanged = existing.valueType !== preset.valueType;
-		const syncSecret =
-			(preset.isSecret ?? false) && !existing.isSecret && !existing.value;
-		if (valueTypeChanged || syncSecret) {
-			await db
-				.update(systemConfig)
-				.set({
-					...(valueTypeChanged ? { valueType: preset.valueType } : {}),
-					...(syncSecret ? { isSecret: true } : {}),
-					updatedAt: new Date(),
-				})
-				.where(eq(systemConfig.id, existing.id));
-			logger.info(
-				{ key: preset.key, valueTypeChanged, syncSecret },
-				"预置系统配置已同步",
-			);
-		}
+		await syncPresetConfig(preset, existing);
 	}
 	await loadConfigCache();
+}
+
+/** 恢复被软删除的预置项（敏感值重新加密后写回） */
+async function restorePresetConfig(
+	preset: PresetConfig,
+	existing: ConfigRecord,
+): Promise<void> {
+	await db
+		.update(systemConfig)
+		.set({
+			value:
+				preset.isSecret && preset.value
+					? encryptConfigValue(preset.value)
+					: preset.value,
+			isSecret: preset.isSecret ?? false,
+			clientVisible: preset.clientVisible,
+			valueType: preset.valueType,
+			groupName: preset.groupName,
+			description: preset.description,
+			deletedAt: null,
+			updatedAt: new Date(),
+		})
+		.where(eq(systemConfig.id, existing.id));
+	logger.info({ key: preset.key }, "预置系统配置已恢复");
+}
+
+/** 插入缺失的预置项 */
+async function insertPresetConfig(preset: PresetConfig): Promise<void> {
+	await db.insert(systemConfig).values({
+		...preset,
+		value:
+			preset.isSecret && preset.value
+				? encryptConfigValue(preset.value)
+				: preset.value,
+		isSecret: preset.isSecret ?? false,
+	});
+	logger.info({ key: preset.key }, "预置系统配置已创建");
+}
+
+/**
+ * 已存在：仅同步 valueType 变更（value / description / groupName / clientVisible 属用户可编辑项，不被覆盖）。
+ * 预置项标记为敏感且当前值仍为空时同步 isSecret——空值无需加密，避免启动期强制依赖主密钥；
+ * 已有明文值不自动转密文（保持 isSecret=false），否则读取时会走错解密切径。
+ */
+async function syncPresetConfig(
+	preset: PresetConfig,
+	existing: ConfigRecord,
+): Promise<void> {
+	const valueTypeChanged = existing.valueType !== preset.valueType;
+	const syncSecret =
+		(preset.isSecret ?? false) && !existing.isSecret && !existing.value;
+	if (!valueTypeChanged && !syncSecret) return;
+	await db
+		.update(systemConfig)
+		.set({
+			...(valueTypeChanged ? { valueType: preset.valueType } : {}),
+			...(syncSecret ? { isSecret: true } : {}),
+			updatedAt: new Date(),
+		})
+		.where(eq(systemConfig.id, existing.id));
+	logger.info(
+		{ key: preset.key, valueTypeChanged, syncSecret },
+		"预置系统配置已同步",
+	);
 }
 
 /** 客户端可见的配置行：先取缓存，缓存 miss 则查库并回填 */

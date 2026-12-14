@@ -23,6 +23,9 @@ export interface ContentTranslationResult {
 	valueType: EditorType;
 }
 
+/** content_translation 行 */
+type ContentTranslationRow = typeof contentTranslation.$inferSelect;
+
 /**
  * 将翻译数据合并到单条记录中，覆盖对应字段的值
  */
@@ -115,29 +118,42 @@ export async function getContentTranslations(
 			),
 		);
 
-	if (Array.isArray(entityIds)) {
-		const result: Record<string, Record<string, ContentTranslationResult>> = {};
-		for (const row of rows) {
-			if (!result[row.entityId]) result[row.entityId] = {};
-			result[row.entityId][row.fieldName] = {
-				fieldName: row.fieldName,
-				value: row.value,
-				valueType: row.valueType as EditorType,
-			};
-		}
-		return result;
-	}
+	return Array.isArray(entityIds)
+		? groupTranslationsByEntity(rows)
+		: mapTranslationsByField(rows);
+}
 
+/** 批量场景的返回形态：按 entityId 分组 */
+function groupTranslationsByEntity(
+	rows: ContentTranslationRow[],
+): Record<string, Record<string, ContentTranslationResult>> {
+	const result: Record<string, Record<string, ContentTranslationResult>> = {};
+	for (const row of rows) {
+		if (!result[row.entityId]) result[row.entityId] = {};
+		result[row.entityId][row.fieldName] = toContentTranslationResult(row);
+	}
+	return result;
+}
+
+/** 单条场景的返回形态：直接按 fieldName 映射 */
+function mapTranslationsByField(
+	rows: ContentTranslationRow[],
+): Record<string, ContentTranslationResult> {
 	const result: Record<string, ContentTranslationResult> = {};
 	for (const row of rows) {
-		result[row.fieldName] = {
-			fieldName: row.fieldName,
-			value: row.value,
-			valueType: row.valueType as EditorType,
-		};
+		result[row.fieldName] = toContentTranslationResult(row);
 	}
-
 	return result;
+}
+
+function toContentTranslationResult(
+	row: ContentTranslationRow,
+): ContentTranslationResult {
+	return {
+		fieldName: row.fieldName,
+		value: row.value,
+		valueType: row.valueType as EditorType,
+	};
 }
 
 /**
@@ -319,7 +335,6 @@ export async function upsertContentTranslation(params: {
 			});
 	}
 
-	// 系统配置翻译变更时刷新对应缓存
 	if (params.entityType === "system_config") {
 		await refreshConfigTranslationCache(params.locale);
 	}
@@ -428,7 +443,6 @@ export async function deleteContentTranslation(id: string): Promise<boolean> {
 
 	await db.delete(contentTranslation).where(eq(contentTranslation.id, id));
 
-	// 系统配置翻译删除时刷新对应缓存
 	if (existing.entityType === "system_config" && existing.locale) {
 		await refreshConfigTranslationCache(existing.locale as Locale);
 	}

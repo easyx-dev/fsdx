@@ -4,7 +4,7 @@
  * 与明细查询（external-call.server）分离：分析页只做只读聚合，
  * 时间桶按管理端时区切分，跨度由服务层钳制（与其它分析页一致）。
  */
-import { and, eq, gte, lte, sql } from "drizzle-orm";
+import { and, eq, gte, lte, type SQL, sql } from "drizzle-orm";
 import { db } from "#/db/index";
 import { externalCall, externalCallAttempt } from "#/db/schema";
 import type { ExternalCallAnalyticsParams } from "./external-call.schemas";
@@ -107,6 +107,101 @@ function withRatio(
 	}));
 }
 
+/** KPI 聚合：总量、失败量、死信量与成功调用 P95 */
+function queryKpi(scope: SQL | undefined) {
+	return db
+		.select({
+			total: sql<number>`count(*)::int`,
+			failed: sql<number>`count(*) filter (where ${externalCall.status} in ('failed','dead'))::int`,
+			dead: sql<number>`count(*) filter (where ${externalCall.status} = 'dead')::int`,
+			// 有序集聚合不支持 FILTER：用 CASE 把非成功调用置空（percentile_cont 忽略 NULL）
+			p95: sql<number>`coalesce(percentile_cont(0.95) within group (order by case when ${externalCall.status} = 'success' then ${externalCall.durationMs} end), 0)::int`,
+		})
+		.from(externalCall)
+		.where(scope);
+}
+
+/** 趋势序列：按时间桶 × 维度值聚合 */
+function queryTrend(
+	params: ExternalCallAnalyticsParams,
+	scope: SQL | undefined,
+) {
+	return (
+		db
+			.select({
+				bucket: sql<string>`to_char(date_trunc(${params.granularity}, ${externalCall.createdAt} at time zone ${ANALYTICS_TIME_ZONE}), ${bucketFormat(params.granularity)})`,
+				series: sql<string>`coalesce(${groupColumn(params.groupBy)}::text, 'unknown')`,
+				value: sql<number>`count(*)::int`,
+			})
+			.from(externalCall)
+			.where(scope)
+			// 按序号分组/排序：同一条 SQL 里 granularity 与 timezone 是不同占位符（$1/$6、$2/$7），
+			// 逐字重复表达式会让 PG 判定「不在 GROUP BY 中」，序号写法规避该陷阱
+			.groupBy(sql`1`, sql`2`)
+			.orderBy(sql`1`)
+	);
+}
+
+/** 按 groupBy 维度的排行（Top 10） */
+function queryGroupRanking(
+	params: ExternalCallAnalyticsParams,
+	scope: SQL | undefined,
+) {
+	return db
+		.select({
+			name: sql<string>`coalesce(${groupColumn(params.groupBy)}::text, 'unknown')`,
+			count: sql<number>`count(*)::int`,
+		})
+		.from(externalCall)
+		.where(scope)
+		.groupBy(sql`coalesce(${groupColumn(params.groupBy)}::text, 'unknown')`)
+		.orderBy(sql`count(*) desc`)
+		.limit(10);
+}
+
+/** 错误归因排行（Top 10） */
+function queryErrorRanking(scope: SQL | undefined) {
+	return db
+		.select({
+			name: sql<string>`coalesce(${externalCall.errorKind}::text, 'unknown')`,
+			count: sql<number>`count(*)::int`,
+		})
+		.from(externalCall)
+		.where(and(scope, sql`${externalCall.errorKind} is not null`))
+		.groupBy(sql`coalesce(${externalCall.errorKind}::text, 'unknown')`)
+		.orderBy(sql`count(*) desc`)
+		.limit(10);
+}
+
+/** 各外部系统的延迟分位（按调用量 Top 10，仅统计成功调用） */
+function queryLatencyBySystem(scope: SQL | undefined) {
+	return db
+		.select({
+			system: externalCall.system,
+			p50: sql<number>`coalesce(percentile_cont(0.5) within group (order by ${externalCall.durationMs}), 0)::int`,
+			p95: sql<number>`coalesce(percentile_cont(0.95) within group (order by ${externalCall.durationMs}), 0)::int`,
+			p99: sql<number>`coalesce(percentile_cont(0.99) within group (order by ${externalCall.durationMs}), 0)::int`,
+			samples: sql<number>`count(*)::int`,
+		})
+		.from(externalCall)
+		.where(and(scope, eq(externalCall.status, "success")))
+		.groupBy(externalCall.system)
+		.orderBy(sql`count(*) desc`)
+		.limit(10);
+}
+
+/** 重试次数 = 尝试记录里 attempt_no > 1 的条数（0 号是租约回收补写的中断记录） */
+function queryRetryAttempts(start: Date, end: Date) {
+	return db
+		.select({
+			count: sql<number>`count(*) filter (where ${externalCallAttempt.attemptNo} > 1)::int`,
+		})
+		.from(externalCallAttempt)
+		.where(
+			sql`${externalCallAttempt.callId} in (select id from external_call where ${externalCall.createdAt} >= ${start} and ${externalCall.createdAt} <= ${end})`,
+		);
+}
+
 /** 汇总分析数据 */
 export async function getExternalCallAnalytics(
 	params: ExternalCallAnalyticsParams,
@@ -123,70 +218,12 @@ export async function getExternalCallAnalytics(
 
 	const [kpiRows, trendRows, groupRows, errorRows, latencyRows, retryRows] =
 		await Promise.all([
-			db
-				.select({
-					total: sql<number>`count(*)::int`,
-					failed: sql<number>`count(*) filter (where ${externalCall.status} in ('failed','dead'))::int`,
-					dead: sql<number>`count(*) filter (where ${externalCall.status} = 'dead')::int`,
-					// 有序集聚合不支持 FILTER：用 CASE 把非成功调用置空（percentile_cont 忽略 NULL）
-					p95: sql<number>`coalesce(percentile_cont(0.95) within group (order by case when ${externalCall.status} = 'success' then ${externalCall.durationMs} end), 0)::int`,
-				})
-				.from(externalCall)
-				.where(scope),
-			db
-				.select({
-					bucket: sql<string>`to_char(date_trunc(${params.granularity}, ${externalCall.createdAt} at time zone ${ANALYTICS_TIME_ZONE}), ${bucketFormat(params.granularity)})`,
-					series: sql<string>`coalesce(${groupColumn(params.groupBy)}::text, 'unknown')`,
-					value: sql<number>`count(*)::int`,
-				})
-				.from(externalCall)
-				.where(scope)
-				// 按序号分组/排序：同一条 SQL 里 granularity 与 timezone 是不同占位符（$1/$6、$2/$7），
-				// 逐字重复表达式会让 PG 判定「不在 GROUP BY 中」，序号写法规避该陷阱
-				.groupBy(sql`1`, sql`2`)
-				.orderBy(sql`1`),
-			db
-				.select({
-					name: sql<string>`coalesce(${groupColumn(params.groupBy)}::text, 'unknown')`,
-					count: sql<number>`count(*)::int`,
-				})
-				.from(externalCall)
-				.where(scope)
-				.groupBy(sql`coalesce(${groupColumn(params.groupBy)}::text, 'unknown')`)
-				.orderBy(sql`count(*) desc`)
-				.limit(10),
-			db
-				.select({
-					name: sql<string>`coalesce(${externalCall.errorKind}::text, 'unknown')`,
-					count: sql<number>`count(*)::int`,
-				})
-				.from(externalCall)
-				.where(and(scope, sql`${externalCall.errorKind} is not null`))
-				.groupBy(sql`coalesce(${externalCall.errorKind}::text, 'unknown')`)
-				.orderBy(sql`count(*) desc`)
-				.limit(10),
-			db
-				.select({
-					system: externalCall.system,
-					p50: sql<number>`coalesce(percentile_cont(0.5) within group (order by ${externalCall.durationMs}), 0)::int`,
-					p95: sql<number>`coalesce(percentile_cont(0.95) within group (order by ${externalCall.durationMs}), 0)::int`,
-					p99: sql<number>`coalesce(percentile_cont(0.99) within group (order by ${externalCall.durationMs}), 0)::int`,
-					samples: sql<number>`count(*)::int`,
-				})
-				.from(externalCall)
-				.where(and(scope, eq(externalCall.status, "success")))
-				.groupBy(externalCall.system)
-				.orderBy(sql`count(*) desc`)
-				.limit(10),
-			// 重试次数 = 尝试记录里 attempt_no > 1 的条数（0 号是租约回收补写的中断记录）
-			db
-				.select({
-					count: sql<number>`count(*) filter (where ${externalCallAttempt.attemptNo} > 1)::int`,
-				})
-				.from(externalCallAttempt)
-				.where(
-					sql`${externalCallAttempt.callId} in (select id from external_call where ${externalCall.createdAt} >= ${start} and ${externalCall.createdAt} <= ${end})`,
-				),
+			queryKpi(scope),
+			queryTrend(params, scope),
+			queryGroupRanking(params, scope),
+			queryErrorRanking(scope),
+			queryLatencyBySystem(scope),
+			queryRetryAttempts(start, end),
 		]);
 
 	const kpi = kpiRows[0] ?? { total: 0, failed: 0, dead: 0, p95: 0 };

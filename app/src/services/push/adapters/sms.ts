@@ -41,8 +41,17 @@ function resolveTemplate(
 	return config.templates.find((t) => t.code === templateCode);
 }
 
-/** 发送一条短信 */
-export async function sendSms(input: AdapterInput): Promise<AdapterResult> {
+/** 一次短信投递所需的全部渠道参数 */
+interface SmsDispatchPlan {
+	template: SmsTemplateEntry;
+	signName: string;
+	accessKeyId: string;
+	accessKeySecret: string;
+	phoneNumber: string;
+}
+
+/** 校验渠道配置并解析投递计划；不通过时直接返回可上抛的失败结果 */
+function resolveSmsPlan(input: AdapterInput): AdapterResult | SmsDispatchPlan {
 	if (input.recipient.kind !== "sms") {
 		return {
 			ok: false,
@@ -81,14 +90,21 @@ export async function sendSms(input: AdapterInput): Promise<AdapterResult> {
 		return { ok: false, errorKind: "config", error: "短信服务商未注册" };
 	}
 
-	const params = toNamedParams(template, input.variables);
-	const request = new SendSmsRequest({
-		phoneNumbers: input.recipient.address,
+	return {
+		template,
 		signName,
-		templateCode: template.templateId,
-		templateParam: JSON.stringify(params),
-	});
+		accessKeyId,
+		accessKeySecret,
+		phoneNumber: input.recipient.address,
+	};
+}
 
+/** 调阿里云发送；业务错误不可重试，网络类错误交 classifyError 归因 */
+async function dispatchAliyunSms(
+	accessKeyId: string,
+	accessKeySecret: string,
+	request: SendSmsRequest,
+): Promise<AdapterResult> {
 	try {
 		const client = getAliyunClient(accessKeyId, accessKeySecret);
 		const response = await client.sendSms(request);
@@ -108,4 +124,20 @@ export async function sendSms(input: AdapterInput): Promise<AdapterResult> {
 	} catch (err) {
 		return classifyError(err);
 	}
+}
+
+/** 发送一条短信 */
+export async function sendSms(input: AdapterInput): Promise<AdapterResult> {
+	const plan = resolveSmsPlan(input);
+	if ("ok" in plan) return plan;
+
+	const params = toNamedParams(plan.template, input.variables);
+	const request = new SendSmsRequest({
+		phoneNumbers: plan.phoneNumber,
+		signName: plan.signName,
+		templateCode: plan.template.templateId,
+		templateParam: JSON.stringify(params),
+	});
+
+	return dispatchAliyunSms(plan.accessKeyId, plan.accessKeySecret, request);
 }

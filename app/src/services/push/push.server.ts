@@ -195,38 +195,27 @@ function currentRequestId(): string | null {
 	return getRequestId() ?? null;
 }
 
+/** 未产生任何投递的汇总（接收人全数计入跳过） */
+function skipSummary(batchId: string, skipped: number): SendResult {
+	return { batchId, delivered: 0, failed: 0, recipientsFailed: 0, skipped };
+}
+
+/** 策略阶梯里的一组渠道（组内并行、组间降级） */
+interface DispatchStage {
+	channels: PushChannelRecord[];
+	label?: string;
+}
+
 /**
- * 按策略阶梯投递
+ * 解析本次投递的渠道阶梯：指定渠道走单组，否则按场景策略展开
  *
- * 对每个接收人：组内并行、组间降级——某组任一渠道成功即停止降级；
- * 全部组都失败则触发场景耗尽回调（运维告警的入口）。
+ * 返回 undefined 表示本次没有可用通道（策略停用或指定渠道不可用），已在此记日志。
  */
-export async function send(input: SendInput): Promise<SendResult> {
-	const batchId = randomUUID();
-
-	if (input.dedupeKey) {
-		const [existing] = await db
-			.select({ id: pushDelivery.id })
-			.from(pushDelivery)
-			.where(eq(pushDelivery.dedupeKey, input.dedupeKey))
-			.limit(1);
-		if (existing) {
-			return {
-				batchId,
-				delivered: 0,
-				failed: 0,
-				recipientsFailed: 0,
-				skipped: input.recipients.length,
-			};
-		}
-	}
-
-	const allChannels = await listAllChannels();
-	const byCode = new Map(allChannels.map((c) => [c.code, c]));
-	const byId = new Map(allChannels.map((c) => [c.id, c]));
-
-	let stages: { channels: PushChannelRecord[]; label?: string }[] = [];
-	let policyTemplateCode: string | undefined;
+async function resolveDispatchStages(
+	input: SendInput,
+	byCode: Map<string, PushChannelRecord>,
+	byId: Map<string, PushChannelRecord>,
+): Promise<{ stages: DispatchStage[]; templateCode?: string } | undefined> {
 	if (input.channelCode) {
 		const channel = byCode.get(input.channelCode);
 		if (!channel?.enabled) {
@@ -234,118 +223,176 @@ export async function send(input: SendInput): Promise<SendResult> {
 				{ channelCode: input.channelCode, scene: input.scene },
 				"指定渠道不可用，投递跳过",
 			);
-			return {
-				batchId,
-				delivered: 0,
-				failed: 0,
-				recipientsFailed: 0,
-				skipped: input.recipients.length,
-			};
+			return undefined;
 		}
-		stages = [{ channels: [channel], label: "指定渠道" }];
-	} else {
-		const policy = await getPolicyByCode(input.scene);
-		if (!policy?.enabled) {
-			logger.warn({ scene: input.scene }, "推送场景不存在或已停用，投递跳过");
-			return {
-				batchId,
-				delivered: 0,
-				failed: 0,
-				recipientsFailed: 0,
-				skipped: input.recipients.length,
-			};
-		}
-		policyTemplateCode = policy.templateCode ?? undefined;
-		stages = policy.stages.map((stage) => ({
+		return { stages: [{ channels: [channel], label: "指定渠道" }] };
+	}
+
+	const policy = await getPolicyByCode(input.scene);
+	if (!policy?.enabled) {
+		logger.warn({ scene: input.scene }, "推送场景不存在或已停用，投递跳过");
+		return undefined;
+	}
+	return {
+		templateCode: policy.templateCode ?? undefined,
+		stages: policy.stages.map((stage) => ({
 			channels: stage.channelIds
 				.map((id) => byId.get(id))
 				.filter((c): c is PushChannelRecord => Boolean(c?.enabled)),
 			label: stage.label,
-		}));
+		})),
+	};
+}
+
+/** 单个接收人的阶梯投递结果 */
+interface RecipientOutcome {
+	/** 成功的「渠道 × 接收人」条数 */
+	delivered: number;
+	/** 失败的「渠道 × 接收人」尝试数 */
+	failed: number;
+	/** 是否有渠道承接（false 表示该接收人被跳过） */
+	attempted: boolean;
+	/** 是否已有一个渠道成功（成功即停止降级） */
+	deliveredAny: boolean;
+}
+
+/** 整批投递共享的上下文（接收人之外的部分在一次 send 内不变） */
+interface LadderDispatchContext {
+	batchId: string;
+	scene: string;
+	stages: DispatchStage[];
+	resolved: {
+		title?: string;
+		content: string;
+		format?: "text" | "markdown" | "html";
+		templateCode?: string;
+	};
+	variables?: Record<string, string>;
+	dedupeKey?: string;
+	eventKey?: string;
+}
+
+/** 幂等键是否已有投递记录（单实例先查后插足够） */
+async function hasDedupeDelivery(dedupeKey: string): Promise<boolean> {
+	const [existing] = await db
+		.select({ id: pushDelivery.id })
+		.from(pushDelivery)
+		.where(eq(pushDelivery.dedupeKey, dedupeKey))
+		.limit(1);
+	return Boolean(existing);
+}
+
+/** 在一组渠道内并行投递一次，返回成功条数与尝试条数 */
+async function attemptStage(
+	ctx: LadderDispatchContext,
+	stageIndex: number,
+	recipient: PushRecipient,
+	candidates: PushChannelRecord[],
+): Promise<{ succeeded: number; tried: number }> {
+	const results = await Promise.all(
+		candidates.map((channel) =>
+			enqueueAndAttempt({
+				batchId: ctx.batchId,
+				scene: ctx.scene,
+				stageIndex,
+				channel,
+				recipient,
+				title: ctx.resolved.title,
+				content: ctx.resolved.content,
+				format: ctx.resolved.format,
+				templateCode: ctx.resolved.templateCode,
+				variables: ctx.variables,
+				dedupeKey: ctx.dedupeKey,
+				eventKey: ctx.eventKey,
+			}),
+		),
+	);
+
+	const succeeded = results.filter(
+		(r: AttemptResult) => r.status === "success",
+	).length;
+	return { succeeded, tried: results.length };
+}
+
+/** 一个接收人按阶梯投递：组内并行、组间降级，任一组成功即停止 */
+async function deliverToRecipient(
+	ctx: LadderDispatchContext,
+	recipient: PushRecipient,
+): Promise<RecipientOutcome> {
+	let delivered = 0;
+	let failed = 0;
+	let attempted = false;
+	let deliveredAny = false;
+
+	for (const [stageIndex, stage] of ctx.stages.entries()) {
+		const candidates = stage.channels.filter((channel) =>
+			channelAccepts(channel, recipient),
+		);
+		if (candidates.length === 0) continue;
+		attempted = true;
+
+		const outcome = await attemptStage(ctx, stageIndex, recipient, candidates);
+		delivered += outcome.succeeded;
+		failed += outcome.tried - outcome.succeeded;
+		if (outcome.succeeded > 0) {
+			deliveredAny = true;
+			break;
+		}
 	}
 
-	const templateCode = input.templateCode ?? policyTemplateCode;
-	const resolved = await resolveContent({
-		templateCode,
-		title: input.title,
-		content: input.content,
-		format: input.format,
-		variables: input.variables,
-	});
+	return { delivered, failed, attempted, deliveredAny };
+}
 
+/**
+ * 整批接收人的阶梯投递与计数汇总
+ *
+ * 一次场景投递 = 一条调用链：多渠道路径与多个接收人的外部调用归到同一个 traceId 下，
+ * 管理端因此能看见「这次通知到底调了几个外部接口、哪几个失败了」。
+ */
+async function deliverToAllRecipients(
+	ctx: LadderDispatchContext,
+	recipients: PushRecipient[],
+): Promise<{
+	delivered: number;
+	failed: number;
+	recipientsFailed: number;
+	skipped: number;
+}> {
 	let delivered = 0;
 	let failed = 0;
 	let recipientsFailed = 0;
 	let skipped = 0;
 
-	// 一次场景投递 = 一条调用链：多渠道路径与多个接收人的外部调用归到同一个 traceId 下，
-	// 管理端因此能看见「这次通知到底调了几个外部接口、哪几个失败了」
 	const trace = await startTrace({
 		source: "push",
 		name: "push.send",
-		sourceRef: batchId,
+		sourceRef: ctx.batchId,
 		context: {
-			scene: input.scene,
-			recipients: input.recipients.length,
-			stages: stages.length,
+			scene: ctx.scene,
+			recipients: recipients.length,
+			stages: ctx.stages.length,
 		},
 	});
 
 	try {
 		await trace.run(async () => {
-			for (const recipient of input.recipients) {
-				let recipientDelivered = false;
-				let recipientAttempted = false;
+			for (const recipient of recipients) {
+				const outcome = await deliverToRecipient(ctx, recipient);
+				delivered += outcome.delivered;
+				failed += outcome.failed;
 
-				for (const [stageIndex, stage] of stages.entries()) {
-					const candidates = stage.channels.filter((channel) =>
-						channelAccepts(channel, recipient),
-					);
-					if (candidates.length === 0) continue;
-					recipientAttempted = true;
-
-					const results = await Promise.all(
-						candidates.map((channel) =>
-							enqueueAndAttempt({
-								batchId,
-								scene: input.scene,
-								stageIndex,
-								channel,
-								recipient,
-								title: resolved.title,
-								content: resolved.content,
-								format: resolved.format,
-								templateCode: resolved.templateCode,
-								variables: input.variables,
-								dedupeKey: input.dedupeKey,
-								eventKey: input.eventKey,
-							}),
-						),
-					);
-
-					const succeeded = results.filter(
-						(r: AttemptResult) => r.status === "success",
-					).length;
-					delivered += succeeded;
-					failed += results.length - succeeded;
-					if (succeeded > 0) {
-						recipientDelivered = true;
-						break;
-					}
-				}
-
-				if (!recipientAttempted) {
+				if (!outcome.attempted) {
 					skipped += 1;
 					logger.debug(
-						{ scene: input.scene, kind: recipient.kind },
+						{ scene: ctx.scene, kind: recipient.kind },
 						"接收人没有匹配的渠道，跳过",
 					);
 					continue;
 				}
-				if (!recipientDelivered) {
+				if (!outcome.deliveredAny) {
 					recipientsFailed += 1;
 					fireSceneExhausted({
-						scene: input.scene,
+						scene: ctx.scene,
 						recipient:
 							recipient.kind === "endpoint" ? "endpoint" : recipient.address,
 					});
@@ -356,7 +403,51 @@ export async function send(input: SendInput): Promise<SendResult> {
 		await trace.finish();
 	}
 
-	return { batchId, delivered, failed, recipientsFailed, skipped };
+	return { delivered, failed, recipientsFailed, skipped };
+}
+
+/**
+ * 按策略阶梯投递
+ *
+ * 对每个接收人：组内并行、组间降级——某组任一渠道成功即停止降级；
+ * 全部组都失败则触发场景耗尽回调（运维告警的入口）。
+ */
+export async function send(input: SendInput): Promise<SendResult> {
+	const batchId = randomUUID();
+
+	if (input.dedupeKey && (await hasDedupeDelivery(input.dedupeKey))) {
+		return skipSummary(batchId, input.recipients.length);
+	}
+
+	const allChannels = await listAllChannels();
+	const byCode = new Map(allChannels.map((c) => [c.code, c]));
+	const byId = new Map(allChannels.map((c) => [c.id, c]));
+
+	const dispatch = await resolveDispatchStages(input, byCode, byId);
+	if (!dispatch) return skipSummary(batchId, input.recipients.length);
+
+	const resolved = await resolveContent({
+		templateCode: input.templateCode ?? dispatch.templateCode,
+		title: input.title,
+		content: input.content,
+		format: input.format,
+		variables: input.variables,
+	});
+
+	const counts = await deliverToAllRecipients(
+		{
+			batchId,
+			scene: input.scene,
+			stages: dispatch.stages,
+			resolved,
+			variables: input.variables,
+			dedupeKey: input.dedupeKey,
+			eventKey: input.eventKey,
+		},
+		input.recipients,
+	);
+
+	return { batchId, ...counts };
 }
 
 /** 测试发送：指定渠道直发，仍落投递记录便于追溯 */

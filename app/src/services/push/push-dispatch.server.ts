@@ -15,9 +15,13 @@ import {
 	pushDeliveryTotal,
 	pushQueueWaitSeconds,
 } from "#/shared-services/metrics";
-import { RETRYABLE_ERROR_KINDS } from "#/types/push";
+import { type PushErrorKind, RETRYABLE_ERROR_KINDS } from "#/types/push";
 import { maskAddress } from "#/utils/mask";
-import { type AdapterChannel, dispatchToAdapter } from "./adapters";
+import {
+	type AdapterChannel,
+	type AdapterResult,
+	dispatchToAdapter,
+} from "./adapters";
 import { PUSH_DELIVERY } from "./push.constants";
 import { getPolicyByCode } from "./push-config.server";
 import { backoffDelaySeconds } from "./push-render";
@@ -141,58 +145,95 @@ export async function attemptDelivery(
 	const durationMs = Date.now() - startedAt;
 
 	if (result.ok) {
-		pushDeliveryTotal.inc({
-			channel: channel.code,
-			scene: row.scene,
-			status: "success",
-		});
-		pushDeliveryDurationSeconds.observe(durationMs / 1000, {
-			channel: channel.code,
-		});
-		// 外部调用观测：成功与失败都入库（失败含归因与响应摘要），重放交由 push 的投递重发
-		recordExternalCall({
-			system: `push.${channel.type}`,
-			operation: "push.delivery",
-			kind: "http",
-			method: "POST",
-			url: `push://${channel.code}`,
-			replay: { mode: "handler", key: row.id, payload: { deliveryId: row.id } },
-			duration: durationMs,
-			success: true,
-			status: result.httpStatus,
-			responseBody: result.responseBody,
-			metadata: {
-				deliveryId: row.id,
-				batchId: row.batchId,
-				scene: row.scene,
-				attempt: row.attempts,
-			},
-		});
-		await db
-			.update(pushDelivery)
-			.set({
-				status: "success",
-				nextRetryAt: null,
-				durationMs,
-				responseStatus: result.httpStatus ?? null,
-				responseBody: result.responseBody ?? null,
-				lastError: null,
-				errorKind: null,
-				updatedAt: new Date(),
-			})
-			.where(eq(pushDelivery.id, row.id));
+		await persistDeliverySuccess(row, channel, result, durationMs);
 		return { executed: true, status: "success" };
 	}
 
-	const errorKind = result.errorKind ?? "unknown";
+	const plan = planFailure(row, result.errorKind ?? "unknown");
+	await persistDeliveryFailure(row, channel, result, plan, durationMs);
+	if (plan.status === "dead") {
+		await notifyDeadDelivery(row, channel, result, plan.errorKind);
+	}
+	return { executed: true, status: plan.status };
+}
+
+/** 失败后的处置计划：终态，或安排一次重试 */
+interface FailurePlan {
+	errorKind: PushErrorKind;
+	status: "failed" | "dead";
+	nextRetryAt: Date | null;
+}
+
+/** 判定失败归因后的下一步状态与重试时间（仅可重试归因且未达尝试上限才安排重试） */
+function planFailure(row: DeliveryRow, errorKind: PushErrorKind): FailurePlan {
 	const retryable =
 		RETRYABLE_ERROR_KINDS.includes(errorKind) && row.attempts < row.maxAttempts;
-	const nextStatus = retryable ? "failed" : "dead";
-	const nextRetryAt = retryable
-		? new Date(Date.now() + backoffDelaySeconds(row.attempts) * 1000)
-		: null;
+	return {
+		errorKind,
+		status: retryable ? "failed" : "dead",
+		nextRetryAt: retryable
+			? new Date(Date.now() + backoffDelaySeconds(row.attempts) * 1000)
+			: null,
+	};
+}
 
-	// 失败也要进外部调用记录：否则「失败了什么、失败几次」只能靠日志猜
+/** 落成功结果：指标 → 外部调用记录 → 状态回写 */
+async function persistDeliverySuccess(
+	row: DeliveryRow,
+	channel: AdapterChannel,
+	result: AdapterResult,
+	durationMs: number,
+): Promise<void> {
+	pushDeliveryTotal.inc({
+		channel: channel.code,
+		scene: row.scene,
+		status: "success",
+	});
+	pushDeliveryDurationSeconds.observe(durationMs / 1000, {
+		channel: channel.code,
+	});
+	// 外部调用观测：成功与失败都入库（失败含归因与响应摘要），重放交由 push 的投递重发
+	recordExternalCall({
+		system: `push.${channel.type}`,
+		operation: "push.delivery",
+		kind: "http",
+		method: "POST",
+		url: `push://${channel.code}`,
+		replay: { mode: "handler", key: row.id, payload: { deliveryId: row.id } },
+		duration: durationMs,
+		success: true,
+		status: result.httpStatus,
+		responseBody: result.responseBody,
+		metadata: {
+			deliveryId: row.id,
+			batchId: row.batchId,
+			scene: row.scene,
+			attempt: row.attempts,
+		},
+	});
+	await db
+		.update(pushDelivery)
+		.set({
+			status: "success",
+			nextRetryAt: null,
+			durationMs,
+			responseStatus: result.httpStatus ?? null,
+			responseBody: result.responseBody ?? null,
+			lastError: null,
+			errorKind: null,
+			updatedAt: new Date(),
+		})
+		.where(eq(pushDelivery.id, row.id));
+}
+
+/** 失败也要进外部调用记录：否则「失败了什么、失败几次」只能靠日志猜 */
+function recordFailureCall(
+	row: DeliveryRow,
+	channel: AdapterChannel,
+	result: AdapterResult,
+	plan: FailurePlan,
+	durationMs: number,
+): void {
 	recordExternalCall({
 		system: `push.${channel.type}`,
 		operation: "push.delivery",
@@ -210,23 +251,20 @@ export async function attemptDelivery(
 			batchId: row.batchId,
 			scene: row.scene,
 			attempt: row.attempts,
-			errorKind,
+			errorKind: plan.errorKind,
 		},
 	});
+}
 
-	pushDeliveryTotal.inc({
-		channel: channel.code,
-		scene: row.scene,
-		status: nextStatus,
-	});
-	pushChannelFailuresTotal.inc({ channel: channel.code, reason: errorKind });
-	pushDeliveryDurationSeconds.observe(durationMs / 1000, {
-		channel: channel.code,
-	});
-
-	// 可重试失败是过程态记 warn，转终态才是需要人介入的错误
-	const logPayload = {
-		// 日志文件的读取面比管理端更广，接收地址在日志里脱敏；管理端界面展示原始值
+/** 失败日志的公共载荷（接收地址脱敏：日志文件的读取面比管理端更广） */
+function buildFailureLogPayload(
+	row: DeliveryRow,
+	channel: AdapterChannel,
+	plan: FailurePlan,
+	result: AdapterResult,
+	durationMs: number,
+) {
+	return {
 		recipient: maskAddress(row.recipient),
 		deliveryId: row.id,
 		batchId: row.batchId,
@@ -235,57 +273,105 @@ export async function attemptDelivery(
 		channelType: channel.type,
 		attempt: row.attempts,
 		maxAttempts: row.maxAttempts,
-		errorKind,
-		status: nextStatus,
+		errorKind: plan.errorKind,
+		status: plan.status,
 		durationMs,
 		httpStatus: result.httpStatus,
 	};
-	if (nextStatus === "dead") {
-		logger.error(
-			{ ...logPayload, error: result.error },
-			"推送投递失败，转入终态",
-		);
-	} else {
-		logger.warn(
-			{ ...logPayload, error: result.error, nextRetryAt },
-			"推送投递失败，等待重试",
-		);
-	}
+}
 
+/** 把失败状态与归因回写到投递记录 */
+async function writeFailureState(
+	row: DeliveryRow,
+	plan: FailurePlan,
+	result: AdapterResult,
+	durationMs: number,
+): Promise<void> {
 	await db
 		.update(pushDelivery)
 		.set({
-			status: nextStatus,
-			nextRetryAt,
+			status: plan.status,
+			nextRetryAt: plan.nextRetryAt,
 			lastError: result.error?.slice(0, 2000) ?? null,
-			errorKind,
+			errorKind: plan.errorKind,
 			durationMs,
 			responseStatus: result.httpStatus ?? null,
 			responseBody: result.responseBody ?? null,
 			updatedAt: new Date(),
 		})
 		.where(eq(pushDelivery.id, row.id));
+}
 
-	if (nextStatus === "dead") {
-		const alertsEnabled = await isFailureAlertEnabled(row.scene);
-		if (alertsEnabled) {
-			hooks.onDeliveryDead?.({
-				deliveryId: row.id,
-				scene: row.scene,
-				channelCode: channel.code,
-				channelType: channel.type,
-				errorKind,
-				error: result.error,
-				attempts: row.attempts,
-			});
-		} else {
-			logger.debug(
-				{ deliveryId: row.id, scene: row.scene },
-				"该场景已关闭失败告警，跳过运维通知",
-			);
-		}
+/** 落失败结果：外部调用记录 → 指标 → 分级日志 → 状态回写 */
+async function persistDeliveryFailure(
+	row: DeliveryRow,
+	channel: AdapterChannel,
+	result: AdapterResult,
+	plan: FailurePlan,
+	durationMs: number,
+): Promise<void> {
+	recordFailureCall(row, channel, result, plan, durationMs);
+
+	pushDeliveryTotal.inc({
+		channel: channel.code,
+		scene: row.scene,
+		status: plan.status,
+	});
+	pushChannelFailuresTotal.inc({
+		channel: channel.code,
+		reason: plan.errorKind,
+	});
+	pushDeliveryDurationSeconds.observe(durationMs / 1000, {
+		channel: channel.code,
+	});
+
+	// 可重试失败是过程态记 warn，转终态才是需要人介入的错误
+	const logPayload = buildFailureLogPayload(
+		row,
+		channel,
+		plan,
+		result,
+		durationMs,
+	);
+	if (plan.status === "dead") {
+		logger.error(
+			{ ...logPayload, error: result.error },
+			"推送投递失败，转入终态",
+		);
+	} else {
+		logger.warn(
+			{ ...logPayload, error: result.error, nextRetryAt: plan.nextRetryAt },
+			"推送投递失败，等待重试",
+		);
 	}
-	return { executed: true, status: nextStatus };
+
+	await writeFailureState(row, plan, result, durationMs);
+}
+
+/** 终态失败的回调出口：场景关闭失败告警时只留一条 debug，不外流运维通知 */
+async function notifyDeadDelivery(
+	row: DeliveryRow,
+	channel: AdapterChannel,
+	result: AdapterResult,
+	errorKind: PushErrorKind,
+): Promise<void> {
+	const alertsEnabled = await isFailureAlertEnabled(row.scene);
+	if (!alertsEnabled) {
+		logger.debug(
+			{ deliveryId: row.id, scene: row.scene },
+			"该场景已关闭失败告警，跳过运维通知",
+		);
+		return;
+	}
+	hooks.onDeliveryDead?.({
+		deliveryId: row.id,
+		scene: row.scene,
+		channelCode: channel.code,
+		channelType: channel.type,
+		errorKind,
+		error: result.error,
+		attempts: row.attempts,
+	});
 }
 
 /**

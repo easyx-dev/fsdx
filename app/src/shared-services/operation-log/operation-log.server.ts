@@ -6,7 +6,16 @@
 
 import { BatchWriter, type BatchWriterEvent } from "@fsdx/lib/batch-writer";
 import { toDayRange } from "@fsdx/lib/date-format";
-import { and, eq, gte, ilike, lt, or, type SQLWrapper } from "drizzle-orm";
+import {
+	and,
+	eq,
+	gte,
+	ilike,
+	lt,
+	or,
+	type SQL,
+	type SQLWrapper,
+} from "drizzle-orm";
 import { db } from "#/db/index";
 import { type OperatorType, operationLog } from "#/db/schema";
 import { logger } from "#/shared-services/logger";
@@ -157,18 +166,36 @@ export async function flushOperationLogs(): Promise<void> {
 export async function searchOperationLogs(
 	query?: OperationLogQuery,
 ): Promise<OperationLogQueryResult> {
-	const {
-		module,
-		action,
-		keyword,
-		startDate,
-		endDate,
-		page = 1,
-		pageSize = 20,
+	const { page = 1, pageSize = 20, sortField, sortOrder } = query ?? {};
+
+	const whereCondition = buildOperationLogWhere(query);
+	const offset = paginationOffset(page, pageSize);
+	const direction = buildSortClause(
+		{ createdAt: operationLog.createdAt },
 		sortField,
 		sortOrder,
-	} = query ?? {};
+		"createdAt",
+	);
 
+	return executePaginatedQuery(
+		db
+			.select()
+			.from(operationLog)
+			.where(whereCondition)
+			.orderBy(direction)
+			.limit(pageSize)
+			.offset(offset),
+		db.$count(db.select().from(operationLog).where(whereCondition)),
+		page,
+		pageSize,
+	);
+}
+
+/** 组装筛选条件：关键词模糊匹配操作者 / 目标 / 模块，日期区间按业务时区取整天 */
+function buildOperationLogWhere(
+	query: OperationLogQuery | undefined,
+): SQL | undefined {
+	const { module, action, keyword, startDate, endDate } = query ?? {};
 	const conditions: (SQLWrapper | undefined)[] = [];
 
 	if (module) {
@@ -194,32 +221,7 @@ export async function searchOperationLogs(
 		conditions.push(lt(operationLog.createdAt, toDayRange(endDate).end));
 	}
 
-	const whereCondition = conditions.length > 0 ? and(...conditions) : undefined;
-
-	const offset = paginationOffset(page, pageSize);
-
-	const sortFieldMap = {
-		createdAt: operationLog.createdAt,
-	};
-	const direction = buildSortClause(
-		sortFieldMap,
-		sortField,
-		sortOrder,
-		"createdAt",
-	);
-
-	return executePaginatedQuery(
-		db
-			.select()
-			.from(operationLog)
-			.where(whereCondition)
-			.orderBy(direction)
-			.limit(pageSize)
-			.offset(offset),
-		db.$count(db.select().from(operationLog).where(whereCondition)),
-		page,
-		pageSize,
-	);
+	return conditions.length > 0 ? and(...conditions) : undefined;
 }
 
 /** 获取已有的操作模块列表（供筛选下拉） */

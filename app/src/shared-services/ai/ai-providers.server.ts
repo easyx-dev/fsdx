@@ -32,6 +32,15 @@ export async function saveAiProviderList(
 }
 
 /**
+ * 观测上报器：统一收口本次外发结果——HTTP 成功但响应体不可用同样计为失败
+ * （指标按「调用是否真正可用」统计，否则上游返回垃圾数据会被记为成功）
+ */
+type ModelFetchReporter = (
+	success: boolean,
+	fields?: { status?: number; error?: string },
+) => void;
+
+/**
  * 调用 OpenAI 兼容 /models 端点拉取可用模型 id 列表（供管理页弹窗「拉取模型列表」）。
  * @throws 网络/HTTP 失败、响应体不可用（非 JSON / 结构异常 / 无模型）时抛友好错误
  */
@@ -42,30 +51,46 @@ export async function fetchProviderModels(
 	const url = `${baseUrl.replace(/\/+$/, "")}/models`;
 	const startedAt = Date.now();
 	// 观测字段：只记 baseUrl，不回传 apiKey；模型列表为幂等只读查询，保留快照重放的能力
-	const logBase = {
-		system: "ai",
-		operation: "ai.models",
-		kind: "http" as const,
-		method: "GET",
-		url,
-		replay: { mode: "none" as const },
-		metadata: { baseUrl },
-	};
-	/**
-	 * 统一收口本次外发结果：HTTP 成功但响应体不可用同样计为失败
-	 * （指标按「调用是否真正可用」统计，否则上游返回垃圾数据会被记为成功）
-	 */
-	const logOutcome = (
-		success: boolean,
-		fields: { status?: number; error?: string } = {},
-	) =>
+	const logOutcome: ModelFetchReporter = (success, fields = {}) =>
 		recordExternalCall({
-			...logBase,
+			system: "ai",
+			operation: "ai.models",
+			kind: "http",
+			method: "GET",
+			url,
+			replay: { mode: "none" },
+			metadata: { baseUrl },
 			duration: Date.now() - startedAt,
 			success,
 			...fields,
 		});
 
+	const res = await requestProviderModels(url, apiKey, logOutcome);
+	const payload = (await res.json().catch(() => undefined)) as
+		| { data?: unknown[] }
+		| undefined;
+	const ids = parseProviderModelIds(payload);
+	if (ids === null) {
+		logOutcome(false, {
+			status: res.status,
+			error: "模型列表响应格式异常",
+		});
+		throw new Error("模型列表响应格式异常");
+	}
+	if (!ids.length) {
+		logOutcome(false, { status: res.status, error: "未获取到可用模型" });
+		throw new Error("未获取到可用模型");
+	}
+	logOutcome(true, { status: res.status });
+	return ids;
+}
+
+/** 请求 /models：连接与 HTTP 层失败在此归一化为友好文案并上报（apiKey 只进出站请求头） */
+async function requestProviderModels(
+	url: string,
+	apiKey: string,
+	logOutcome: ModelFetchReporter,
+): Promise<Response> {
 	let res: Response;
 	try {
 		res = await fetch(url, {
@@ -82,31 +107,23 @@ export async function fetchProviderModels(
 		logOutcome(false, { status: res.status, error: `HTTP ${res.status}` });
 		throw new Error(`拉取模型列表失败（HTTP ${res.status}）`);
 	}
+	return res;
+}
 
-	// 响应体非法 JSON 时把原始 SyntaxError 就地归一化为可读文案，不抛给调用方；
-	// 元素形态不可信（可能含 null / 数字 / 字符串），故按 unknown 逐项收窄而非直接断言
-	const payload = (await res.json().catch(() => undefined)) as
-		| { data?: unknown[] }
-		| undefined;
+/**
+ * 从响应体收窄出模型 id 列表；元素形态不可信（可能含 null / 数字 / 字符串）。
+ * @returns 结构异常（data 不是数组）返回 null，与「数组为空」区分——两者文案不同
+ */
+function parseProviderModelIds(
+	payload: { data?: unknown[] } | undefined,
+): string[] | null {
 	const rawModels = payload?.data;
-	if (!Array.isArray(rawModels)) {
-		logOutcome(false, {
-			status: res.status,
-			error: "模型列表响应格式异常",
-		});
-		throw new Error("模型列表响应格式异常");
-	}
-	const ids = rawModels
+	if (!Array.isArray(rawModels)) return null;
+	return rawModels
 		.map((m) =>
 			typeof m === "object" && m !== null
 				? (m as { id?: unknown }).id
 				: undefined,
 		)
 		.filter((id): id is string => typeof id === "string" && !!id);
-	if (!ids.length) {
-		logOutcome(false, { status: res.status, error: "未获取到可用模型" });
-		throw new Error("未获取到可用模型");
-	}
-	logOutcome(true, { status: res.status });
-	return ids;
 }

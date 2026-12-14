@@ -93,23 +93,15 @@ async function assertAdminRolesExist(roleIds: string[]): Promise<void> {
 	}
 }
 
-/**
- * 获取管理员列表（含角色名称，支持关键词搜索、页头筛选与排序）
- *
- * 角色以 jsonb 数组存在 `admin_user.admin_role_ids` 上（无关联表），多选按「命中任一角色」语义。
- */
-export async function getAdminUserList(params?: AdminUserListParams) {
+/** 组装列表筛选：关键词匹配用户名/邮箱，角色按「命中任一」语义 */
+function buildAdminUserFilter(params: AdminUserListParams) {
 	const {
 		keyword,
 		status,
-		// 与下方「从结果集提取的角色 id」区分命名
+		// 与「从结果集提取的角色 id」区分命名
 		roleIds: filterRoleIds,
-		page = 1,
-		pageSize = 20,
-		sortField,
-		sortOrder,
-	} = params ?? {};
-	const whereCondition = and(
+	} = params;
+	return and(
 		notDeleted(adminUser.deletedAt),
 		keyword
 			? or(
@@ -120,6 +112,30 @@ export async function getAdminUserList(params?: AdminUserListParams) {
 		status ? eq(adminUser.status, status) : undefined,
 		matchAnyJsonbArrayValue(adminUser.adminRoleIds, filterRoleIds),
 	);
+}
+
+/** 批量补齐列表项的角色名称（按结果集中出现过的角色 id 一次查库） */
+async function attachRoleNames<T extends { adminRoleIds: string[] }>(
+	records: T[],
+): Promise<(T & { roleNames: string[] })[]> {
+	const roleIds = [...new Set(records.flatMap((r) => r.adminRoleIds))];
+	const roleNameMap = await getRoleNameMap(roleIds);
+	return records.map((r) => ({
+		...r,
+		roleNames: r.adminRoleIds
+			.map((id) => roleNameMap.get(id))
+			.filter((name): name is string => !!name),
+	}));
+}
+
+/**
+ * 获取管理员列表（含角色名称，支持关键词搜索、页头筛选与排序）
+ *
+ * 角色以 jsonb 数组存在 `admin_user.admin_role_ids` 上（无关联表），多选按「命中任一角色」语义。
+ */
+export async function getAdminUserList(params?: AdminUserListParams) {
+	const { page = 1, pageSize = 20, sortField, sortOrder } = params ?? {};
+	const whereCondition = buildAdminUserFilter(params ?? {});
 
 	const offset = paginationOffset(page, pageSize);
 
@@ -152,18 +168,7 @@ export async function getAdminUserList(params?: AdminUserListParams) {
 		pageSize,
 	);
 
-	const roleIds = [...new Set(result.records.flatMap((r) => r.adminRoleIds))];
-	const roleNameMap = await getRoleNameMap(roleIds);
-
-	return {
-		...result,
-		records: result.records.map((r) => ({
-			...r,
-			roleNames: r.adminRoleIds
-				.map((id) => roleNameMap.get(id))
-				.filter((name): name is string => !!name),
-		})),
-	};
+	return { ...result, records: await attachRoleNames(result.records) };
 }
 
 /** 获取单个管理员（对外形态，不含内部字段） */

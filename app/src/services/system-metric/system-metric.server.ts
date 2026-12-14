@@ -183,19 +183,41 @@ export async function getSystemOverview(): Promise<SystemOverview> {
 	};
 }
 
-/** 查询历史趋势：流式读取范围内采样文件并按时间桶聚合 */
-export async function getSystemMetricHistory(
-	range: SystemMetricRange,
-): Promise<SystemMetricHistory> {
-	const config = RANGE_CONFIG[range];
-	const end = new Date();
-	const startMs = end.getTime() - config.durationMs;
-	const files = listMetricFiles(
-		toDateString(new Date(startMs)),
-		toDateString(end),
-	);
+/** 聚合中间态：一个「时间桶 × 指标」单元的求和与样本数 */
+interface HistoryBucketCell {
+	sum: number;
+	count: number;
+}
 
-	const buckets = new Map<string, { sum: number; count: number }>();
+/** 把一条采样累加进所属桶的各指标单元（时间越界、非数值指标一律跳过） */
+function accumulateSample(
+	buckets: Map<string, HistoryBucketCell>,
+	sample: SystemMetricSample,
+	startMs: number,
+	bucketMs: number,
+): void {
+	const time = Date.parse(sample.time);
+	if (Number.isNaN(time) || time < startMs) return;
+
+	const bucketStart = toBucketStart(time, bucketMs);
+	for (const metric of HISTORY_METRICS) {
+		const value = sample[metric];
+		if (typeof value !== "number" || !Number.isFinite(value)) continue;
+		const key = `${bucketStart}\u0000${metric}`;
+		const cell = buckets.get(key) ?? { sum: 0, count: 0 };
+		cell.sum += value;
+		cell.count++;
+		buckets.set(key, cell);
+	}
+}
+
+/** 流式扫描范围内采样文件并累加到桶，超出扫描上限即截断 */
+async function collectHistoryBuckets(
+	files: string[],
+	startMs: number,
+	bucketMs: number,
+): Promise<{ buckets: Map<string, HistoryBucketCell>; truncated: boolean }> {
+	const buckets = new Map<string, HistoryBucketCell>();
 	let scanned = 0;
 	let truncated = false;
 
@@ -207,25 +229,23 @@ export async function getSystemMetricHistory(
 				break;
 			}
 			scanned++;
-
-			const time = Date.parse(sample.time);
-			if (Number.isNaN(time) || time < startMs) continue;
-
-			const bucketStart = toBucketStart(time, config.bucketMs);
-			for (const metric of HISTORY_METRICS) {
-				const value = sample[metric];
-				if (typeof value !== "number" || !Number.isFinite(value)) continue;
-				const key = `${bucketStart}\u0000${metric}`;
-				const cell = buckets.get(key) ?? { sum: 0, count: 0 };
-				cell.sum += value;
-				cell.count++;
-				buckets.set(key, cell);
-			}
+			accumulateSample(buckets, sample, startMs, bucketMs);
 		}
 	}
 
-	// 先按桶起点数值排序（避免跨午夜时 "HH:mm" 标签的字典序错乱），再格式化为展示标签
-	const points: SystemMetricHistoryPoint[] = [...buckets.entries()]
+	return { buckets, truncated };
+}
+
+/**
+ * 桶单元转展示点：计数类指标求和、其余按均值
+ *
+ * 先按桶起点数值排序（避免跨午夜时 "HH:mm" 标签的字典序错乱），再格式化为展示标签。
+ */
+function toHistoryPoints(
+	buckets: Map<string, HistoryBucketCell>,
+	format: string,
+): SystemMetricHistoryPoint[] {
+	return [...buckets.entries()]
 		.map(([key, cell]) => {
 			const [bucketStart, metric] = key.split("\u0000");
 			return {
@@ -240,10 +260,33 @@ export async function getSystemMetricHistory(
 				: a.bucketStart - b.bucketStart,
 		)
 		.map(({ bucketStart, metric, value }) => ({
-			date: formatBucketLabel(bucketStart, config.format),
+			date: formatBucketLabel(bucketStart, format),
 			metric,
 			value,
 		}));
+}
 
-	return { points, bucketMs: config.bucketMs, truncated };
+/** 查询历史趋势：流式读取范围内采样文件并按时间桶聚合 */
+export async function getSystemMetricHistory(
+	range: SystemMetricRange,
+): Promise<SystemMetricHistory> {
+	const config = RANGE_CONFIG[range];
+	const end = new Date();
+	const startMs = end.getTime() - config.durationMs;
+	const files = listMetricFiles(
+		toDateString(new Date(startMs)),
+		toDateString(end),
+	);
+
+	const { buckets, truncated } = await collectHistoryBuckets(
+		files,
+		startMs,
+		config.bucketMs,
+	);
+
+	return {
+		points: toHistoryPoints(buckets, config.format),
+		bucketMs: config.bucketMs,
+		truncated,
+	};
 }

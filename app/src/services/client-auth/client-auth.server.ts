@@ -101,6 +101,75 @@ export async function clientLogin(
 	};
 }
 
+/** 用户名或邮箱是否已被占用（任一命中即视为占用） */
+async function isClientAccountTaken(
+	username: string,
+	email: string,
+): Promise<boolean> {
+	const [existing] = await db
+		.select()
+		.from(clientUser)
+		.where(or(eq(clientUser.username, username), eq(clientUser.email, email)))
+		.limit(1);
+	return Boolean(existing);
+}
+
+/** 创建用户记录并分配默认普通用户角色（normal-user），角色缺失时留空 */
+async function createClientUser(params: {
+	username: string;
+	email: string;
+	password: string;
+}): Promise<typeof clientUser.$inferSelect | undefined> {
+	const passwordHash = await bcrypt.hash(params.password, 10);
+	const [normalRole] = await db
+		.select()
+		.from(clientRole)
+		.where(eq(clientRole.slug, "normal-user"))
+		.limit(1);
+	const [newUser] = await db
+		.insert(clientUser)
+		.values({
+			username: params.username,
+			email: params.email,
+			passwordHash,
+			emailVerified: true,
+			clientRoleIds: normalRole ? [normalRole.id] : [],
+		})
+		.returning();
+	return newUser;
+}
+
+/** 注册成功后的可信埋点与审计（自助注册，operator 即新用户自身） */
+function recordClientRegistration(
+	user: typeof clientUser.$inferSelect,
+	meta?: ClientRequestMeta,
+): void {
+	// 服务端可信埋点：注册成功（Register 为预置元事件，唯一上报点）
+	void trackServerEvent({
+		time: Date.now(),
+		userId: user.id,
+		// 服务端无浏览器会话，以用户标识作为会话聚合维度
+		sessionId: `srv-client-${user.id}`,
+		name: "Register",
+		properties: {
+			form_name: "clientRegister",
+			...buildClientDimensions(meta),
+		},
+	});
+
+	// 注册审计：新用户创建属业务数据新增
+	logOperation({
+		operatorId: user.id,
+		operatorName: user.username,
+		operatorType: "client",
+		module: "client-auth",
+		action: "register",
+		targetType: "clientUser",
+		targetId: user.id,
+		targetName: user.username,
+	});
+}
+
 /**
  * 客户端用户注册逻辑：验证码校验 + 用户名/邮箱唯一性校验
  */
@@ -116,59 +185,13 @@ export async function clientRegister(
 		return { success: false, message: captchaCheck.message };
 	}
 
-	const [existing] = await db
-		.select()
-		.from(clientUser)
-		.where(or(eq(clientUser.username, username), eq(clientUser.email, email)))
-		.limit(1);
-
-	if (existing) {
+	if (await isClientAccountTaken(username, email)) {
 		return { success: false, message: "用户名或邮箱已存在" };
 	}
 
-	const passwordHash = await bcrypt.hash(password, 10);
-	// 新注册用户分配默认普通用户角色（normal-user）
-	const [normalRole] = await db
-		.select()
-		.from(clientRole)
-		.where(eq(clientRole.slug, "normal-user"))
-		.limit(1);
-	const [newUser] = await db
-		.insert(clientUser)
-		.values({
-			username,
-			email,
-			passwordHash,
-			emailVerified: true,
-			clientRoleIds: normalRole ? [normalRole.id] : [],
-		})
-		.returning();
-
-	// 服务端可信埋点：注册成功（Register 为预置元事件，唯一上报点）
+	const newUser = await createClientUser({ username, email, password });
 	if (newUser) {
-		void trackServerEvent({
-			time: Date.now(),
-			userId: newUser.id,
-			// 服务端无浏览器会话，以用户标识作为会话聚合维度
-			sessionId: `srv-client-${newUser.id}`,
-			name: "Register",
-			properties: {
-				form_name: "clientRegister",
-				...buildClientDimensions(meta),
-			},
-		});
-
-		// 注册审计：新用户创建属业务数据新增，operator 即新用户自身（自助操作）
-		logOperation({
-			operatorId: newUser.id,
-			operatorName: newUser.username,
-			operatorType: "client",
-			module: "client-auth",
-			action: "register",
-			targetType: "clientUser",
-			targetId: newUser.id,
-			targetName: newUser.username,
-		});
+		recordClientRegistration(newUser, meta);
 	}
 
 	logger.info({ username }, "客户端用户注册成功");

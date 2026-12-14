@@ -4,7 +4,7 @@
  */
 import { and, inArray, sql } from "drizzle-orm";
 import { EDITOR_TYPES, type EditorType } from "#/constants/editor-types";
-import { db, withTransaction } from "#/db/index";
+import { db, type Tx, withTransaction } from "#/db/index";
 import { contentTranslation } from "#/db/schema";
 import type { Locale, TranslationImportResult } from "#/i18n/i18n.types";
 import { refreshConfigTranslationCache } from "#/shared-services/config/config.server";
@@ -44,19 +44,33 @@ export async function getAllContentTranslationsForExport(): Promise<
 	}));
 }
 
+/** 待导入的实体翻译行（已去重、valueType 已规范化） */
+type ContentTranslationRow = Omit<
+	typeof contentTranslation.$inferInsert,
+	"id" | "createdAt" | "updatedAt"
+>;
+
 /** 导入实体翻译（按唯一键去重后批量原子 upsert，在事务中完成） */
 export async function importContentTranslations(
 	data: ContentTranslationExportData,
 ): Promise<TranslationImportResult> {
-	// 规范化 valueType 并去重（拷贝数据，避免污染入参）
-	const dedupMap = new Map<
-		string,
-		Omit<
-			typeof contentTranslation.$inferInsert,
-			"id" | "createdAt" | "updatedAt"
-		>
-	>();
-	for (const item of data.translations) {
+	const batch = dedupContentTranslationRows(data.translations);
+	if (batch.length === 0) return { created: 0, updated: 0 };
+
+	const { created, updated } = await withTransaction((tx) =>
+		upsertContentTranslationBatch(tx, batch),
+	);
+	await refreshImportedConfigCaches(batch);
+
+	return { created, updated };
+}
+
+/** 规范化 valueType 并按唯一键去重（拷贝数据，避免污染入参） */
+function dedupContentTranslationRows(
+	translations: ContentTranslationExportData["translations"],
+): ContentTranslationRow[] {
+	const dedupMap = new Map<string, ContentTranslationRow>();
+	for (const item of translations) {
 		const valueType = EDITOR_TYPES.includes(item.valueType as EditorType)
 			? (item.valueType as EditorType)
 			: "text";
@@ -72,74 +86,78 @@ export async function importContentTranslations(
 			},
 		);
 	}
-	const batch = Array.from(dedupMap.values());
-	if (batch.length === 0) return { created: 0, updated: 0 };
+	return Array.from(dedupMap.values());
+}
 
+/** 事务内整批原子 upsert，并据唯一键命中情况统计新增 / 更新 */
+async function upsertContentTranslationBatch(
+	tx: Tx,
+	batch: ContentTranslationRow[],
+): Promise<{ created: number; updated: number }> {
 	const entityTypes = [...new Set(batch.map((item) => item.entityType))];
 	const locales = [...new Set(batch.map((item) => item.locale))];
 
-	let created = 0;
-	let updated = 0;
-
-	await withTransaction(async (tx) => {
-		// 统计：单次查询已存在的唯一键，据此判定新增/更新，避免逐条 select
-		const existingRows = await tx
-			.select({
-				entityType: contentTranslation.entityType,
-				entityId: contentTranslation.entityId,
-				fieldName: contentTranslation.fieldName,
-				locale: contentTranslation.locale,
-			})
-			.from(contentTranslation)
-			.where(
-				and(
-					inArray(contentTranslation.entityType, entityTypes),
-					inArray(contentTranslation.locale, locales),
-				),
-			);
-		const existingKeys = new Set(
-			existingRows.map(
-				(row) =>
-					`${row.entityType}::${row.entityId}::${row.fieldName}::${row.locale}`,
+	// 统计：单次查询已存在的唯一键，据此判定新增/更新，避免逐条 select
+	const existingRows = await tx
+		.select({
+			entityType: contentTranslation.entityType,
+			entityId: contentTranslation.entityId,
+			fieldName: contentTranslation.fieldName,
+			locale: contentTranslation.locale,
+		})
+		.from(contentTranslation)
+		.where(
+			and(
+				inArray(contentTranslation.entityType, entityTypes),
+				inArray(contentTranslation.locale, locales),
 			),
 		);
-		for (const item of batch) {
-			const key = `${item.entityType}::${item.entityId}::${item.fieldName}::${item.locale}`;
-			if (existingKeys.has(key)) updated++;
-			else created++;
-		}
+	const existingKeys = new Set(
+		existingRows.map(
+			(row) =>
+				`${row.entityType}::${row.entityId}::${row.fieldName}::${row.locale}`,
+		),
+	);
+	let created = 0;
+	let updated = 0;
+	for (const item of batch) {
+		const key = `${item.entityType}::${item.entityId}::${item.fieldName}::${item.locale}`;
+		if (existingKeys.has(key)) updated++;
+		else created++;
+	}
 
-		// 批量原子 upsert：事务内整批一次写入，基于唯一约束冲突更新
-		await tx
-			.insert(contentTranslation)
-			.values(batch)
-			.onConflictDoUpdate({
-				target: [
-					contentTranslation.entityType,
-					contentTranslation.entityId,
-					contentTranslation.fieldName,
-					contentTranslation.locale,
-				],
-				set: {
-					value: sql`excluded.value`,
-					valueType: sql`excluded.value_type`,
-					updatedAt: new Date(),
-				},
-			});
-	});
+	// 批量原子 upsert：事务内整批一次写入，基于唯一约束冲突更新
+	await tx
+		.insert(contentTranslation)
+		.values(batch)
+		.onConflictDoUpdate({
+			target: [
+				contentTranslation.entityType,
+				contentTranslation.entityId,
+				contentTranslation.fieldName,
+				contentTranslation.locale,
+			],
+			set: {
+				value: sql`excluded.value`,
+				valueType: sql`excluded.value_type`,
+				updatedAt: new Date(),
+			},
+		});
 
-	// 导入可能改写 system_config 翻译，导入后刷新对应语言配置翻译缓存（修复此前未同步的隐患）
-	const affectedConfigLocales = new Set<Locale>();
+	return { created, updated };
+}
+
+/** 导入可能改写 system_config 翻译，须刷新对应语言的配置翻译缓存 */
+async function refreshImportedConfigCaches(
+	batch: ContentTranslationRow[],
+): Promise<void> {
+	const affectedLocales = new Set<Locale>();
 	for (const item of batch) {
 		if (item.entityType === "system_config") {
-			affectedConfigLocales.add(item.locale as Locale);
+			affectedLocales.add(item.locale as Locale);
 		}
 	}
 	await Promise.all(
-		[...affectedConfigLocales].map((locale) =>
-			refreshConfigTranslationCache(locale),
-		),
+		[...affectedLocales].map((locale) => refreshConfigTranslationCache(locale)),
 	);
-
-	return { created, updated };
 }

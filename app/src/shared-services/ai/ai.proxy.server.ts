@@ -96,6 +96,9 @@ export interface AiProxyParams {
 	signal?: AbortSignal;
 }
 
+/** getAiRawClient 命中后的客户端与模型 */
+type ReadyChatClient = { client: OpenAI; model: string };
+
 /**
  * 把一次对话请求直通给目标厂商并原样回传 OpenAI SSE。
  * 无可命中厂商 / 模型时返回 4xx JSON（便于客户端展示原文案），上游请求失败返回 502。
@@ -111,50 +114,15 @@ export async function proxyOpenAiChat(
 		);
 	}
 
-	let stream: AsyncIterable<unknown>;
-	// 建立流失败的耗时为「发起 → 抛错」；流建立成功后的整段耗时由流观测器在流结束处记录
-	const startedAt = Date.now();
-	try {
-		stream = await ready.client.chat.completions.create(
-			{
-				model: ready.model,
-				messages:
-					params.messages as unknown as OpenAI.Chat.Completions.ChatCompletionMessageParam[],
-				stream: true,
-			},
-			{ signal: params.signal },
-		);
-	} catch (err) {
-		const message = err instanceof Error ? err.message : "上游 AI 请求失败";
-		// 建立流失败：客户端主动中止不算上游故障（口径与流内失败一致）
-		if (!isAbortError(err)) {
-			recordExternalCall({
-				system: "ai",
-				operation: "ai.chat",
-				kind: "stream",
-				method: "POST",
-				url: `ai://${params.providerId ?? "default"}/chat/completions`,
-				replay: { mode: "none" },
-				duration: Date.now() - startedAt,
-				success: false,
-				error: message,
-				metadata: { providerId: params.providerId, model: ready.model },
-			});
-		}
-		return openAiErrorResponse(502, message);
-	}
+	const opened = await openChatStream(ready, params);
+	if ("error" in opened) return opened.error;
 
 	return new Response(
 		encodeOpenAiSseStream(
-			observeExternalStream(stream, {
-				system: "ai",
-				operation: "ai.chat",
-				kind: "stream",
-				method: "POST",
-				url: `ai://${params.providerId ?? "default"}/chat/completions`,
-				replay: { mode: "none" },
-				metadata: { providerId: params.providerId, model: ready.model },
-			}),
+			observeExternalStream(
+				opened.stream,
+				buildChatObservation(params, ready.model),
+			),
 		),
 		{
 			headers: {
@@ -165,4 +133,51 @@ export async function proxyOpenAiChat(
 			},
 		},
 	);
+}
+
+/** 出站观测的公共字段：建立流失败与流内观测共用同一调用身份 */
+function buildChatObservation(params: AiProxyParams, model: string) {
+	return {
+		system: "ai",
+		operation: "ai.chat",
+		kind: "stream" as const,
+		method: "POST",
+		url: `ai://${params.providerId ?? "default"}/chat/completions`,
+		replay: { mode: "none" as const },
+		metadata: { providerId: params.providerId, model },
+	};
+}
+
+/**
+ * 建立上游流；建立失败的耗时为「发起 → 抛错」，建立成功后的整段耗时由流观测器在流结束处记录。
+ * 客户端主动中止不算上游故障（口径与流内失败一致），此时只回 502 不记观测。
+ */
+async function openChatStream(
+	ready: ReadyChatClient,
+	params: AiProxyParams,
+): Promise<{ stream: AsyncIterable<unknown> } | { error: Response }> {
+	const startedAt = Date.now();
+	try {
+		const stream = await ready.client.chat.completions.create(
+			{
+				model: ready.model,
+				messages:
+					params.messages as unknown as OpenAI.Chat.Completions.ChatCompletionMessageParam[],
+				stream: true,
+			},
+			{ signal: params.signal },
+		);
+		return { stream };
+	} catch (err) {
+		const message = err instanceof Error ? err.message : "上游 AI 请求失败";
+		if (!isAbortError(err)) {
+			recordExternalCall({
+				...buildChatObservation(params, ready.model),
+				duration: Date.now() - startedAt,
+				success: false,
+				error: message,
+			});
+		}
+		return { error: openAiErrorResponse(502, message) };
+	}
 }

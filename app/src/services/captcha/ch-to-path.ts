@@ -81,6 +81,78 @@ function float(min: number, max: number): number {
 	return Math.random() * (max - min) + min;
 }
 
+/** 直线断点：当前与后一节点都是直线时，按概率在两点中点插入一个带抖动的折点 */
+function appendLineCommand(
+	result: PathCmd[],
+	cmd: PathCmd,
+	next: PathCmd,
+	truncLine: number,
+): void {
+	if (next.type === "L" && Math.random() > truncLine) {
+		const r = float(-0.1, 0.1);
+		result.push(cmd);
+		result.push({
+			type: "L",
+			x: (cmd.x + next.x) / 2 + r,
+			y: (cmd.y + next.y) / 2 + r,
+		});
+		return;
+	}
+	result.push(cmd);
+}
+
+/** 曲线拆分：前一节点为直线/起点时，按概率把该二次曲线拆成两段并插入切点连线 */
+function appendSplitCurve(
+	result: PathCmd[],
+	cmd: PathCmd,
+	prev: PathCmd,
+	truncCurve: number,
+	posMin: number,
+	posMax: number,
+): void {
+	if ((prev.type !== "L" && prev.type !== "M") || Math.random() <= truncCurve) {
+		return;
+	}
+	const r = float(-0.1, 0.1);
+	const cpX = (cmd.x1 ?? 0) + r;
+	const cpY = (cmd.y1 ?? 0) + r;
+	const p1X = cmd.x + r;
+	const p1Y = cmd.y + r;
+	const newCurve = splitQuadraticBezier(
+		float(posMin, posMax),
+		prev.x,
+		prev.y,
+		cpX,
+		cpY,
+		p1X,
+		p1Y,
+	);
+	result.push({
+		type: "Q",
+		x1: newCurve[2],
+		y1: newCurve[3],
+		x: newCurve[4],
+		y: newCurve[5],
+	});
+	result.push({
+		type: "L",
+		x: newCurve[4],
+		y: newCurve[5],
+	});
+	result.push({
+		type: "Q",
+		x1: newCurve[6],
+		y1: newCurve[7],
+		x: newCurve[8],
+		y: newCurve[9],
+	});
+	result.push({
+		type: "L",
+		x: newCurve[8],
+		y: newCurve[9],
+	});
+}
+
 /**
  * 随机化路径节点：在连续直线间插入断点，拆分贝塞尔曲线
  */
@@ -101,63 +173,16 @@ function randomizePathNodes(
 	for (let i = 0; i < commands.length - 1; i++) {
 		const cmd = commands[i];
 		if (cmd.type === "L") {
-			const next = commands[i + 1];
-			if (next.type === "L" && Math.random() > truncLine) {
-				const r = float(-0.1, 0.1);
-				result.push(cmd);
-				result.push({
-					type: "L",
-					x: (cmd.x + next.x) / 2 + r,
-					y: (cmd.y + next.y) / 2 + r,
-				});
-			} else {
-				result.push(cmd);
-			}
+			appendLineCommand(result, cmd, commands[i + 1], truncLine);
 		} else if (cmd.type === "Q" && i >= 1) {
-			const prev = commands[i - 1];
-			if (
-				(prev.type === "L" || prev.type === "M") &&
-				Math.random() > truncCurve
-			) {
-				const r = float(-0.1, 0.1);
-				const cpX = (cmd.x1 ?? 0) + r;
-				const cpY = (cmd.y1 ?? 0) + r;
-				const p1X = cmd.x + r;
-				const p1Y = cmd.y + r;
-				const newCurve = splitQuadraticBezier(
-					float(posMin, posMax),
-					prev.x,
-					prev.y,
-					cpX,
-					cpY,
-					p1X,
-					p1Y,
-				);
-				result.push({
-					type: "Q",
-					x1: newCurve[2],
-					y1: newCurve[3],
-					x: newCurve[4],
-					y: newCurve[5],
-				});
-				result.push({
-					type: "L",
-					x: newCurve[4],
-					y: newCurve[5],
-				});
-				result.push({
-					type: "Q",
-					x1: newCurve[6],
-					y1: newCurve[7],
-					x: newCurve[8],
-					y: newCurve[9],
-				});
-				result.push({
-					type: "L",
-					x: newCurve[8],
-					y: newCurve[9],
-				});
-			}
+			appendSplitCurve(
+				result,
+				cmd,
+				commands[i - 1],
+				truncCurve,
+				posMin,
+				posMax,
+			);
 		} else {
 			result.push(cmd);
 		}
@@ -184,8 +209,12 @@ export default function chToPath(text: string, opts: ChToPathOptions): string {
 
 	const path = glyph.getPath(left, top, fontSize);
 	// 随机抖动每个路径节点
+	// 读取处桥接第三方类型：opentype.js 的 PathCommand 各变体控制点必填、type 为字面量联合，
+	// 与本地 PathCmd 不存在结构兼容，不双重断言则连 forEach 都无法调用
 	(path.commands as unknown as PathCmd[]).forEach(rndPathCmd);
 	// 随机化路径节点（截断直线、拆分曲线）
+	// 入参桥接：本地 PathCmd[] 无法直接赋给第三方 PathCommand[] 形参，须断言一次
+	// 回写桥接：randomizePathNodes 返回本地类型，赋回第三方字段同样须断言一次
 	path.commands = randomizePathNodes(
 		path.commands as unknown as PathCmd[],
 		opts,

@@ -1,6 +1,6 @@
 /**
  * 客户端部门缓存实例：key 固定为全集（部门数量少，全量缓存不按组织分片）
- * 仅允许 src/services/client-dept/client-dept.server.ts 直接操作
+ * 仅允许 src/services/client-dept/client-dept.query.server.ts 直接操作
  *
  * 只缓存结构行：成员数随用户侧变动（归属调整、用户删除）而变化，不纳入缓存，读取时实时聚合。
  */
