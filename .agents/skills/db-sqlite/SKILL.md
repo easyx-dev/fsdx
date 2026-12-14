@@ -33,7 +33,7 @@ description: >
 
 ### 0.1 当前基态（本项目）
 
-本项目已是 **drizzle v1.0.0-rc.4 + PostgreSQL**：
+本项目已是 **drizzle v1.0.0-rc.6 + PostgreSQL**：
 
 - `db.query/tx.query`（Relational Queries v1）已全部移除，全库为标准 query builder 风格（`db.select().from().where()`、`db.insert().values().returning()`），**本项目不定义 `defineRelations`**
 - 迁移目录为 v3 结构（每迁移一个文件夹 + `snapshot.json`），`db:migrate` 走 `migrate-cli.ts` 程序化迁移（drizzle-kit v1 migrate 存在 CREATE SCHEMA 断连 bug）
@@ -68,7 +68,7 @@ pnpm remove pg @types/pg
 # 无需 pnpm approve-builds
 ```
 
-drizzle-orm / drizzle-kit 保持 `1.0.0-rc.4` 不动（`node-sqlite` 驱动仅存在于 drizzle v1，0.x 无此驱动）。
+drizzle-orm / drizzle-kit 保持 `1.0.0-rc.6` 不动（`node-sqlite` 驱动仅存在于 drizzle v1，0.x 无此驱动）。
 
 ## 2. 配置文件变更
 

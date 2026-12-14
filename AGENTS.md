@@ -88,7 +88,7 @@ packages/
 | 样式 | Tailwind CSS + shadcn/ui (new-york) | 4 |
 | 国际化 | i18next + react-i18next | - |
 | 管理端 UI | Ant Design | 6 |
-| 数据库 | PostgreSQL + Drizzle ORM（node-postgres） | 1.0.0-rc.4 |
+| 数据库 | PostgreSQL + Drizzle ORM（node-postgres） | 1.0.0-rc.6 |
 | 缓存内核 | unstorage（driver + mount + 命名空间） | 2.x |
 | 校验 | Zod | - |
 | 表达式 | jsep + @formulajs/formulajs（`@fsdx/lib/expression`） | - |
@@ -112,7 +112,7 @@ packages/
 - **依赖方向（硬规则）**：单向分层 `view → (SFn 桥梁) → 服务端`。服务端目录（`services/` `shared-services/` `db/` `middleware/`）不得反向依赖客户端层——**禁止** import `#/client/**`（含路由 `-mods/`、路由组件与路由局部 schema）；服务端代码另须**零框架依赖**（禁止 `@tanstack/*` 与 `react`），以便脱离框架测试、被定时任务与 CLI 直接调用
 - **禁止业务逻辑反向引用 RPC**：`.server.ts` **禁止** import 任何 `.functions.ts`（RPC 边界只允许被调用方引用，不允许被服务逻辑反向引用）
 - **客户端 SFn 调用必须经统一 helper（硬规则）**：客户端（浏览器）调用 SFn 必须用 `#/utils/sfn-error` 的 `sfnUnwrap` / `callSfn` 包裹，禁止裸调后在本地 `try/catch` 用 `message.error` / `toast.error` 展示 SFn 错误；有意静默用 `{ silent: true }`（保留 console.warn 诊断）；路由 `loader` / `beforeLoad` 例外（错误交 `errorComponent`）。服务端归一化 + 客户端中间件打标 + 全局 `unhandledrejection` 兜底保证未处理的 SFn 错误不漏提示
-- **Server Route 例外**：文件读取/下载/流式响应与指标端点路由（`routes/file/r.$id.tsx`、`routes/admin/_admin/logs/download.$id.tsx`、`routes/admin/_admin/file-explorer/download.$.tsx`、`routes/api/metrics.tsx`）允许在 `.tsx` 内通过 `server.handlers` 写服务端 handler 并引用 `.server.ts`，与 SFn 是两套并存范式；下载响应统一由 `src/services/download/download.server.ts` 的 `createFileDownloadResponse` 构造
+- **Server Route 例外（按类别判定，不按枚举）**：需要文件读取 / 下载、流式响应、指标与健康检查、开放 API 端点、CSV 导出等 SFn 表达不了的场景，允许在路由文件内通过 `server: { handlers }` 写服务端 handler 并引用 `.server.ts`（现状：`routes/file/r.$id.tsx`、`routes/admin/_admin/logs/download.$id.tsx`、`routes/admin/_admin/file-explorer/download.$.tsx`、`routes/admin/_admin/external-calls/export.tsx`、`routes/api/**`（`metrics` / `ai-chat` / `ai-chat-stream` / `oauth/*`）、`routes/health.tsx`），与 SFn 是两套并存范式——**新增端点命中上述类别即合规，不必回来改本条**；下载响应统一由 `src/services/download/download.server.ts` 的 `createFileDownloadResponse` 构造
 
 > 详细规范、SFn 放置规则、`src/services/` 准入门槛、就近原则、调用方模式、违规自查 → [server-function](.agents/skills/server-function/SKILL.md)
 
@@ -173,12 +173,12 @@ packages/
 | ≥2 个静态视图 | 每视图一个路由文件，共用该目录 `-mods/`（无需父布局 `<Outlet/>`，管理端已有 `_admin.tsx` 总布局） | `translations/ui.tsx` + `content.tsx` 共用 `translations/-mods/` |
 | 动态数量视图 | 参数路由 `$xxx.tsx` | `news/$slug.tsx`、`news/$id/edit.tsx` |
 
-- `-mods/` 内部约定：逻辑文件用 `模块名.类型.ts` 命名（`news.functions.ts` / `news.schemas.ts` / `news.types.ts`），路由级组件用 PascalCase（`NewsForm.tsx`）；`-mods/` 内不嵌套子目录（组件 >6 个时优先拆子路由）
+- `-mods/` 内部约定：**逻辑文件**（含 hook，如 `use-user-search.ts`；文件名一律 kebab）用 `模块名.类型.ts` 命名（`news.functions.ts` / `news.schemas.ts` / `news.types.ts`），路由级组件用 PascalCase（`NewsForm.tsx`）；`-mods/` 内不嵌套子目录（组件 >6 个时优先拆子路由），**唯一例外是 `__tests__/`**——测试约定要求与被测模块同目录，两者冲突时以 `__tests__/` 为准
 - 例外：首页不能目录化（`index/index.tsx` 会把路径变成 `/index`），保持 `src/client/routes/index.tsx` + `index.functions.ts` 平级
 
 ## 数据库
 
-- drizzle-orm / drizzle-kit **v1.0.0-rc.4**（node-postgres 驱动）：RQB v1 已移除，查询一律标准 query builder（`db.select().from().where()`），**禁止使用 `db.query.*` 与 `defineRelations`**
+- drizzle-orm / drizzle-kit **v1.0.0-rc.6**（node-postgres 驱动）：RQB v1 已移除，查询一律标准 query builder（`db.select().from().where()`），**禁止使用 `db.query.*` 与 `defineRelations`**
 - 所有表使用 `uuid` 主键（`defaultRandom()`）、单数表名（如 `admin_user`、`file`）、支持删除的表统一 `deleted_at` 软删除
 - Schema 文件按模块拆分在 `src/db/schema/`，通过 `index.ts` 统一导出
 - 列命名硬规则：主键 `id`、时间 `created_at`/`updated_at`（timestamptz）、软删除 `deleted_at`、描述 `description`、排序 `sort_order`、外键列 `xxx_id`（JS 属性以 `Id` 结尾）；所有列必须显式指定数据库列名，timestamp 必须加 `{ withTimezone: true }`（`operation_log` 历史表为 camelCase 列名例外，见 [database-design](docs/database-design.md)）

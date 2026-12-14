@@ -68,7 +68,7 @@ description: >
 | 筛选类型 | 落点 | 说明 |
 |---|---|---|
 | 关键词搜索 | 页头筛选段 | 全页唯一主筛选，用 `Input.Search`（内嵌查询图标），**不再外挂「搜索」按钮** |
-| 状态类（上架/临时/未读/启用…） | **列头漏斗**（默认） | `filters` + `filterMultiple: false` + 受控 `filteredValue`；配 `useListQuery` 的 `mapColumnFilters`。**两种情形改用页头 Select**：① 同页筛选控件 ≥ 3 项；② 该表需横向滚动——漏斗会随列滚出可视区，此时状态改放页头与关键词并排（现状：客户端用户、管理员管理） |
+| 状态类（上架/临时/未读/启用…） | **列头漏斗**（默认） | `filters` + `filterMultiple: false` + 受控 `filteredValue`；配 `useListQuery` 的 `mapColumnFilters`。**两种例外改用页头 Select**：① 同页筛选控件 ≥ 3 项；② 该表需横向滚动——漏斗会随列滚出可视区，此时状态改放页头与关键词并排（现状：客户端用户、管理员管理；机制见 [docs/admin-design.md §6.1](../../../docs/admin-design.md)） |
 | 分类（取值 > 8） | 页头 Select | 如配置分组、实体类型、模块 |
 | 时间范围 | 页头 | `RangePicker` + `presets`（今天/近 7 天/近 30 天） |
 | 低频项（粒度 / 对比 / 维度拆解 / 动作 / 关键词） | 「筛选 ▾」 | 用 `AdminFilters` 的 `more`，`moreCount` 显示已启用数量 |

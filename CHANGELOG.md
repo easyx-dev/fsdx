@@ -376,6 +376,18 @@
 
 - **antd 6.7 弃用清理：`rowKey` 不再用索引（[infra]）**：升级后控制台出现 `rowKey` 函数第二参 `index` 的弃用警告（运行日志列表与 `AnalyticsRanking` 两处）。日志行本身没有唯一标识，服务端 `queryLogs` 现为每条附加 `id`（`<日期>.log:<行号>`，在关键词筛选**之后**附加——否则搜 `log` 会命中标识本身），前端以 `record.id` 作 key；排行榜按维度名作 key。验证：管理端 9 个数据页面 console 错误归零。可被衍生项目吸收
 
+- **全量代码审查整改：共享物归位、命名收敛、超大文件与长函数拆分（[infra]）**：按 `/code-review` 全量扫描（10 维度、752 个源文件）结果整改，共 1 项 High、13 项 Medium、18 项 Low。
+  - **共享物归位（消除分层反向依赖）**：埋点分类常量由客户端层 `client/track/track.constants.ts` 上移 `constants/track.constants.ts`——客户端 SDK 与服务端校验本就用同一份清单，此前服务端测试只能跨层 `import #/client/**`；`fetchProviderModelsInputSchema` 由客户端 SFn 文件收编 `shared-services/ai/ai.schemas.ts`（schema 单一来源）。整改后服务端目录对 `#/client/**` 的引用为 **0**（生产代码与测试均零）。
+  - **超大服务文件按职责拆分**：`client-user.server.ts`（1077 行）→ 入口 34 行 + `types` / `query` / `mutation` / `membership` 四个兄弟模块；`client-dept.server.ts`（613 行）→ 入口 34 行 + `types` / `query` / `mutation`；`external-call.recorder.ts`（长函数拆分后涨到 646 行，触发文件阈值）→ 入口 34 行 + `trace-recorder`（331，链路生命周期）/ `call-recorder`（337，单次调用执行与记录）。三个入口均为显式具名 re-export，**公开导出面逐名不变**（22 / 22、22 / 22、17 / 17，已用脚本双向比对），既有引用路径无需改动；缓存实例仍只被单一模块直接操作。整改后**全仓已无 >600 行的源文件**（排除测试与生成物）。
+  - **长函数拆分（>60 行共 25 处）**：`push-dispatch.attemptDelivery`（166）、`push.send`（157）、`external-call.recorder.startTrace`（153）、`getExternalCallAnalytics`（99）、`importContentTranslations`（98）、`importDicts`（94）、`getTrackAnalytics`（91）等一律抽**同文件私有** helper（零新增导出），行为、SQL、日志文案与指标名不变。
+  - **命名收敛**：`-mods/useUserSearch.ts` → `use-user-search.ts`（并把「hook 文件名同样 kebab」写入 AGENTS 约定）；`getFileInfoSFn → getFileDetailSFn`、`getDirectoryInfo → getDirectoryDetailSFn`（「取详情」统一 `…Detail`）；列表取数统一 `getXxxListSFn`；`admins.functions` / `clients.functions` / `translations/*` 的裸名 SFn 补模块前缀；news 系列 schema 改名词前置；`AiProviderFormProps → AiProviderFormModalProps`；`operation-logs-analytics.functions.ts → operation-log-analytics.functions.ts`。
+  - **归属漂移修正**：客户端专用 hook `use-client-user-briefs.ts` 由 `utils/` 下沉 `client/components/admin/`（`utils/` 只放「客户端与服务端皆可引用」的同构物）；两处纯服务层测试由路由 `__tests__/` 迁回被测模块目录。
+  - **组件与样式**：`external-calls/traces.$id` 的步骤明细操作列改用 `TableOperate` + `actionsWidth`（不再手写裸 `Button`）；`file-explorer` 与 `push` 的操作列自定义按钮补「图标 + 文字」；3 处硬编码状态色（`bg-red-50` / `#c62828` / `#ed6c02`）改语义令牌；`TraceWaterfall` 与 `ExternalCallDetailDrawer` 的**无效令牌名**（`--s-foreground-tertiary` → `--s-text-tertiary`，此前靠硬编码 fallback 与浏览器静默回退兜住），并全仓核对 `var(--s-*)` 与样式入口中已定义令牌 —— 除这两处外全部解析得到；3 处非表格时间展示改 `formatDateTimeValue`。
+  - **列定义去裸数字**：列宽凡与档位等值者一律改 `COLUMN_WIDTH.*`（news / admin-roles / dicts / client-roles / messages / files 共 14 处），确非档位形态的 4 处按规则补「文案宽 + 内边距」依据注释；`filesColumns` 的 `sorter: true` 改 `sortProps(...)`（排序指示器改受控）；`dictColumns` 与 `newsColumns` 两处**内联重复声明**的 `SortProps` 形状改引 `#/utils/use-list-query` 的单一来源。
+  - **补测：把「有导出无测试」清零**：为 60+ 个此前全仓无任何测试引用的导出函数补用例（含 `cache.mutex.runExclusive` 的串行/并行/异常不污染、`query-utils` 的两个 jsonb 判据、`external-observability` 的 traceparent 32/16 hex 与租约、`push-config` CRUD、`dict` 8 个写路径、`track.validate` 的时钟钳制与属性校验、`api-client` 限流窗口等），并为 `push.schemas` / `external-call.schemas` / `system-metric.schemas` 三个零测试 schema 模块补校验用例；app 侧测试由 1846 增至 **2269**（+423），断言均落在行为上（顺序、边界、拒绝路径），非「调用不为空」式占位。
+  - **重复实现收敛**：实体翻译页的路由级 `saveContentTranslationSFn` 与共享的 `#/client/sfns/i18n.functions` 同名同实现（middleware、schema、handler、审计逐字一致），删除路由级那份，页面改引共享实现——顺带消掉刚出现的同名歧义。
+  - **lib 边界守门补强**：`lib-boundary.test.ts` 增加 Node 专有运行时检测（非 `import type` 的 `node:*` 引入、`Buffer.` 运行时调用、`globalThis`、`process.*` 由 `process.env` 扩为全量），规则已用正 / 反例自验（`import type { Readable } from "node:stream"` 这类类型契约不误报）。
+
 ### Fix
 
 - **部门负责人 / 添加成员的用户选择器「点开即空」**：两处选择器都是纯搜索型（只挂 `onSearch`），下拉打开时不发任何请求，未输入关键词就只有「暂无数据」，用户会误以为无人可选。`useUserSearch` 新增 `loadInitial()`，选择器在 `onOpenChange(true)` 时补一页默认数据（与关键词搜索共用同一页大小 20）；首屏只取一次、重复打开不重复请求，取数失败则允许下次打开重试，新增 `-mods/__tests__/use-user-search.test.ts` 覆盖这四条契约。
@@ -515,6 +527,11 @@
 
 - **修复 CVE-2026-102989 反射型 XSS（[infra]）**：TanStack Start 的 server-function 响应处理存在未认证反射型 XSS——攻击者可构造 SFn URL，让应用以自身 origin 返回攻击者控制的 HTML，用户打开该链接即在该用户权限下执行任意 JS。影响范围 `@tanstack/react-start` 1.143.12 ~ < 1.168.60、`@tanstack/start-server-core` < 1.169.39，项目升级前解析到的 1.168.38 / 1.169.21 均落在受影响区间（官方 2026-09-30 披露）。经本次 TanStack Start 升级消除，`start-server-core` 解析至 1.169.43。**已部署实例须重新构建部署后方才生效**。可被衍生项目吸收
 
+- **审查发现的缺陷修正（[infra]）**：
+  - **外部调用链路完成日志降级**：「外部调用链路完成」写在每次链路收尾的高频路径上，由 `info` 降为 `debug`（同模块的成功调用日志已是 `debug`；`external_traces_total` / `external_call_*` 指标已聚合，不丢观测）。
+  - **JWT 配置缺失 fail-fast**：`bootstrap()` 启动期断言 `JWT_SECRET` 非空，`verifyToken` / `verifyApiToken` 在密钥缺失时显式短路并记 error。此前该情形只表现为「所有人 401」，与「令牌非法」不可区分，排查成本高（实测 jose 对零长度密钥直接抛错，不存在伪造令牌路径，属可用性而非安全问题）。
+  - **复述式与横幅注释清理**：删除「生成验证码 / 存入数据库 / 标记为已使用 / 按时间倒序 / 检查发送频率」类复述注释与 `{/* ── xxx ── */}` JSX 横幅共 11 处，英文分组注释（`// common` / `// KPI` / `// mock insert` 等）中文化。
+
 ### Docs
 
 - **筛选落点决策表补两种例外（[infra]）**：`admin-design` skill §2.2 把「状态类 → 列头漏斗」明确为默认落点，并补例外——① 同页筛选控件 ≥ 3 项；② 该表需横向滚动（漏斗会随列滚出可视区）；两种情形下状态改放页头与关键词并排（现状：客户端用户、管理员管理）。清单与 `docs/admin-design.md` §6.1 同步。
@@ -544,6 +561,13 @@
 - **`ai-rich-editor` 文档归口包 README（[infra]）**：`docs/ai-rich-editor.md` 属组件级方案，改为合并进 `@fsdx/ai-rich-editor/README.md`（单一事实来源，贴近代码），删除独立 docs 文件；`docs/` 与 `README` 文档表仅经子包 README 索引，不再单独维护。合并时剔除原 docs 中的「演进记录」历史流水（由 CHANGELOG v2.0.0 承载），并把布局结构 / 对话状态 / 预览沙箱安全边界补进包 README；`documentation-architecture` 明确「组件/包级 API 与方案详解归各包 README，docs/ 仅作索引，不重复维护」。
 
 - **新增国际化架构文档（[infra]）**：新增 `docs/i18n.md`（平台机制类），面向人类阅读——含两层翻译模型（`ui_translation` / `content_translation`）、语言检测与 SSR 加载时序、服务层关键文件、缓存与写路径（懒加载缓存/原子 upsert/批量导入）、实体翻译接入、管理端维护与扩展新语言要点；并挂入 README「文档」索引、architecture-overview「相关文档」与文档体系清单、`.agents/guide.md` 任务导航，i18n skill 增加指向该文档的链接。
+
+- **文档事实同步与判据澄清（[infra]）**：
+  - **版本号纠偏**：drizzle 版本号 6 处（AGENTS 技术栈表与「数据库」章节、db-sqlite 与 db-mysql skill）由 `1.0.0-rc.4` 更正为实际依赖的 `1.0.0-rc.6`；删除 `docs/admin-design.md` §6.1 中逐字重复的「两种例外」段落。
+  - **AGENTS「Server Route 例外」改为按类别判定**：原文枚举 5 个端点、与实际 10 个不符，现描述为「文件读取 / 下载、流式响应、指标与健康检查、开放 API、CSV 导出」五类并列出全部实际端点，命中类别的端点不再需要回改规则文本。
+  - **`-mods/` 约定补例外**：明确 `__tests__/` 是唯一允许的子目录（测试约定要求与被测模块同目录），并写明 hook 文件名同样 kebab。
+  - **判据自洽性**：admin-design skill 措辞统一为「两种例外」并补机制文档链接；db-schema skill 的列名规则改为「多词 / camelCase 必须显式传列名，单字同名列可省」，消除与同文件示例、陷阱表的自相矛盾。
+  - **拆分后路径引用同步**：`docs/auth-permission-model.md` 的服务文件表与 `client-dept.cache.ts` 的「唯一操作者」注释改指新的实现文件。
 
 ### 依赖升级
 

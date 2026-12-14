@@ -582,9 +582,9 @@ const csrfMiddleware = createCsrfMiddleware({
 | `packages/lib/src/match-permission/index.ts` | 权限匹配纯函数（`matchPermission`，`@fsdx/lib/match-permission`） |
 | `src/middleware/admin-auth.ts` | `adminAuthGuard` / `adminPermGuard` / `adminPermRouteGuard` 中间件 |
 | `src/services/client-org/client-org.server.ts` | 组织 CRUD、编码 / 名称查重、同级排序 |
-| `src/services/client-dept/client-dept.server.ts` | 部门树 CRUD、移动（换父 + 路径重算）、成员数聚合、组织→部门合并树 |
+| `src/services/client-dept/client-dept.server.ts` | 部门服务入口（re-export 汇总）：部门树 CRUD、移动（换父 + 路径重算）、成员数聚合、组织→部门合并树；实现按读 / 写分在 `client-dept.{query,mutation}.server.ts`，类型见 `client-dept.types.server.ts` |
 | `src/services/client-dept/client-dept.tree.ts` | 部门树纯函数（路径、层级、子树、全路径），无 DB 依赖 |
-| `src/services/client-user/client-user.server.ts` | 用户 CRUD + 部门归属读写（关联表唯一写者） |
+| `src/services/client-user/client-user.server.ts` | 用户服务入口（re-export 汇总）：用户 CRUD + 部门归属读写（关联表唯一写者）；实现按读 / 写 / 归属分在 `client-user.{query,mutation,membership}.server.ts`，类型见 `client-user.types.server.ts` |
 | `src/middleware/admin-auth.server.ts` | `resolveAdminAuthContext()` 登录校验 + 权限解析 |
 | `src/middleware/client-auth.ts` | `clientAuthGuard` / `clientPermGuard` / `clientPermRouteGuard` 中间件 |
 | `src/services/admin-auth/admin-auth.server.ts` | 管理员登录、当前管理员查询 |

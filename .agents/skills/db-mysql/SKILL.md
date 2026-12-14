@@ -26,7 +26,7 @@ description: >
 
 ## 0. 基态与选型
 
-本项目基态为 **drizzle v1.0.0-rc.4 + PostgreSQL + query builder 风格**（RQB v1 已移除，不定义 relations，迁移目录 v3，`db:migrate` 走 `migrate-cli.ts`）。
+本项目基态为 **drizzle v1.0.0-rc.6 + PostgreSQL + query builder 风格**（RQB v1 已移除，不定义 relations，迁移目录 v3，`db:migrate` 走 `migrate-cli.ts`）。
 
 **MySQL 是三个目标库中迁移面最小的**：`mysql2` 是纯 JS 异步驱动，Drizzle 的 mysql-core 与 pg-core 差异极小。与 SQLite（node:sqlite）相比，MySQL **事务仍支持 async 回调**，时间戳仍用 `Date`，因此**服务层查询、事务、测试全部零改动**，主要成本集中在 Schema 类型映射与少量 SQL 语法差异。
 
@@ -43,7 +43,7 @@ pnpm add mysql2
 pnpm add -D @types/mysql2
 ```
 
-drizzle-orm / drizzle-kit 保持 `1.0.0-rc.4` 不动。
+drizzle-orm / drizzle-kit 保持 `1.0.0-rc.6` 不动。
 
 ## 2. 配置文件变更
 

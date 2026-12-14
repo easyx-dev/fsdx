@@ -111,7 +111,7 @@ updatedBy: uuid("updated_by").references(() => adminUser.id),  // JS 属性缺�
 
 ## Drizzle 列定义规范
 
-1. **显式指定数据库列名**：所有列的第一个参数必须是字符串列名，不依赖 Drizzle 自动推断
+1. **列名显式化的边界**：**多词 / camelCase 列必须传字符串列名**（`created_at` / `org_id`），不依赖 Drizzle 的自动推断（推断会把 `createdAt` 落成 `createdAt` 而非 `created_at`）；**单字且与属性同名的列可省**（`title` / `name` / `code`），此时写 `varchar({ length: 500 })` 与 `varchar("title", { length: 500 })` 等价，仓内既有 schema 两种写法并存，新增列**建议**统一写字符串列名以求一致
 2. **timestamp 必须加 `{ withTimezone: true }`**：无例外
 3. **链式调用过长时让 Biome 自动换行**：不要手动折行
 
@@ -233,7 +233,7 @@ export const product = pgTable(
 | JS 属性忘加 `Id` 后缀 | `createdById → created_by_id` | 同上 |
 | FK 属性和列名不一致 | `createdBy → created_by` | Drizzle 推断列名错误 |
 | timestamp 忘加 `withTimezone` | `timestamp("created_at", { withTimezone: true })` | 时区问题 |
-| Drizzle 列第一个参数写错 | `varchar("name")` 不是 `varchar({ length: 100 })` | 列名推断错误 |
+| Drizzle 列第一个参数写错 | `varchar("name", { length: 100 })`（多词列漏写列名才是错） | 列名推断错误 |
 
 ## 相关 Skill
 
