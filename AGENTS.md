@@ -219,11 +219,11 @@ packages/
 
 ### 视觉风格与主题约定
 
-- **圆角（以渲染结果为准，由令牌归零）**：项目为直角风格，圆角统一归零——antd 令牌 `borderRadius: 0`；Tailwind 侧由 `--radius-*` 令牌归零（`admin.global.css`/`ssr.global.css`/`shared-tokens.css` 中 `--radius*: 0`），**`rounded-*` 类名本身保留、运行时渲染为 0**；仅圆形元素（头像、徽章、未读红点、加载圈）可用 `rounded-full`；内联 `borderRadius` 一律写 `0`。审样式时按「渲染结果」判，勿仅按类名在场判违规；邮件等不解析令牌的场景可用内联 `0`
+- **圆角（以渲染结果为准，由令牌决定，两端分档）**：**管理端为直角**——antd 令牌 `borderRadius: 0`、`admin.global.css` 的 `--radius*: 0`；**客户端（前台 + 员工门户）为微圆角 3px**——门户 antd 令牌 `borderRadius: 3`、`ssr.global.css` 的 `--radius*: 3px`（两份样式入口的 `@theme` 各自直接写数值，不经 `shared-tokens.css` 的 `--t-radius-*`）。**`rounded-*` 类名本身保留、运行时按所属端令牌渲染**；仅圆形元素（头像、徽章、未读红点、加载圈）可用 `rounded-full`；内联 `borderRadius` 与所属端取值一致（管理端 `0` / 客户端 `3`）。审样式时按「渲染结果」判，勿仅按类名在场判违规，也不要把客户端有意的 3px 当违规清掉；邮件等不解析令牌的场景可用内联 `0`
 - **颜色**：统一使用语义令牌类（`primary` / `primary-bg` / `primary-fg` / `foreground` / `foreground-secondary` / `foreground-tertiary` / `background` / `background-secondary` / `border` / `divider` / `accent`），禁止硬编码状态色值（`var(--s-*)`）；令牌链路 `--t-*` 基础令牌 → `--s-*` 语义令牌 → `@theme` 映射。**例外**：装饰性品牌视觉（如 AI 功能入口渐变）、`<meta name="theme-color">` SSR 初始值、邮件/富文本内联样式（客户端不解析令牌），属可接受具名色值
 - **主题机制**：每个端对应一个 `ThemePreset`（见 `app/src/client/theme/themes.ts` 单一事实来源），`data-theme` 承载完整主题名，两端共用 `@custom-variant dark (&:is([data-theme$="-dark"] *))` 暗色变体；antd `colorPrimary` 与 CSS `--s-primary` 同色需双写；`Document.tsx` 内联 init 脚本从注册表推导 storageKey 与 dataTheme，禁止手工双写
 - **双主题**：前台与管理端各自独立明暗主题（`client-theme` / `admin-theme` 两个 storageKey），三态（亮/暗/跟随系统）持久化于 localStorage；所有颜色必须走语义令牌保证暗色自适应
-- **品牌色**：管理端为棕色 `#795548`（暗色 `#a1887f`）；前台为中性灰（「文字即主色」）；antd `colorPrimary`/`colorInfo` 由各端 ConfigProvider 从注册表读取
+- **品牌色**：管理端为棕色 `#795548`（暗色 `#a1887f`）；客户端（前台 + 员工门户，共用 `CLIENT_THEME`）为紫色 `#854eca`（暗色 `#a376d7`）；antd `colorPrimary`/`colorInfo` 由各端 ConfigProvider 从注册表读取
 - **主题切换**：管理端侧边栏主题按钮三态循环（`useAdminTheme()` 的 `setMode`）；前台 `ThemeToggle` 同理
 
 ### 表格操作列

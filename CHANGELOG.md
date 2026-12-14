@@ -490,6 +490,8 @@
 
 ### Docs
 
+- **客户端主题口径修正：品牌色紫、微圆角 3px（[infra]）**：`AGENTS.md`「视觉风格与主题约定」长期落后于代码——品牌色写「前台为中性灰（文字即主色）」，圆角写「统一归零」并断言 `ssr.global.css` 的 `--radius*: 0`；而客户端（前台 + 员工门户）早已是紫色品牌（`CLIENT_THEME`，亮 `#854eca` / 暗 `#a376d7`）与微圆角（`ssr.global.css` 的 `--radius*: 3px`、门户 antd `borderRadius: 3`），归零只适用于管理端。按「代码是唯一判断依据」只修文档、不动代码（渲染结果零变化）：品牌色与圆角两条改为按端分档，并点明两份样式入口的 `@theme` 各自直接写数值、不经 `shared-tokens.css` 的 `--t-radius-*`；`derive-project` skill 的命名面清单默认值同步改为 client 紫。可被衍生项目吸收
+
 - **管理端列表页规范文档与验收清单（[infra]）**：新增 `docs/admin-list-page.md`（分层职责 / 查询状态机 / 服务端契约 / 表体高度算法 / 图片列 / 操作列宽度 / 通用态 / 抽屉编辑 / 富文本高度）与 `.agents/checklists/admin-list-page.md`（逐项验收）；`AGENTS.md` 的「表格操作列」补齐 4 条硬规则并新增「表格列规范」一节；`.agents/skills/admin-crud` 的列表页示例去毒并补「列表页统一规范」章节；`.agents/guide.md` 补任务导航与清单索引。可被衍生项目吸收
 
 - **日志级别语义与敏感配置加密文档（[infra]）**：`AGENTS.md`「日志约定」补充级别语义 + 一票否决判据 + 外部调用统一出口（`logExternalRequest`），并说明文件流跟随 `LOG_LEVEL`；`docs/deployment-ops.md` 补充 `CONFIG_ENCRYPTION_KEY` 与敏感配置加密说明。可被衍生项目吸收
