@@ -63,6 +63,7 @@ import {
 	uploadFile,
 } from "#/services/file/file.server";
 import { logger } from "#/shared-services/logger";
+import { extractSqlText } from "#/test-utils/sql-text";
 
 const fileRecord = {
 	id: "11111111-1111-4111-8111-111111111111",
@@ -219,37 +220,6 @@ describe("getFileList", () => {
 		expect(extractSqlText(whereArg)).toContain("permanent");
 	});
 });
-
-/** 递归提取 drizzle SQL 对象的 SQL 文本 */
-function extractSqlText(value: unknown): string {
-	const out: string[] = [];
-	const seen = new WeakSet<object>();
-	const walk = (node: unknown): void => {
-		if (Array.isArray(node)) {
-			for (const item of node) walk(item);
-			return;
-		}
-		if (node === null || typeof node !== "object") {
-			if (typeof node === "string") out.push(node);
-			return;
-		}
-		// 防止 drizzle SQL 内部循环引用导致栈溢出
-		if (seen.has(node)) return;
-		seen.add(node);
-		const obj = node as Record<string, unknown>;
-		if (Array.isArray(obj.queryChunks)) {
-			for (const chunk of obj.queryChunks) walk(chunk);
-			return;
-		}
-		if (Array.isArray(obj.value)) {
-			for (const v of obj.value) walk(v);
-			return;
-		}
-		for (const v of Object.values(obj)) walk(v);
-	};
-	walk(value);
-	return out.join("").toLowerCase();
-}
 
 describe("deleteFile", () => {
 	beforeEach(() => vi.clearAllMocks());

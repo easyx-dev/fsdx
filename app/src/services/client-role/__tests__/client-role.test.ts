@@ -247,7 +247,7 @@ describe("deleteClientRole", () => {
 		expect(mockOnRoleDeleted).not.toHaveBeenCalled();
 	});
 
-	it("删除成功返回 true，并清理该角色的表单权限残留", async () => {
+	it("删除成功返回 true，并摘除用户对该角色的引用", async () => {
 		mockRows
 			.mockResolvedValueOnce([
 				{

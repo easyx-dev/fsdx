@@ -288,6 +288,15 @@
   - **账号状态枚举收敛**：上移 `validators/common.schemas.ts` 的 `USER_STATUSES` / `userStatusSchema` / `UserStatus`（两类用户的列表筛选与创建 / 更新共用同一来源）。
   - **列宽例外（新增机制）**：两张表全列合计分别为 1915（客户端用户，超双栏实宽 1137）与 1455（管理员，超全宽 1439），按「宁可窄屏滚动，也不牺牲大屏信息完整度」显式允许横向滚动——页面传 `budget={null}` 关闭列宽校验，实算宽改由 `column-budget.test.ts` 的 `registeredWidth` 登记守门（AGENTS「列宽预算」、admin-design skill / 清单 / `docs/admin-design.md` 同步记明）。可被衍生项目吸收
 
+- **审查整改：收敛重复实现与失真文案（[infra]）**：把本轮改动暴露出的同源重复与失真文案一并收敛。
+  - **drizzle SQL 文本断言单一来源**：`extractSqlText` 提到 `test-utils/sql-text.ts`，收敛原有 4 份本地副本（`file` / `query-utils` / `get-current-admin` / `get-current-client` 测试）；顺带修掉旧实现会把列所在整张表的列名都走进文本的问题（drizzle 列对象带 `table` 反向引用，「不含某列」的负向断言因此恒失效）。
+  - **jsonb 包含判据单一来源**：新增 `query-utils.server.ts` 的 `jsonbArrayContains` / `matchAnyJsonbArrayValue`，收敛 4 处 `@>` 写法与 3 处「空数组即不过滤」判断。
+  - **发布开关 schema 去重**：`news.schemas.ts` 的 `publishNewsSchema` 改为复用通用 `togglePublishedSchema`（与既有 `newsSortUpdateSchema` 同法）。
+  - **角色单元格统一**：新增 `components/admin/RoleCell`，两页「角色」列由「一页拼接文本、一页标签数组」统一为标签渲染（root 保留红色「超级管理员」）。
+  - **`DictSelect` 支持泛型取值域**：页头筛选的 `value` / `onChange` 不再落 `any`，取值域取自 `UserStatus`。
+  - **文案与注释失真修正**：`client-role.server.ts` 的「清掉表单权限行 / 清理表单权限残留」属业务线遗留（基座无「表单权限」概念），改为「经 `onRoleDeleted` 通知宿主清理派生数据」；`client-user.server.ts` 两处孤立注释归位到对应函数。
+  - **页面筛选提交语义统一**：两页筛选控件一律只提交自身（`list.applyFilters` 为合并语义），不再因改筛选而连带提交搜索框里未提交的草稿。
+
 - **客户端用户列表整表重做：全列摊平 + 排序 + 列头筛选（[infra]）**：该表由「6 列 + 行展开」改为 12 列一屏可见，并把排序与筛选补成与其它列表页同口径。
   - **全列摊平（取消行展开）**：邮箱 / 组织 / 角色 / 邮箱验证四项由行展开面板提到主表列，`renderClientUserDetail` 与其 `DetailGrid` 一并删除；展开面板里的「全部部门」不再上列（`DeptCell` 悬停已列出全部部门名，作为列是重复的）。
   - **新增列**：创建时间、更新时间（`dateTimeMinute`）。

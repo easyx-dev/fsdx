@@ -38,6 +38,7 @@ const { mockDb, mockRows, mockSelectChain } = vi.hoisted(() => {
 vi.mock("#/db", () => ({ db: mockDb }));
 
 import { getCurrentAdmin } from "#/services/admin-auth/admin-auth.server";
+import { extractSqlText } from "#/test-utils/sql-text";
 
 describe("getCurrentAdmin", () => {
 	beforeEach(() => {
@@ -151,33 +152,3 @@ describe("getCurrentAdmin", () => {
 		expect(result).toBeNull();
 	});
 });
-
-/** 递归提取 drizzle SQL 对象的 SQL 文本 */
-function extractSqlText(value: unknown): string {
-	const out: string[] = [];
-	const seen = new WeakSet<object>();
-	const walk = (node: unknown): void => {
-		if (Array.isArray(node)) {
-			for (const item of node) walk(item);
-			return;
-		}
-		if (node === null || typeof node !== "object") {
-			if (typeof node === "string") out.push(node);
-			return;
-		}
-		if (seen.has(node)) return;
-		seen.add(node);
-		const obj = node as Record<string, unknown>;
-		if (Array.isArray(obj.queryChunks)) {
-			for (const chunk of obj.queryChunks) walk(chunk);
-			return;
-		}
-		if (Array.isArray(obj.value)) {
-			for (const v of obj.value) walk(v);
-			return;
-		}
-		for (const v of Object.values(obj)) walk(v);
-	};
-	walk(value);
-	return out.join("").toLowerCase();
-}

@@ -4,6 +4,7 @@
 
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { extractSqlText } from "#/test-utils/sql-text";
 import {
 	buildSortClause,
 	DEFAULT_PAGE,
@@ -43,37 +44,10 @@ describe("paginationOffset", () => {
 	});
 });
 
-/** 递归提取 drizzle SQL 对象中的 SQL 文本，用于语义断言 */
-function sqlString(value: unknown): string {
-	const out: string[] = [];
-	const walk = (node: unknown) => {
-		if (Array.isArray(node)) {
-			for (const item of node) walk(item);
-			return;
-		}
-		if (node === null || typeof node !== "object") {
-			if (typeof node === "string") out.push(node);
-			return;
-		}
-		const obj = node as Record<string, unknown>;
-		if (Array.isArray(obj.queryChunks)) {
-			for (const chunk of obj.queryChunks) walk(chunk);
-			return;
-		}
-		if (Array.isArray(obj.value)) {
-			for (const v of obj.value) walk(v);
-			return;
-		}
-		for (const v of Object.values(obj)) walk(v);
-	};
-	walk(value);
-	return out.join("").toLowerCase();
-}
-
 describe("notDeleted", () => {
 	it("生成 is null 的软删除条件", () => {
 		const result = notDeleted(sql`deleted_at`);
-		const s = sqlString(result);
+		const s = extractSqlText(result);
 		expect(s).toContain("deleted_at");
 		expect(s).toContain("is null");
 	});
@@ -87,7 +61,7 @@ describe("buildSortClause", () => {
 
 	it("未指定 sortField 时使用默认字段降序", () => {
 		const result = buildSortClause(fieldMap, undefined, undefined, "createdAt");
-		const s = sqlString(result);
+		const s = extractSqlText(result);
 		expect(s).toContain("created_at");
 		expect(s).toContain("desc");
 	});
@@ -99,7 +73,7 @@ describe("buildSortClause", () => {
 			"ascend",
 			"createdAt",
 		);
-		const s = sqlString(result);
+		const s = extractSqlText(result);
 		expect(s).toContain("created_at");
 		expect(s).toContain("asc");
 	});
@@ -111,7 +85,7 @@ describe("buildSortClause", () => {
 			"descend",
 			"createdAt",
 		);
-		const s = sqlString(result);
+		const s = extractSqlText(result);
 		expect(s).toContain("updated_at");
 		expect(s).toContain("desc");
 	});
@@ -123,7 +97,7 @@ describe("buildSortClause", () => {
 			"ascend",
 			"createdAt",
 		);
-		const s = sqlString(result);
+		const s = extractSqlText(result);
 		expect(s).toContain("created_at");
 		expect(s).not.toContain("injectedfield");
 		expect(s).toContain("asc");

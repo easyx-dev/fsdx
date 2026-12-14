@@ -3,7 +3,11 @@
  */
 
 import { z } from "zod";
-import { listSchema, sortOrderUpdateSchema } from "#/validators/common.schemas";
+import {
+	listSchema,
+	sortOrderUpdateSchema,
+	togglePublishedSchema,
+} from "#/validators/common.schemas";
 
 /** 通过 id 获取/删除单条新闻 */
 export const getNewsSchema = z.object({ id: z.string().min(1) });
@@ -13,11 +17,8 @@ export const newsListSchema = listSchema.extend({
 	isPublished: z.boolean().optional(),
 });
 
-/** 变更新闻发布状态（上架 / 下架） */
-export const publishNewsSchema = z.object({
-	id: z.string().min(1),
-	isPublished: z.boolean(),
-});
+/** 变更新闻发布状态（上架 / 下架）：与列表内联开关共用通用 schema，避免同形定义两处维护 */
+export const publishNewsSchema = togglePublishedSchema;
 
 /** 列表内联修改排序权重 */
 export const newsSortUpdateSchema = sortOrderUpdateSchema;
