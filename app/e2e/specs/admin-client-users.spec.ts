@@ -52,9 +52,15 @@ test.describe
 			await modal.getByRole("button", { name: /保\s*存/ }).click();
 
 			await expect(adminPage.getByText("用户信息已更新")).toBeVisible();
-			await expect(
-				adminPage.locator(".ant-table-tbody tr", { hasText: createdEmail }),
-			).toHaveCount(1);
+			// 邮箱列已移入行展开面板（组织架构提交后收紧主表列宽），展开后断言新邮箱
+			const updatedRow = adminPage
+				.locator(".ant-table-tbody tr.ant-table-row", {
+					hasText: createdUsername,
+				})
+				.first();
+			await expect(updatedRow).toHaveCount(1);
+			await updatedRow.locator(".ant-table-row-expand-icon").click();
+			await expect(adminPage.getByText(createdEmail)).toBeVisible();
 		});
 
 		test("重置客户端用户密码", async ({ adminPage }) => {
