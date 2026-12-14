@@ -38,6 +38,7 @@ import { logger } from "#/shared-services/logger";
 import {
 	buildSortClause,
 	executePaginatedQuery,
+	matchAnyJsonbArrayValue,
 	notDeleted,
 	paginationOffset,
 } from "#/shared-services/query/query-utils.server";
@@ -448,7 +449,6 @@ async function getDeptFieldsMap(
 	return result;
 }
 
-/** 获取客户端用户列表（支持关键词搜索和排序，排除 password_hash 敏感字段） */
 /** 无部门归属时的空展示字段 */
 const EMPTY_DEPT_FIELDS: ClientUserDeptFields = {
 	deptIds: [],
@@ -458,9 +458,22 @@ const EMPTY_DEPT_FIELDS: ClientUserDeptFields = {
 	orgName: null,
 };
 
-/** 列表查询条件：关键词 + 组织 / 部门归属筛选 */
+/**
+ * 列表查询条件：关键词 + 组织 / 部门归属筛选 + 页头筛选（状态 / 邮箱验证 / 角色）
+ *
+ * 角色以 jsonb 数组存在 `client_user.client_role_ids` 上（无关联表），多选按「命中任一角色」语义
+ * （判据见 `matchAnyJsonbArrayValue`）。
+ */
 async function buildUserListCondition(params: ClientUserListParams) {
-	const { keyword, orgId, deptId, includeSubDepts } = params;
+	const {
+		keyword,
+		orgId,
+		deptId,
+		includeSubDepts,
+		status,
+		emailVerified,
+		roleIds,
+	} = params;
 	return and(
 		notDeleted(clientUser.deletedAt),
 		keyword
@@ -469,6 +482,12 @@ async function buildUserListCondition(params: ClientUserListParams) {
 					ilike(clientUser.email, `%${keyword}%`),
 				)
 			: undefined,
+		status ? eq(clientUser.status, status) : undefined,
+		// false 是有效取值，须与「未筛选」区分，故不用真值判断
+		emailVerified === undefined
+			? undefined
+			: eq(clientUser.emailVerified, emailVerified),
+		matchAnyJsonbArrayValue(clientUser.clientRoleIds, roleIds),
 		await buildMembershipCondition({ orgId, deptId, includeSubDepts }),
 	);
 }
@@ -488,16 +507,29 @@ function toListItem(
 	};
 }
 
+/**
+ * 获取客户端用户列表（分页 / 筛选 / 排序）
+ *
+ * 经 `clientUserSafeCols` 投影取数，不返回 `passwordHash` 与 `deletedAt`。
+ */
+/**
+ * 获取客户端用户列表（分页 / 筛选 / 排序）
+ *
+ * 经 `clientUserSafeCols` 投影取数，不返回 `passwordHash` 与 `deletedAt`。
+ */
 export async function getClientUserList(params?: ClientUserListParams) {
 	const { page = 1, pageSize = 20, sortField, sortOrder } = params ?? {};
 	const whereCondition = await buildUserListCondition(params ?? {});
 	const offset = paginationOffset(page, pageSize);
 
+	// 排序白名单：与列 dataIndex 一一对应（组织 / 部门由关联表推导，需 join 排序故不支持）
 	const sortFieldMap = {
 		createdAt: clientUser.createdAt,
 		updatedAt: clientUser.updatedAt,
 		username: clientUser.username,
 		email: clientUser.email,
+		status: clientUser.status,
+		lastLoginAt: clientUser.lastLoginAt,
 	};
 	const direction = buildSortClause(
 		sortFieldMap,
@@ -710,12 +742,6 @@ export async function updateClientUser(
 }
 
 /**
- * 批量把用户加入某部门
- *
- * 已有归属的用户必须与该部门同组织（否则「用户所属组织」失去唯一含义），
- * 冲突时逐个列出用户名拒绝；无主部门的用户以本次部门作为主部门。
- */
-/**
  * 校验待加入用户可用且与目标部门同组织
  * 返回去重后的用户 id；跨组织的用户会被逐个点名拒绝
  */
@@ -756,6 +782,18 @@ async function assertAssignableToDept(
 	return uniqueUserIds;
 }
 
+/**
+ * 批量把用户加入某部门
+ *
+ * 已有归属的用户必须与该部门同组织（否则「用户所属组织」失去唯一含义），
+ * 冲突时逐个列出用户名拒绝；无主部门的用户以本次部门作为主部门。
+ */
+/**
+ * 批量把用户加入某部门
+ *
+ * 已有归属的用户必须与该部门同组织（否则「用户所属组织」失去唯一含义），
+ * 冲突时逐个列出用户名拒绝；无主部门的用户以本次部门作为主部门。
+ */
 export async function assignUsersToDept(
 	deptId: string,
 	userIds: string[],
@@ -1002,10 +1040,6 @@ export async function listClientUsersByRoleIds(
 	roleIds: string[],
 ): Promise<string[]> {
 	if (roleIds.length === 0) return [];
-	const clauses = roleIds.map(
-		(roleId) =>
-			sql`${clientUser.clientRoleIds} @> ${JSON.stringify([roleId])}::jsonb`,
-	);
 	const rows = await db
 		.select({ id: clientUser.id })
 		.from(clientUser)
@@ -1013,7 +1047,7 @@ export async function listClientUsersByRoleIds(
 			and(
 				notDeleted(clientUser.deletedAt),
 				eq(clientUser.status, "active"),
-				or(...clauses),
+				matchAnyJsonbArrayValue(clientUser.clientRoleIds, roleIds),
 			),
 		);
 	return rows.map((row) => row.id);

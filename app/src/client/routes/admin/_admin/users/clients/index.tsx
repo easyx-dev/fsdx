@@ -6,7 +6,7 @@
  */
 import { PlusOutlined } from "@ant-design/icons";
 import { message } from "@fsdx/ui-spa/antd-static";
-import { COLUMN_WIDTH, ProTable, withDisabledReason } from "@fsdx/ui-spa/table";
+import { ProTable, withDisabledReason } from "@fsdx/ui-spa/table";
 import { AutofillBlocker } from "@fsdx/ui-ssr/form";
 import { createFileRoute } from "@tanstack/react-router";
 import { Button, Form, Input, Select, Switch, TreeSelect } from "antd";
@@ -35,6 +35,7 @@ import type { ClientRoleRecord } from "#/services/client-role/client-role.server
 import type { ClientUserListItem } from "#/services/client-user/client-user.server";
 import { callSfn, sfnUnwrap } from "#/utils/sfn-error";
 import { useListQuery } from "#/utils/use-list-query";
+import type { UserStatus } from "#/validators/common.schemas";
 import {
 	createSFn,
 	deleteSFn,
@@ -45,17 +46,23 @@ import {
 } from "./-mods/clients.functions";
 import {
 	clientUserColumns,
-	renderClientUserDetail,
+	EMAIL_VERIFIED_OPTIONS,
 } from "./-mods/clientUserColumns";
 
 const NO_CREATE_PERMISSION = "无「创建客户端用户」权限";
 
-/** 列表筛选条件：组织与部门由左栏树的选中节点推出 */
+/**
+ * 列表筛选条件：组织与部门由左栏树的选中节点推出，
+ * 状态 / 邮箱验证 / 角色由页头筛选控件直传（与关键词搜索并排，不经列头漏斗）
+ */
 interface ClientUserFilters {
 	keyword?: string;
 	orgId?: string;
 	deptId?: string;
 	includeSubDepts?: boolean;
+	status?: UserStatus;
+	emailVerified?: boolean;
+	roleIds?: string[];
 }
 
 /** 选中节点 → 筛选条件（未选中即「全部」） */
@@ -117,6 +124,9 @@ function ClientsPage() {
 						orgId: filters.orgId,
 						deptId: filters.deptId,
 						includeSubDepts: filters.includeSubDepts,
+						status: filters.status,
+						emailVerified: filters.emailVerified,
+						roleIds: filters.roleIds,
 					},
 				}),
 			[],
@@ -129,37 +139,32 @@ function ClientsPage() {
 		delete: hasPermission(ADMIN_PERMISSIONS.CLIENT_DELETE),
 	};
 
-	/** 提交筛选：树选中与开关即时生效，关键词走「搜索」按钮 */
-	const applyFilters = (patch: Partial<ClientUserFilters>) => {
-		list.applyFilters({
-			keyword: keyword.trim() || undefined,
-			orgId: selectedNode?.kind === "org" ? selectedNode.id : undefined,
-			deptId: isDeptSelected ? selectedNode?.id : undefined,
-			includeSubDepts,
-			...patch,
-		});
-	};
-
+	/**
+	 * 树选中与页头筛选控件即时生效，各自只提交自身的条件（`list.applyFilters` 为合并语义）——
+	 * 搜索框里的草稿只在按下「搜索」时提交，改筛选不会替用户提交半截关键词。
+	 */
 	const handleSelect = (node: ClientOrgTreeNode | null) => {
 		setSelectedKey(node?.key ?? null);
-		list.applyFilters({
-			keyword: keyword.trim() || undefined,
-			includeSubDepts,
-			...filterForNode(node),
-		});
+		list.applyFilters({ includeSubDepts, ...filterForNode(node) });
 	};
 
-	const handleSearch = () => applyFilters({});
+	const handleSearch = () => {
+		list.applyFilters({ keyword: keyword.trim() || undefined });
+	};
 
 	const handleReset = () => {
 		setKeyword("");
 		setIncludeSubDepts(true);
 		setSelectedKey(null);
+		// 重置含页头筛选：三个筛选值一并清空，控件选中项随 filters 受控回落
 		list.applyFilters({
 			keyword: undefined,
 			orgId: undefined,
 			deptId: undefined,
 			includeSubDepts: true,
+			status: undefined,
+			emailVerified: undefined,
+			roleIds: undefined,
 		});
 	};
 
@@ -299,6 +304,38 @@ function ClientsPage() {
 						allowClear
 						style={{ width: 220 }}
 					/>
+					<DictSelect<UserStatus>
+						dictSlug="user_status"
+						allowClear
+						placeholder="账号状态"
+						style={{ width: 130 }}
+						value={list.filters.status}
+						onChange={(status) => list.applyFilters({ status })}
+					/>
+					<Select
+						allowClear
+						placeholder="邮箱验证"
+						style={{ width: 130 }}
+						value={list.filters.emailVerified}
+						onChange={(emailVerified) => list.applyFilters({ emailVerified })}
+						options={EMAIL_VERIFIED_OPTIONS.map(({ value, label }) => ({
+							value,
+							label,
+						}))}
+					/>
+					<Select
+						mode="multiple"
+						allowClear
+						placeholder="角色"
+						style={{ width: 200 }}
+						maxTagCount="responsive"
+						value={list.filters.roleIds}
+						onChange={(roleIds) => list.applyFilters({ roleIds })}
+						options={roles.map((role) => ({
+							value: role.id,
+							label: role.name,
+						}))}
+					/>
 					{isDeptSelected && (
 						<span className="flex items-center gap-2 text-sm">
 							<Switch
@@ -306,7 +343,7 @@ function ClientsPage() {
 								checked={includeSubDepts}
 								onChange={(checked) => {
 									setIncludeSubDepts(checked);
-									applyFilters({ includeSubDepts: checked });
+									list.applyFilters({ includeSubDepts: checked });
 								}}
 							/>
 							含下级
@@ -340,12 +377,9 @@ function ClientsPage() {
 					locale={{ emptyText: "暂无用户" }}
 					onChange={list.onTableChange}
 					pagination={list.pagination}
-					// 组织 / 邮箱验证 / 角色收进行展开：双栏右栏预算不足三列并存
-					expandable={{
-						showExpandAll: true,
-						columnWidth: COLUMN_WIDTH.expand,
-						expandedRowRender: renderClientUserDetail,
-					}}
+					// 全列摊平后合计超双栏右栏预算（1137），显式允许横向滚动：
+					// 关闭列宽校验，实算宽改由 column-budget.test.ts 登记守门
+					budget={null}
 				/>
 			</AdminSplitPanel>
 

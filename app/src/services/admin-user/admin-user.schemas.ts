@@ -2,10 +2,15 @@
  * 管理端用户（admin_user）zod schema：单一来源
  */
 import { z } from "zod";
-import { listSchema } from "#/validators/common.schemas";
+import { listSchema, userStatusSchema } from "#/validators/common.schemas";
 
-/** 管理员列表查询：通用分页 / 排序参数 + 关键词（关键词已含于基座，无额外业务筛选） */
-export const adminUserListSchema = listSchema;
+/** 管理员列表查询：通用分页 / 排序参数 + 关键词 + 页头筛选（账号状态 / 角色） */
+export const adminUserListSchema = listSchema.extend({
+	/** 账号状态（页头筛选） */
+	status: userStatusSchema.optional(),
+	/** 角色筛选：命中任一角色即入选（页头筛选，多选） */
+	roleIds: z.array(z.string().min(1)).optional(),
+});
 
 /** 新建管理员 */
 export const adminUserCreateSchema = z.object({
@@ -25,7 +30,7 @@ export const adminUserUpdateSchema = z.object({
 		.min(1, "至少分配一个角色")
 		.optional(),
 	/** 账号状态：鉴权链以 status !== "active" 判定停用，故此处必须约束枚举 */
-	status: z.enum(["active", "disabled"]).optional(),
+	status: userStatusSchema.optional(),
 });
 
 /** 通过 id 删除/查询管理员 */

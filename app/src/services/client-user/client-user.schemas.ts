@@ -2,10 +2,10 @@
  * 客户端用户（client_user）zod schema：单一来源
  */
 import { z } from "zod";
-import { listSchema } from "#/validators/common.schemas";
+import { listSchema, userStatusSchema } from "#/validators/common.schemas";
 
 /**
- * 客户端用户列表查询：通用分页 / 排序参数 + 组织与部门筛选
+ * 客户端用户列表查询：通用分页 / 排序参数 + 组织与部门筛选 + 列头漏斗（状态 / 邮箱验证 / 角色）
  *
  * `deptId` 未给定时 `includeSubDepts` 无意义，故由服务层仅在给出部门时展开子树。
  */
@@ -16,6 +16,12 @@ export const clientUserListSchema = listSchema.extend({
 	deptId: z.string().min(1).optional(),
 	/** 部门筛选是否含下级部门 */
 	includeSubDepts: z.boolean().optional(),
+	/** 账号状态（状态列头漏斗） */
+	status: userStatusSchema.optional(),
+	/** 邮箱验证状态（邮箱验证列头漏斗） */
+	emailVerified: z.boolean().optional(),
+	/** 角色筛选：命中任一角色即入选（角色列头漏斗，多选） */
+	roleIds: z.array(z.string().min(1)).optional(),
 });
 
 /** 部门归属：可选（允许暂未归属任何部门） */
@@ -41,7 +47,7 @@ export const clientUserUpdateSchema = z.object({
 	username: z.string().min(1).max(50).optional(),
 	email: z.string().email().max(255).optional(),
 	/** 账号状态：鉴权链以 status !== "active" 判定停用，故此处必须约束枚举 */
-	status: z.enum(["active", "disabled"]).optional(),
+	status: userStatusSchema.optional(),
 	emailVerified: z.boolean().optional(),
 	clientRoleIds: z.array(z.string().min(1)).optional(),
 	/** 给出即整体替换部门归属；不给则不改动归属 */

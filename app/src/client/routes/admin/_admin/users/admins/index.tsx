@@ -23,6 +23,7 @@ import type { AdminRoleRecord } from "#/services/admin-role/admin-role.server";
 import type { AdminUserListItem } from "#/services/admin-user/admin-user.server";
 import { callSfn, sfnUnwrap } from "#/utils/sfn-error";
 import { useListQuery } from "#/utils/use-list-query";
+import type { UserStatus } from "#/validators/common.schemas";
 import {
 	createSFn,
 	deleteSFn,
@@ -35,9 +36,11 @@ import { adminUserColumns } from "./-mods/adminUserColumns";
 
 const NO_CREATE_PERMISSION = "无「创建管理员」权限";
 
-/** 列表筛选条件 */
+/** 列表筛选条件：关键词 + 页头筛选（账号状态 / 角色） */
 interface AdminUserFilters {
 	keyword?: string;
+	status?: UserStatus;
+	roleIds?: string[];
 }
 
 export const Route = createFileRoute("/admin/_admin/users/admins/")({
@@ -97,7 +100,12 @@ function AdminsPage() {
 
 	const handleReset = () => {
 		setKeyword("");
-		list.applyFilters({ keyword: undefined });
+		// 重置含页头筛选：账号状态与角色一并清空，控件选中项随 filters 受控回落
+		list.applyFilters({
+			keyword: undefined,
+			status: undefined,
+			roleIds: undefined,
+		});
 	};
 
 	const handleCreate = () => {
@@ -208,6 +216,27 @@ function AdminsPage() {
 						allowClear
 						style={{ width: 260 }}
 					/>
+					<DictSelect<UserStatus>
+						dictSlug="user_status"
+						allowClear
+						placeholder="账号状态"
+						style={{ width: 130 }}
+						value={list.filters.status}
+						onChange={(status) => list.applyFilters({ status })}
+					/>
+					<Select
+						mode="multiple"
+						allowClear
+						placeholder="角色"
+						style={{ width: 200 }}
+						maxTagCount="responsive"
+						value={list.filters.roleIds}
+						onChange={(roleIds) => list.applyFilters({ roleIds })}
+						options={roles.map((role) => ({
+							value: role.id,
+							label: role.name,
+						}))}
+					/>
 				</AdminFilters>
 			}
 		>
@@ -219,6 +248,9 @@ function AdminsPage() {
 				locale={{ emptyText: "暂无管理员" }}
 				onChange={list.onTableChange}
 				pagination={list.pagination}
+				// 补齐两个时间列后合计 1455，略超全宽预算 1439（差 16），显式允许横向滚动：
+				// 关闭列宽校验，实算宽改由 column-budget.test.ts 登记守门
+				budget={null}
 			/>
 
 			{/* 创建/编辑弹窗 */}

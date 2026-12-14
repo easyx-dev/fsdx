@@ -13,6 +13,18 @@ export const idSchema = z.object({ id: z.string().min(1) });
 /** 排序方向（列表查询参数 sortOrder） */
 export const sortDirectionSchema = z.enum(["ascend", "descend"]).optional();
 
+/**
+ * 账号状态：管理端与客户端用户共用 `user_status` 字典（取值见 admin-constants 的预置字典），
+ * 鉴权链以 `status !== "active"` 判定停用，故取值必须在 schema 层约束为枚举——放通用层避免两侧各写一份
+ */
+export const USER_STATUSES = ["active", "disabled"] as const;
+
+/** 账号状态 schema（两类用户的列表筛选与创建 / 更新共用同一来源） */
+export const userStatusSchema = z.enum(USER_STATUSES);
+
+/** 账号状态取值域：客户端页头的筛选类型据此派生，避免各处再写一遍字面量联合 */
+export type UserStatus = (typeof USER_STATUSES)[number];
+
 /** 重置密码校验 */
 export const resetPwdSchema = z.object({
 	id: z.string().min(1),

@@ -17,6 +17,7 @@ import { logOperation } from "#/shared-services/operation-log/operation-log.serv
 import {
 	buildSortClause,
 	executePaginatedQuery,
+	matchAnyJsonbArrayValue,
 	notDeleted,
 	paginationOffset,
 } from "#/shared-services/query/query-utils.server";
@@ -92,10 +93,17 @@ async function assertAdminRolesExist(roleIds: string[]): Promise<void> {
 	}
 }
 
-/** 获取管理员列表（含角色名称，支持关键词搜索和排序） */
+/**
+ * 获取管理员列表（含角色名称，支持关键词搜索、页头筛选与排序）
+ *
+ * 角色以 jsonb 数组存在 `admin_user.admin_role_ids` 上（无关联表），多选按「命中任一角色」语义。
+ */
 export async function getAdminUserList(params?: AdminUserListParams) {
 	const {
 		keyword,
+		status,
+		// 与下方「从结果集提取的角色 id」区分命名
+		roleIds: filterRoleIds,
 		page = 1,
 		pageSize = 20,
 		sortField,
@@ -109,15 +117,19 @@ export async function getAdminUserList(params?: AdminUserListParams) {
 					ilike(adminUser.email, `%${keyword}%`),
 				)
 			: undefined,
+		status ? eq(adminUser.status, status) : undefined,
+		matchAnyJsonbArrayValue(adminUser.adminRoleIds, filterRoleIds),
 	);
 
 	const offset = paginationOffset(page, pageSize);
 
+	// 排序白名单：与列 dataIndex 一一对应（角色由 jsonb 数组展示，不支持排序）
 	const sortFieldMap = {
 		createdAt: adminUser.createdAt,
 		updatedAt: adminUser.updatedAt,
 		username: adminUser.username,
 		email: adminUser.email,
+		status: adminUser.status,
 		lastLoginAt: adminUser.lastLoginAt,
 	};
 	const direction = buildSortClause(

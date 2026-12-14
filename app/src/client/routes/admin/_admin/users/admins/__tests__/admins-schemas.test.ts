@@ -35,6 +35,28 @@ describe("adminUserListSchema", () => {
 			expect(result.data.pageSize).toBe(50);
 		}
 	});
+
+	it("页头筛选参数通过（status / roleIds）", () => {
+		const result = adminUserListSchema.safeParse({
+			status: "disabled",
+			roleIds: ["r-1", "r-2"],
+		});
+		expect(result.success).toBe(true);
+		if (result.success) {
+			expect(result.data.status).toBe("disabled");
+			expect(result.data.roleIds).toEqual(["r-1", "r-2"]);
+		}
+	});
+
+	it("角色传空数组通过（下拉清空后不应报错）", () => {
+		expect(adminUserListSchema.safeParse({ roleIds: [] }).success).toBe(true);
+	});
+
+	it("账号状态取值非法失败", () => {
+		expect(adminUserListSchema.safeParse({ status: "banned" }).success).toBe(
+			false,
+		);
+	});
 });
 
 describe("adminUserCreateSchema", () => {

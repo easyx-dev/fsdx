@@ -27,6 +27,7 @@ export * from "./forms";
 export { NAV_GROUPS } from "./nav-config";
 export { OrgTreePanel } from "./OrgTreePanel";
 export type { DropInput, DropResolution } from "./org-tree.model";
+export { RoleCell } from "./RoleCell";
 export * from "./stores";
 export { splitPanelBudget, TABLE_BUDGET } from "./table-budget";
 export { UserRefCell } from "./UserRefCell";

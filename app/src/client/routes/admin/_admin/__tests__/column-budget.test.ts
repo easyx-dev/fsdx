@@ -48,21 +48,33 @@ function stubOptions<T>(): T {
 	}) as T;
 }
 
-/** 待守门的列工厂：budget 为该表在参考视口下的可用宽度 */
+/**
+ * 待守门的列工厂
+ *
+ * `budget` 为该表在参考视口下的可用宽度；显式允许横向滚动的表（如客户端用户全列摊平）
+ * 传 `budget: null` 关闭上限校验，并把实算宽登记在 `registeredWidth`——改列宽必须同步改这里。
+ */
 const CASES: {
 	name: string;
-	budget: number;
+	budget: number | null;
+	/** 例外表的登记实算宽（与 `budget: null` 配套） */
+	registeredWidth?: number;
 	create: () => unknown;
 }[] = [
 	{
 		name: "管理员管理",
-		budget: TABLE_BUDGET.full,
+		// 补齐创建 / 更新时间列后合计 1455，略超全宽预算 1439（差 16），
+		// 与「客户端用户」同一处置：显式允许横向滚动（见 AGENTS「列宽预算」例外）
+		budget: null,
+		registeredWidth: 1455,
 		create: () => adminUserColumns(stubOptions()),
 	},
 	{
 		name: "客户端用户",
-		// 双栏右栏：全宽 − 左栏 280 − 栏间距
-		budget: splitPanelBudget(280),
+		// 全列摊平（邮箱 / 组织 / 角色 / 邮箱验证上列）后必然超出双栏右栏实宽，
+		// 按「宁可窄屏滚动，也不牺牲大屏信息完整度」显式允许横向滚动（见 AGENTS「列宽预算」例外）
+		budget: null,
+		registeredWidth: 1915,
 		create: () => clientUserColumns(stubOptions()),
 	},
 	{
@@ -162,8 +174,8 @@ const CASES: {
 
 describe("管理端列表页列宽预算", () => {
 	it.each(CASES)(
-		"$name：每列定宽、弹性列唯一、合计不超预算",
-		({ budget, create }) => {
+		"$name：每列定宽、弹性列唯一、宽度符合预算或登记实算宽",
+		({ budget, registeredWidth, create }) => {
 			const { columns, scrollX, warnings } = applyColumnBudget(
 				create() as never,
 				{ budget },
@@ -171,8 +183,13 @@ describe("管理端列表页列宽预算", () => {
 
 			expect(warnings).toEqual([]);
 			expect(scrollX).toBeGreaterThan(0);
-			expect(scrollX).toBeLessThanOrEqual(budget);
 			expect(columns.length).toBeGreaterThan(0);
+			if (registeredWidth === undefined) {
+				expect(scrollX).toBeLessThanOrEqual(budget as number);
+				return;
+			}
+			// 例外表（显式允许横向滚动）不设上限，但实算宽必须与登记值一致
+			expect(scrollX).toBe(registeredWidth);
 		},
 	);
 });

@@ -35,6 +35,36 @@ describe("clientUserListSchema", () => {
 			expect(result.data.pageSize).toBe(50);
 		}
 	});
+
+	it("页头筛选参数通过（status / emailVerified / roleIds）", () => {
+		const result = clientUserListSchema.safeParse({
+			status: "disabled",
+			emailVerified: false,
+			roleIds: ["r-1", "r-2"],
+		});
+		expect(result.success).toBe(true);
+		if (result.success) {
+			expect(result.data.status).toBe("disabled");
+			expect(result.data.emailVerified).toBe(false);
+			expect(result.data.roleIds).toEqual(["r-1", "r-2"]);
+		}
+	});
+
+	it("角色传空数组通过（下拉清空后不应报错）", () => {
+		expect(clientUserListSchema.safeParse({ roleIds: [] }).success).toBe(true);
+	});
+
+	it("账号状态取值非法失败", () => {
+		expect(clientUserListSchema.safeParse({ status: "banned" }).success).toBe(
+			false,
+		);
+	});
+
+	it("邮箱验证非布尔失败", () => {
+		expect(
+			clientUserListSchema.safeParse({ emailVerified: "yes" }).success,
+		).toBe(false);
+	});
 });
 
 describe("clientUserCreateSchema", () => {

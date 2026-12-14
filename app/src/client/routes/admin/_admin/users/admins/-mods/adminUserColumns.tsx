@@ -2,6 +2,10 @@
  * 管理员表格列定义
  * 头像列放最前（ImageCell）；状态列跟随字典（DictTag）；时间列统一到分钟
  * 宽度：各列取档位；用户名 / 邮箱 属内容可控的短文本，操作列作弹性列吸收大屏余宽
+ *
+ * 列宽例外：补齐创建 / 更新时间后合计 1455，略超全宽预算 1439（差 16），
+ * 按「宁可窄屏滚动，也不牺牲大屏信息完整度」显式允许横向滚动——页面以 `budget={null}`
+ * 关闭列宽校验，实算宽由 `_admin/__tests__/column-budget.test.ts` 登记守门（见 AGENTS「列宽预算」例外）。
  */
 import { KeyOutlined } from "@ant-design/icons";
 import {
@@ -11,8 +15,8 @@ import {
 	TableOperate,
 	withDisabledReason,
 } from "@fsdx/ui-spa/table";
-import { Button, Tag } from "antd";
-import { DictTag } from "#/client/components/admin";
+import { Button } from "antd";
+import { DictTag, RoleCell } from "#/client/components/admin";
 import type { AdminUserListItem } from "#/services/admin-user/admin-user.server";
 import type { SortProps } from "#/utils/use-list-query";
 
@@ -68,28 +72,16 @@ export function adminUserColumns(options: AdminUserColumnsOptions) {
 			dataIndex: "roleNames",
 			key: "roleNames",
 			width: COLUMN_WIDTH.tag,
-			render: (_: unknown, record: AdminUserListItem) =>
-				record.isRoot ? (
-					<Tag color="red">超级管理员</Tag>
-				) : (
-					<div className="flex flex-wrap gap-1">
-						{record.roleNames.length > 0 ? (
-							record.roleNames.map((name) => (
-								<Tag key={name} color="blue">
-									{name}
-								</Tag>
-							))
-						) : (
-							<span>—</span>
-						)}
-					</div>
-				),
+			render: (_: unknown, record: AdminUserListItem) => (
+				<RoleCell roleNames={record.roleNames} isRoot={record.isRoot} />
+			),
 		},
 		{
 			title: "状态",
 			dataIndex: "status",
 			key: "status",
 			width: COLUMN_WIDTH.status,
+			...options.sortProps("status"),
 			render: (value: string) => (
 				<DictTag dictSlug="user_status" value={value} />
 			),
@@ -102,6 +94,22 @@ export function adminUserColumns(options: AdminUserColumnsOptions) {
 			...options.sortProps("lastLoginAt"),
 			valueType: "dateTimeMinute",
 			emptyText: "—",
+		},
+		{
+			title: "创建时间",
+			dataIndex: "createdAt",
+			key: "createdAt",
+			width: COLUMN_WIDTH.time,
+			valueType: "dateTimeMinute",
+			...options.sortProps("createdAt"),
+		},
+		{
+			title: "更新时间",
+			dataIndex: "updatedAt",
+			key: "updatedAt",
+			width: COLUMN_WIDTH.time,
+			valueType: "dateTimeMinute",
+			...options.sortProps("updatedAt"),
 		},
 		{
 			title: "操作",
