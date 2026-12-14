@@ -1,8 +1,8 @@
 /**
  * 部门创建 / 编辑弹窗：编码 + 名称 + 负责人 + 说明
  *
- * 负责人用防抖搜索下拉；编辑时把当前负责人以 `leaderName` 回填为初始选项，
- * 避免未搜索前下拉框显示裸 uuid。
+ * 负责人用防抖搜索下拉，下拉打开时先取一页默认数据（否则点开即「暂无数据」）；
+ * 编辑时把当前负责人以 `leaderName` 回填为初始选项，避免未搜索前下拉框显示裸 uuid。
  */
 import type { FormInstance } from "antd";
 import { Form, Input, Select } from "antd";
@@ -45,7 +45,7 @@ export function DeptFormModal({
 	submitting,
 	onSubmit,
 }: DeptFormModalProps) {
-	const { options, loading, search } = useUserSearch();
+	const { options, loading, search, loadInitial } = useUserSearch();
 
 	const leaderOptions = useMemo(() => {
 		const searched = options.map((item) => ({
@@ -111,6 +111,9 @@ export function DeptFormModal({
 						filterOption={false}
 						loading={loading}
 						onSearch={search}
+						onOpenChange={(open) => {
+							if (open) loadInitial();
+						}}
 						options={leaderOptions}
 					/>
 				</Form.Item>

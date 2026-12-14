@@ -1,5 +1,7 @@
 /**
  * 添加成员弹窗：按用户名 / 邮箱搜索后多选，一次性把选中用户加入当前部门
+ *
+ * 下拉打开时先取一页默认数据，不输入关键词也能看到候选用户。
  */
 import { Form, Select } from "antd";
 import { useEffect, useMemo, useState } from "react";
@@ -25,7 +27,7 @@ export function AddMembersModal({
 	onSubmit,
 }: AddMembersModalProps) {
 	const [form] = Form.useForm<{ userIds: string[] }>();
-	const { options, loading, search } = useUserSearch();
+	const { options, loading, search, loadInitial } = useUserSearch();
 	/** 已选用户保留在选项中，避免搜索词变化后标签消失 */
 	const [selected, setSelected] = useState<UserSearchOption[]>([]);
 
@@ -74,6 +76,9 @@ export function AddMembersModal({
 						filterOption={false}
 						loading={loading}
 						onSearch={search}
+						onOpenChange={(open) => {
+							if (open) loadInitial();
+						}}
 						onChange={(userIds: string[]) =>
 							setSelected((prev) => {
 								const pool = new Map(
