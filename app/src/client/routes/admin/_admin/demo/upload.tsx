@@ -53,7 +53,6 @@ function UploadDemoPage() {
 				onFinish={handleFinish}
 				style={{ maxWidth: 800 }}
 			>
-				{/* ── ImageUpload ── */}
 				<Card
 					title="ImageUpload — 图片上传（照片墙）"
 					style={{ marginBottom: 16 }}
@@ -77,7 +76,6 @@ function UploadDemoPage() {
 					</Form.Item>
 				</Card>
 
-				{/* ── FileUpload ── */}
 				<Card title="FileUpload — 拖拽区上传" style={{ marginBottom: 16 }}>
 					<Form.Item
 						name="attachmentId"

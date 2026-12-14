@@ -519,7 +519,6 @@ export async function ensurePushPolicyPresets(
  * 因此预置数据不必也不应写死 uuid。
  */
 export async function ensurePushPresets(): Promise<void> {
-	// 渠道
 	for (const preset of PRESET_CHANNELS) {
 		if (await getChannelByCode(preset.code)) continue;
 		await db.insert(pushChannel).values({
@@ -545,10 +544,8 @@ export async function ensurePushPresets(): Promise<void> {
 		logger.info({ code: preset.code }, "已创建预置推送渠道");
 	}
 
-	// 策略
 	await ensurePushPolicyPresets(PRESET_POLICIES);
 
-	// 模板
 	for (const preset of PRESET_TEMPLATES) {
 		if (await getTemplateByCode(preset.code)) continue;
 		await db.insert(pushTemplate).values({

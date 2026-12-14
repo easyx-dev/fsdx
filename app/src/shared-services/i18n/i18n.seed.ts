@@ -32,7 +32,7 @@ interface SeedRow {
 }
 
 const SEED_EN: SeedRow[] = [
-	// common
+	// 通用
 	{ locale: "en", key: "返回首页", value: "Back to Home" },
 	{ locale: "en", key: "查看详情", value: "View Details" },
 	{ locale: "en", key: "暂无数据", value: "No Data" },
@@ -42,13 +42,13 @@ const SEED_EN: SeedRow[] = [
 		value: "Failed to load, please try again later",
 	},
 
-	// header
+	// 页头
 	{ locale: "en", key: "首页", value: "Home" },
 	{ locale: "en", key: "新闻", value: "News" },
 	{ locale: "en", key: "关于", value: "About" },
 	{ locale: "en", key: "切换语言", value: "Switch Language" },
 
-	// home
+	// 首页
 	{
 		locale: "en",
 		key: "全栈开发工程基座",
@@ -106,20 +106,20 @@ const SEED_EN: SeedRow[] = [
 			"Build modern UI efficiently with unified design tokens and responsive design out of the box.",
 	},
 
-	// news list
+	// 新闻列表
 	{ locale: "en", key: "新闻资讯", value: "News" },
 	{ locale: "en", key: "共 {{total}} 篇", value: "{{total}} articles" },
 	{ locale: "en", key: "暂无新闻", value: "No news yet" },
 	{ locale: "en", key: "置顶", value: "Pinned" },
 
-	// news detail
+	// 新闻详情
 	{
 		locale: "en",
 		key: "新闻不存在或未发布",
 		value: "News not found or unpublished",
 	},
 
-	// auth
+	// 认证
 	{ locale: "en", key: "用户登录", value: "User Login" },
 	{ locale: "en", key: "用户注册", value: "User Registration" },
 	{ locale: "en", key: "用户名", value: "Username" },
@@ -140,7 +140,7 @@ const SEED_EN: SeedRow[] = [
 	{ locale: "en", key: "已有账号？", value: "Already have an account?" },
 	{ locale: "en", key: "立即登录", value: "Login Now" },
 
-	// validation
+	// 表单校验
 	{ locale: "en", key: "请输入用户名", value: "Please enter username" },
 	{ locale: "en", key: "请输入密码", value: "Please enter password" },
 	{ locale: "en", key: "请输入邮箱", value: "Please enter email" },
@@ -161,7 +161,7 @@ const SEED_EN: SeedRow[] = [
 		value: "Verification code is 6 digits",
 	},
 
-	// about
+	// 关于
 	{ locale: "en", key: "关于本项目", value: "About This Project" },
 	{
 		locale: "en",
@@ -184,7 +184,7 @@ const SEED_EN: SeedRow[] = [
 	{ locale: "en", key: "文件上传管理", value: "File Upload Management" },
 	{ locale: "en", key: "日志查询分析", value: "Log Query and Analysis" },
 
-	// header / 用户区
+	// 页头用户区
 	{ locale: "en", key: "消息中心", value: "Messages" },
 	{ locale: "en", key: "退出登录", value: "Log out" },
 	{ locale: "en", key: "工作台", value: "Workspace" },
@@ -195,7 +195,7 @@ const SEED_EN: SeedRow[] = [
 	{ locale: "en", key: "暗色", value: "Dark" },
 	{ locale: "en", key: "跟随系统", value: "System" },
 
-	// forgot password
+	// 找回密码
 	{ locale: "en", key: "忘记密码", value: "Forgot Password" },
 	{ locale: "en", key: "返回登录", value: "Back to Login" },
 	{ locale: "en", key: "新密码", value: "New Password" },
@@ -206,7 +206,7 @@ const SEED_EN: SeedRow[] = [
 	{ locale: "en", key: "重置密码", value: "Reset Password" },
 	{ locale: "en", key: "重置失败", value: "Reset failed" },
 
-	// messages
+	// 消息中心
 	{ locale: "en", key: "全部已读", value: "Mark All Read" },
 	{ locale: "en", key: "全部", value: "All" },
 	{ locale: "en", key: "未读", value: "Unread" },

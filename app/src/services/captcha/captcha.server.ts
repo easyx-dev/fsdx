@@ -78,7 +78,6 @@ export async function sendCaptcha(
 	target: string,
 	options: SendCaptchaOptions = {},
 ): Promise<{ success: boolean; message: string }> {
-	// 检查发送频率
 	const [recentCode] = await db
 		.select()
 		.from(captchaCode)
@@ -105,11 +104,9 @@ export async function sendCaptcha(
 		return { success: false, message: "请求过于频繁，请稍后再试" };
 	}
 
-	// 生成验证码
 	const code = generateCode();
 	const expiredAt = new Date(Date.now() + CAPTCHA_EXPIRE_MINUTES * 60 * 1000);
 
-	// 存入数据库
 	await db.insert(captchaCode).values({
 		type,
 		target,
@@ -194,7 +191,6 @@ export async function verifyCaptcha(
 		return false;
 	}
 
-	// 标记为已使用
 	await db
 		.update(captchaCode)
 		.set({ used: true })

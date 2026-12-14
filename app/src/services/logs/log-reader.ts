@@ -125,7 +125,6 @@ export async function queryLogs(query: LogQuery = {}): Promise<LogQueryResult> {
 		}
 	}
 
-	// 按时间倒序
 	allEntries.sort((a, b) => {
 		const ta = a.time ?? a.timestamp ?? "";
 		const tb = b.time ?? b.timestamp ?? "";
