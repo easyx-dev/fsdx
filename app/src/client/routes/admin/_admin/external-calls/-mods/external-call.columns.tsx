@@ -5,6 +5,7 @@
  * 宽度口径见 docs/admin-design.md：默认操作列为唯一弹性列，长文本列 340 起。
  */
 
+import { EyeOutlined, RedoOutlined } from "@ant-design/icons";
 import type { ProColumnType } from "@fsdx/ui-spa/table";
 import {
 	actionsWidth,
@@ -12,7 +13,7 @@ import {
 	StatusTag,
 	TableOperate,
 } from "@fsdx/ui-spa/table";
-import { Typography } from "antd";
+import { Button, Typography } from "antd";
 import {
 	CALL_KIND_LABELS,
 	CALL_STATUS_META,
@@ -49,7 +50,7 @@ function retryBlockedReason(record: ExternalCallRecord): string | undefined {
 }
 
 /**
- * 调用记录列：时间 / 状态 / 外部系统 / 操作 / 尝试 / 耗时 / 错误归因 / 错误信息 / 操作
+ * 调用记录列：时间 / 状态 / 外部系统 / 操作码 / 尝试 / 耗时 / 错误归因 / 错误信息 / 操作
  * Σ = 165 + 100 + 130 + 160 + 80 + 100 + 110 + 340 + 170 = 1355（预算 1439）
  */
 export function externalCallColumns(
@@ -82,7 +83,7 @@ export function externalCallColumns(
 		},
 		{
 			// 操作码是代码常量（如 chat.completions），长度可预估
-			title: "操作",
+			title: "操作码",
 			dataIndex: "operation",
 			key: "operation",
 			width: 160,
@@ -99,6 +100,7 @@ export function externalCallColumns(
 		{
 			title: "尝试",
 			key: "attempts",
+			// 无档位：`3/5` 这类短计数 + 内边距
 			width: 80,
 			render: (_: unknown, record: ExternalCallRecord) =>
 				`${record.attemptCount}/${record.maxAttempts}`,
@@ -139,14 +141,21 @@ export function externalCallColumns(
 				return (
 					<TableOperate>
 						<TableOperate.Custom>
-							<Typography.Link onClick={() => options.onDetail(record)}>
+							<Button
+								type="link"
+								size="small"
+								icon={<EyeOutlined />}
+								onClick={() => options.onDetail(record)}
+							>
 								详情
-							</Typography.Link>
+							</Button>
 						</TableOperate.Custom>
 						<TableOperate.Custom>
-							<Typography.Link
-								// Typography.Link 的 disabled 只改样式与 aria，不拦点击：需在 onClick 里兜住，
-								// 否则「已成功 / 正在执行 / 不可重试」的调用仍会打一次必然被拒的请求
+							<Button
+								type="link"
+								size="small"
+								icon={<RedoOutlined />}
+								// disabled 已阻断点击；onClick 内再判一次，避免状态判断与 disabled 取值漂移后漏拦截
 								disabled={!options.permissions.retry || Boolean(blocked)}
 								title={
 									blocked ??
@@ -160,7 +169,7 @@ export function externalCallColumns(
 								}}
 							>
 								重试
-							</Typography.Link>
+							</Button>
 						</TableOperate.Custom>
 					</TableOperate>
 				);
@@ -253,9 +262,14 @@ export function externalTraceColumns(
 			render: (_: unknown, record: ExternalTraceRecord) => (
 				<TableOperate>
 					<TableOperate.Custom>
-						<Typography.Link onClick={() => options.onDetail(record)}>
+						<Button
+							type="link"
+							size="small"
+							icon={<EyeOutlined />}
+							onClick={() => options.onDetail(record)}
+						>
 							查看
-						</Typography.Link>
+						</Button>
 					</TableOperate.Custom>
 				</TableOperate>
 			),

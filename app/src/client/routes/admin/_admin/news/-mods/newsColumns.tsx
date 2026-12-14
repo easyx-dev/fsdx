@@ -15,6 +15,7 @@ import {
 import { Space, Tag } from "antd";
 import { FieldTranslationDrawer } from "#/client/components/admin";
 import type { NewsRecord } from "#/services/news/news.server";
+import type { SortProps } from "#/utils/use-list-query";
 
 /** 新闻可翻译字段定义 */
 const NEWS_TRANSLATABLE_FIELDS = [
@@ -31,10 +32,7 @@ const NEWS_TYPE_OPTIONS: Record<string, StatusTagOption> = {
 
 interface NewsColumnsOptions {
 	/** 列排序属性生成器（来自 useListQuery.sortProps） */
-	sortProps: (field: string) => {
-		sorter: true;
-		sortOrder?: "ascend" | "descend";
-	};
+	sortProps: (field: string) => SortProps;
 	/** 打开编辑抽屉 */
 	onEdit: (record: NewsRecord) => void;
 	/** 单元格内切换发布状态 */
@@ -70,7 +68,7 @@ export function newsColumns(options: NewsColumnsOptions) {
 			// 图片列放最前（无序号 / ID / 展开 / 选择列），固定正方形等比缩放
 			title: "封面",
 			key: "cover",
-			width: 80,
+			width: COLUMN_WIDTH.avatar,
 			render: (_: unknown, record: NewsRecord) => (
 				<ImageCell
 					src={record.coverImageId ? `/file/r/${record.coverImageId}` : null}
@@ -93,7 +91,7 @@ export function newsColumns(options: NewsColumnsOptions) {
 			title: "状态",
 			dataIndex: "isPublished",
 			key: "isPublished",
-			width: 100,
+			width: COLUMN_WIDTH.toggle,
 			filters: PUBLISHED_FILTER_OPTIONS,
 			filterMultiple: false,
 			filteredValue: options.publishedFilter ? [options.publishedFilter] : null,
@@ -110,7 +108,7 @@ export function newsColumns(options: NewsColumnsOptions) {
 		{
 			title: "标记",
 			key: "flags",
-			width: 100,
+			width: COLUMN_WIDTH.status,
 			render: (_: unknown, record: NewsRecord) =>
 				record.isPinned || record.isRecommended ? (
 					<Space size={4}>
@@ -126,7 +124,7 @@ export function newsColumns(options: NewsColumnsOptions) {
 			title: "排序",
 			dataIndex: "sortOrder",
 			key: "sortOrder",
-			width: 115,
+			width: COLUMN_WIDTH.sortOrder,
 			...options.sortProps("sortOrder"),
 			render: (_: unknown, record: NewsRecord) => (
 				<SortOrderCell
@@ -152,7 +150,7 @@ export function newsColumns(options: NewsColumnsOptions) {
 			title: "发布时间",
 			dataIndex: "publishedAt",
 			key: "publishedAt",
-			width: 165,
+			width: COLUMN_WIDTH.time,
 			...options.sortProps("publishedAt"),
 			valueType: "dateTimeMinute",
 			emptyText: "—",

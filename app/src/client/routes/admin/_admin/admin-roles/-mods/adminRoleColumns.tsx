@@ -63,7 +63,7 @@ export function adminRoleColumns(options: AdminRoleColumnsOptions) {
 			title: "创建时间",
 			dataIndex: "createdAt",
 			key: "createdAt",
-			width: 165,
+			width: COLUMN_WIDTH.time,
 			...options.sortProps("createdAt"),
 			valueType: "dateTimeMinute",
 		},

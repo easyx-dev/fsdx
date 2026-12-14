@@ -4,6 +4,7 @@
  * 排障要回答四个问题：哪一步失败（system / operation / 链路）、为什么失败（归因 + 状态码 +
  * 响应摘要）、重试了几次且谁点的（尝试时间线）、能不能再试一次（重放方式与前置换条件）。
  */
+import { formatDateTimeValue } from "@fsdx/ui-spa/table";
 import {
 	Button,
 	Collapse,
@@ -13,7 +14,6 @@ import {
 	Table,
 	Tag,
 } from "antd";
-import dayjs from "dayjs";
 import {
 	ATTEMPT_STATUS_META,
 	CALL_KIND_LABELS,
@@ -49,7 +49,7 @@ interface ExternalCallDetailDrawerProps {
 
 /** 时间格式化：排障需要精确到秒，重试间隔按秒读 */
 function formatTime(value: Date | string | null | undefined): string {
-	return value ? dayjs(value).format("YYYY-MM-DD HH:mm:ss") : "—";
+	return formatDateTimeValue(value, "dateTime") ?? "—";
 }
 
 /** JSON 预览：快照与响应体都可能较长，统一折行展示 */
@@ -161,7 +161,7 @@ export function ExternalCallDetailDrawer({
 								<span
 									style={{
 										marginLeft: 8,
-										color: "var(--s-foreground-tertiary)",
+										color: "var(--s-text-tertiary)",
 									}}
 								>
 									{kindMeta.hint}
@@ -170,9 +170,7 @@ export function ExternalCallDetailDrawer({
 						</Descriptions.Item>
 						<Descriptions.Item label="重放方式">
 							{replayMeta?.label ?? call.replayMode}
-							<span
-								style={{ marginLeft: 8, color: "var(--s-foreground-tertiary)" }}
-							>
+							<span style={{ marginLeft: 8, color: "var(--s-text-tertiary)" }}>
 								{replayMeta?.hint}
 							</span>
 						</Descriptions.Item>
@@ -281,6 +279,7 @@ export function ExternalCallDetailDrawer({
 												title: "操作人",
 												dataIndex: "operatorName",
 												key: "operatorName",
+												// 无档位：姓名 3~4 字 + 内边距，取 100
 												width: 100,
 												render: (name: string | null) => name ?? "自动",
 											},

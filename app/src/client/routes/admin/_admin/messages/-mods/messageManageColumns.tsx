@@ -73,7 +73,7 @@ export function messageManageColumns(options: MessageManageColumnsOptions) {
 			title: "类别",
 			dataIndex: "category",
 			key: "category",
-			width: 100,
+			width: COLUMN_WIDTH.status,
 			render: (val: string) => (
 				<StatusTag value={val} options={CATEGORY_OPTIONS} fallback={val} />
 			),
@@ -82,7 +82,7 @@ export function messageManageColumns(options: MessageManageColumnsOptions) {
 			title: "状态",
 			dataIndex: "status",
 			key: "status",
-			width: 100,
+			width: COLUMN_WIDTH.status,
 			// 未读 / 已读筛选收进列头漏斗（单选），不再占页头一行
 			filters: [
 				{ text: "未读", value: "unread" },

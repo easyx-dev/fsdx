@@ -4,7 +4,9 @@
  * 链路是一等公民：它回答「这次业务动作到底调了哪些外部接口、哪一步拖慢或失败」，
  * 单条调用的深挖交给抽屉，避免在这里堆两套详情。
  */
+import { EyeOutlined } from "@ant-design/icons";
 import { message } from "@fsdx/ui-spa/antd-static";
+import { actionsWidth, TableOperate } from "@fsdx/ui-spa/table";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Button, Card, Descriptions, Space, Table, Tag } from "antd";
 import { useState } from "react";
@@ -229,16 +231,20 @@ function TraceDetailPage() {
 						{
 							title: "操作",
 							key: "actions",
-							width: 100,
+							width: actionsWidth("详情"),
 							render: (_: unknown, record: ExternalCallRecord) => (
-								<Button
-									type="link"
-									size="small"
-									style={{ padding: 0 }}
-									onClick={() => void openDetail(record)}
-								>
-									详情
-								</Button>
+								<TableOperate>
+									<TableOperate.Custom>
+										<Button
+											type="link"
+											size="small"
+											icon={<EyeOutlined />}
+											onClick={() => void openDetail(record)}
+										>
+											详情
+										</Button>
+									</TableOperate.Custom>
+								</TableOperate>
 							),
 						},
 					]}

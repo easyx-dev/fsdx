@@ -4,8 +4,8 @@
  * 排障要回答三个问题：这次为什么失败（errorKind + lastError + 响应）、
  * 重试了几次（attempts / nextRetryAt）、同一批次其它渠道发出去没有（同 batch 列表）。
  */
+import { formatDateTimeValue } from "@fsdx/ui-spa/table";
 import { Button, Descriptions, Drawer, Space, Table, Tag } from "antd";
-import dayjs from "dayjs";
 import type { PushDeliveryRecord } from "#/services/push/push-delivery-query.server";
 
 interface DeliveryDetailDrawerProps {
@@ -30,7 +30,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 /** 时间格式化（到秒，排障需要精确到重试间隔） */
 function formatTime(value: Date | string | null): string {
-	return value ? dayjs(value).format("YYYY-MM-DD HH:mm:ss") : "—";
+	return formatDateTimeValue(value, "dateTime") ?? "—";
 }
 
 export function DeliveryDetailDrawer({

@@ -1,7 +1,13 @@
 /**
  * 资源管理器表格列定义
  */
-import { FileOutlined, FolderOutlined } from "@ant-design/icons";
+import {
+	DownloadOutlined,
+	EditOutlined,
+	EyeOutlined,
+	FileOutlined,
+	FolderOutlined,
+} from "@ant-design/icons";
 import { formatBytes } from "@fsdx/lib/format-bytes";
 import { actionsWidth, COLUMN_WIDTH, TableOperate } from "@fsdx/ui-spa/table";
 import { Button, Typography } from "antd";
@@ -113,6 +119,7 @@ export function fileExplorerColumns(options: FileExplorerColumnsOptions) {
 								<Button
 									type="link"
 									size="small"
+									icon={<EyeOutlined />}
 									onClick={() => options.onPreview(record)}
 								>
 									预览
@@ -124,6 +131,7 @@ export function fileExplorerColumns(options: FileExplorerColumnsOptions) {
 								<Button
 									type="link"
 									size="small"
+									icon={<DownloadOutlined />}
 									onClick={() => {
 										window.open(
 											`/admin/file-explorer/download/${encodeURIComponent(entryPath(options.currentPath, record.name))}`,
@@ -141,6 +149,7 @@ export function fileExplorerColumns(options: FileExplorerColumnsOptions) {
 								<Button
 									type="link"
 									size="small"
+									icon={<EditOutlined />}
 									onClick={() => options.onRename(record)}
 								>
 									重命名

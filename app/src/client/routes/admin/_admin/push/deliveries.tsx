@@ -214,7 +214,7 @@ function DeliveriesPage() {
 								title="当前积压"
 								value={stats.backlog}
 								valueStyle={
-									stats.backlog > 0 ? { color: "#c62828" } : undefined
+									stats.backlog > 0 ? { color: "var(--s-danger)" } : undefined
 								}
 							/>
 						</Card>

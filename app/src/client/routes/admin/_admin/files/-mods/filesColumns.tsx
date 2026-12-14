@@ -27,6 +27,7 @@ import {
 import { Button, Popover, Space, Tag, Tooltip } from "antd";
 import { useEffect, useRef, useState } from "react";
 import type { FileRecord } from "#/services/file/file.server";
+import type { SortProps } from "#/utils/use-list-query";
 
 /** 文件状态展示：值与语义色集中在此，避免各列自选颜色 */
 const FILE_STATUS_OPTIONS: Record<string, StatusTagOption> = {
@@ -178,6 +179,8 @@ export function renderFileDetailPanel(record: FileRecord) {
 export interface FilesColumnsOptions {
 	/** 状态列头筛选值（空串表示全部） */
 	statusFilter: "" | "temp" | "permanent";
+	/** 列排序属性生成器（来自 `useListQuery.sortProps`）；排序字段须在服务层 `buildSortClause` 白名单内 */
+	sortProps: (field: string) => SortProps;
 }
 
 export function createFilesColumns(
@@ -197,8 +200,9 @@ export function createFilesColumns(
 			title: "大小",
 			dataIndex: "size",
 			key: "size",
+			// 无档位：按最长文案估宽（`1023.9 KB` 约 9 字符 × 7.5 + 内边距 32）
 			width: 100,
-			sorter: true,
+			...options.sortProps("size"),
 			render: (_: unknown, record: FileRecord) => formatBytes(record.size),
 		},
 		{
@@ -215,7 +219,7 @@ export function createFilesColumns(
 			title: "状态",
 			dataIndex: "status",
 			key: "status",
-			width: 100,
+			width: COLUMN_WIDTH.status,
 			// 三态状态筛选收进列头漏斗（单选），不再占用页头一行
 			filters: [
 				{ text: "永久", value: "permanent" },
@@ -245,7 +249,7 @@ export function createFilesColumns(
 			dataIndex: "createdAt",
 			key: "createdAt",
 			width: COLUMN_WIDTH.time,
-			sorter: true,
+			...options.sortProps("createdAt"),
 			valueType: "dateTimeMinute",
 		},
 		{

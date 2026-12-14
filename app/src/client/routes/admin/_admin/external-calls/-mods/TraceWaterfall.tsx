@@ -58,11 +58,11 @@ function toSegments(calls: ExternalCallRecord[]): BarSegment[] {
 /** 状态色调 → 条形颜色（走语义令牌，暗色自适应） */
 function barColor(call: ExternalCallRecord): string {
 	const tone = callStatusMeta(call.status).tone;
-	if (tone === "success") return "var(--s-success, #2e7d32)";
-	if (tone === "warning") return "var(--s-warning, #ed6c02)";
-	if (tone === "danger") return "var(--s-danger, #c62828)";
-	if (tone === "info") return "var(--s-primary, #795548)";
-	return "var(--s-foreground-tertiary, #9e9e9e)";
+	if (tone === "success") return "var(--s-success)";
+	if (tone === "warning") return "var(--s-warning)";
+	if (tone === "danger") return "var(--s-danger)";
+	if (tone === "info") return "var(--s-primary)";
+	return "var(--s-text-tertiary)";
 }
 
 export function TraceWaterfall({ calls, onSelect }: TraceWaterfallProps) {

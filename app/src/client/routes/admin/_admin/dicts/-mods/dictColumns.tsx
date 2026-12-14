@@ -14,6 +14,7 @@ import {
 import { Tag } from "antd";
 import { EditorTypes, FieldTranslationDrawer } from "#/client/components/admin";
 import type { DictItemRecord } from "#/shared-services/dict/dict.server";
+import type { SortProps } from "#/utils/use-list-query";
 import { isPresetDict } from "./dict.utils";
 
 /** 字典条目可翻译字段定义 */
@@ -68,10 +69,7 @@ export function renderDictItemDetailPanel(record: DictItemRecord) {
 
 interface DictItemColumnsHandlers {
 	/** 列排序属性生成器（来自 useListQuery.sortProps） */
-	sortProps: (field: string) => {
-		sorter: true;
-		sortOrder?: "ascend" | "descend";
-	};
+	sortProps: (field: string) => SortProps;
 	/** 单元格内修改排序权重 */
 	onChangeSortOrder: (record: DictItemRecord, next: number) => Promise<void>;
 	/** 单元格内切换启用状态 */
@@ -115,7 +113,7 @@ export function dictItemColumns(handlers: DictItemColumnsHandlers) {
 			title: "排序",
 			dataIndex: "sortOrder",
 			key: "sortOrder",
-			width: 115,
+			width: COLUMN_WIDTH.sortOrder,
 			...handlers.sortProps("sortOrder"),
 			render: (_: unknown, record: DictItemRecord) => (
 				<SortOrderCell
@@ -130,7 +128,7 @@ export function dictItemColumns(handlers: DictItemColumnsHandlers) {
 			title: "状态",
 			dataIndex: "status",
 			key: "status",
-			width: 100,
+			width: COLUMN_WIDTH.toggle,
 			render: (_: unknown, record: DictItemRecord) => (
 				<PublishSwitchCell
 					published={record.status === "active"}

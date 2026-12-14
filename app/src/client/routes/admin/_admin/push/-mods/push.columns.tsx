@@ -5,13 +5,18 @@
  * 长文本列一律 ellipsis（无省略会顶出列宽、产生横向滚动条）。
  */
 import {
+	ExperimentOutlined,
+	EyeOutlined,
+	RedoOutlined,
+} from "@ant-design/icons";
+import {
 	actionsWidth,
 	COLUMN_WIDTH,
 	StatusTag,
 	type StatusTagOption,
 	TableOperate,
 } from "@fsdx/ui-spa/table";
-import { Popconfirm, Tag, Typography } from "antd";
+import { Button, Popconfirm, Tag, Typography } from "antd";
 import type {
 	PushChannelListItem,
 	PushPolicyListItem,
@@ -150,12 +155,15 @@ export function channelColumns(options: ChannelColumnsOptions) {
 						disabledReason="无「管理推送渠道」权限"
 					/>
 					<TableOperate.Custom>
-						<Typography.Link
+						<Button
+							type="link"
+							size="small"
+							icon={<ExperimentOutlined />}
 							disabled={!options.permissions.test}
 							onClick={() => options.onTest(record)}
 						>
 							测试
-						</Typography.Link>
+						</Button>
 					</TableOperate.Custom>
 					<TableOperate.Delete
 						onConfirm={() => options.onDelete(record)}
@@ -448,19 +456,27 @@ export function deliveryColumns(options: DeliveryColumnsOptions) {
 			render: (_: unknown, record: PushDeliveryRecord) => (
 				<TableOperate>
 					<TableOperate.Custom>
-						<Typography.Link onClick={() => options.onDetail(record)}>
+						<Button
+							type="link"
+							size="small"
+							icon={<EyeOutlined />}
+							onClick={() => options.onDetail(record)}
+						>
 							详情
-						</Typography.Link>
+						</Button>
 					</TableOperate.Custom>
 					<TableOperate.Custom>
-						<Typography.Link
+						<Button
+							type="link"
+							size="small"
+							icon={<RedoOutlined />}
 							disabled={
 								!options.permissions.resend || record.status === "sending"
 							}
 							onClick={() => void options.onResend(record)}
 						>
 							重发
-						</Typography.Link>
+						</Button>
 					</TableOperate.Custom>
 				</TableOperate>
 			),

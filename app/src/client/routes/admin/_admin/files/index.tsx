@@ -165,7 +165,7 @@ function FilesPage() {
 			onMakePermanent: handleMakePermanent,
 			onDelete: handleDelete,
 		},
-		{ statusFilter: list.filters.status },
+		{ statusFilter: list.filters.status, sortProps: list.sortProps },
 	);
 
 	return (

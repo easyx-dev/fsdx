@@ -54,12 +54,14 @@ export function DatabaseSizePanel({
 			dataIndex: "totalBytes",
 			key: "totalBytes",
 			align: "right",
+			// 无档位：按最长文案估宽（`1023.9 MB` 约 9 字符 × 7.5 + 内边距 32）
 			width: 100,
 			render: (value: number) => formatBytes(value),
 		},
 		{
 			title: "占比",
 			key: "ratio",
+			// 无档位：进度条 + 百分比文案，取「进度条 100 + 文案约 40 + 内边距」
 			width: 150,
 			render: (_, record) => (
 				<Progress

@@ -9,8 +9,8 @@
  */
 import { CheckOutlined, CopyOutlined } from "@ant-design/icons";
 import { copyToClipboard } from "@fsdx/lib/clipboard";
+import { formatDateTimeValue } from "@fsdx/ui-spa/table";
 import { Tooltip } from "antd";
-import dayjs from "dayjs";
 import { useEffect, useState } from "react";
 import type { ClientUserBrief } from "#/services/client-user/client-user.server";
 import { DictTag } from "./forms/DictTag";
@@ -37,7 +37,7 @@ function shortId(id: string): string {
 
 /** 时间展示口径与表格时间列一致 */
 function formatTime(value: Date | string | null): string {
-	return value ? dayjs(value).format("YYYY-MM-DD HH:mm") : "—";
+	return formatDateTimeValue(value, "dateTimeMinute") ?? "—";
 }
 
 /** ID 文本 + 复制按钮（用图标反馈，不用 tooltip 以免与外层浮层叠加） */
