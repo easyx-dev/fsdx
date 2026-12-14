@@ -65,6 +65,7 @@ vi.mock("#/shared-services/external-observability/external-call.cache", () => ({
 import {
 	encodeOpenAiSseStream,
 	openAiChatRequestSchema,
+	openAiErrorResponse,
 	proxyOpenAiChat,
 } from "../ai.proxy.server";
 
@@ -223,5 +224,34 @@ describe("proxyOpenAiChat", () => {
 		});
 		expect(res.status).toBe(502);
 		expect(mockInc).not.toHaveBeenCalled();
+	});
+});
+
+describe("openAiErrorResponse", () => {
+	it("返回带状态码的 JSON 错误体，客户端可按 error.message 读文案", async () => {
+		const res = openAiErrorResponse(401, "无效的 API 密钥");
+
+		expect(res.status).toBe(401);
+		expect(res.headers.get("content-type")).toBe(
+			"application/json; charset=utf-8",
+		);
+		expect(await res.json()).toEqual({
+			error: { message: "无效的 API 密钥" },
+		});
+	});
+
+	it("不同状态码原样透出（4xx / 5xx 均可表达）", async () => {
+		expect(openAiErrorResponse(503, "无可用厂商").status).toBe(503);
+		expect(openAiErrorResponse(400, "参数不合法").status).toBe(400);
+	});
+
+	it("文案中的特殊字符经 JSON 转义后可被解析回原值", async () => {
+		const message = '包含"引号"与\n换行';
+
+		const body = (await openAiErrorResponse(500, message).json()) as {
+			error: { message: string };
+		};
+
+		expect(body.error.message).toBe(message);
 	});
 });

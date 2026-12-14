@@ -10,6 +10,7 @@ import {
 	disposeCacheStorage,
 	getCacheStorage,
 	namespaceCache,
+	resetCacheStorage,
 } from "#/shared-services/cache";
 
 /** 清理环境变量与实例，避免用例间串驱动 */
@@ -107,5 +108,44 @@ describe("缓存宿主装配", () => {
 		} finally {
 			await rm(dir, { recursive: true, force: true });
 		}
+	});
+});
+
+describe("resetCacheStorage", () => {
+	beforeEach(async () => {
+		await cleanupStorage();
+	});
+
+	afterEach(async () => {
+		await cleanupStorage();
+	});
+
+	it("清空全部命名空间的数据", async () => {
+		const config = namespaceCache<number>(CACHE_NAMESPACE.config);
+		const dict = namespaceCache<number>(CACHE_NAMESPACE.dict);
+		await config.setItem("all", 1);
+		await dict.setItem("user_status", 2);
+
+		await resetCacheStorage();
+
+		expect(await config.getItem("all")).toBeNull();
+		expect(await dict.getItem("user_status")).toBeNull();
+	});
+
+	it("保留实例与命名空间视图，清空后可继续读写", async () => {
+		const storage = getCacheStorage();
+		const config = namespaceCache<number>(CACHE_NAMESPACE.config);
+		await config.setItem("all", 1);
+
+		await resetCacheStorage();
+
+		// 视图仍在同一实例上，写入即时可见（各模块 import 期取得的视图仍有效）
+		expect(getCacheStorage()).toBe(storage);
+		await config.setItem("all", 9);
+		expect(await config.getItem("all")).toBe(9);
+	});
+
+	it("空缓存上调用不抛异常", async () => {
+		await expect(resetCacheStorage()).resolves.toBeUndefined();
 	});
 });

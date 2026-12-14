@@ -78,6 +78,7 @@ vi.mock("#/shared-services/metrics", () => ({
 
 import { DEFAULT_EXTERNAL_TARGET_POLICY } from "#/constants/external-call";
 import type { ExternalCallRecord } from "#/services/external-call/external-call.server";
+import { getObservabilityRegistry } from "#/shared-services/external-observability/external-call.registry";
 import {
 	hasReplayHandler,
 	precheckRetry,
@@ -85,12 +86,26 @@ import {
 	resetReplayHandlers,
 	retryExternalCall,
 	retryTraceFailures,
+	setExternalCallHooks,
 } from "#/shared-services/external-observability/external-call.replay";
 import {
 	cleanupExternalCalls,
+	closeStaleTraces,
 	reclaimStuckCalls,
 	retryDueExternalCalls,
 } from "#/shared-services/external-observability/external-call.replay-tasks.server";
+import { logger as mockLogger } from "#/shared-services/logger";
+import { extractSqlText } from "#/test-utils/sql-text";
+
+/** 第 n 次 update 调用用到的查询链（update 每次返回新链） */
+function updateChain(nth = 0): any {
+	return (mockDb.update.mock.results[nth] as { value: any }).value;
+}
+
+/** 第 n 次 delete 调用用到的查询链 */
+function deleteChain(nth = 0): any {
+	return (mockDb.delete.mock.results[nth] as { value: any }).value;
+}
 
 /** 构造一条调用记录（测试夹具：按需只填断言用到的字段） */
 function callRow(overrides: Record<string, unknown> = {}): ExternalCallRecord {
@@ -439,5 +454,121 @@ describe("cleanupExternalCalls", () => {
 		const result = await cleanupExternalCalls();
 		expect(result).toEqual({ calls: 0, traces: 0 });
 		expect(mockDb.delete).not.toHaveBeenCalled();
+	});
+});
+
+describe("closeStaleTraces", () => {
+	it("收尾超时的 running 链并返回条数", async () => {
+		mockClaimRows.mockResolvedValue([{ id: "t-1" }, { id: "t-2" }]);
+
+		expect(await closeStaleTraces()).toBe(2);
+	});
+
+	it("无僵死链时返回 0 且不告警", async () => {
+		mockClaimRows.mockResolvedValue([]);
+
+		expect(await closeStaleTraces()).toBe(0);
+		expect(mockLogger.warn).not.toHaveBeenCalled();
+	});
+
+	it("只收尾 running 且创建时间早于截止点的链", async () => {
+		mockClaimRows.mockResolvedValue([{ id: "t-1" }]);
+
+		await closeStaleTraces();
+
+		const updateWhere = extractSqlText(updateChain().where.mock.calls[0]?.[0]);
+		expect(updateWhere).toContain("running");
+		expect(updateWhere).toContain("created_at");
+	});
+
+	it("删除空跑链的条件必须看子表（call_total 进行中恒为 0，不能用它判）", async () => {
+		mockClaimRows.mockResolvedValue([]);
+
+		await closeStaleTraces();
+
+		const deleteWhere = extractSqlText(deleteChain().where.mock.calls[0]?.[0]);
+		expect(deleteWhere).toContain("not exists");
+		expect(deleteWhere).toContain("select 1 from");
+		expect(deleteWhere).toContain("trace_id");
+		// 不能用 call_total 判：进行中的链恒为 0，会误删已记录步骤的链
+		expect(deleteWhere).not.toContain("call_total");
+	});
+
+	it("收尾时把状态置为 failed 并写 updatedAt", async () => {
+		mockClaimRows.mockResolvedValue([{ id: "t-1" }]);
+		let setPayload: Record<string, unknown> | undefined;
+		const chain: any = {
+			set: vi.fn((payload: Record<string, unknown>) => {
+				setPayload = payload;
+				return chain;
+			}),
+			where: vi.fn(() => chain),
+			returning: vi.fn(() => mockClaimRows()),
+		};
+		mockDb.update.mockReturnValueOnce(chain);
+
+		await closeStaleTraces();
+
+		expect(setPayload?.status).toBe("failed");
+		expect(setPayload?.updatedAt).toBeInstanceOf(Date);
+	});
+});
+
+describe("setExternalCallHooks", () => {
+	it("注入的钩子可从跨 bundle 注册表读回", () => {
+		const onCallDead = vi.fn();
+
+		setExternalCallHooks({ onCallDead });
+
+		expect(getObservabilityRegistry().hooks.onCallDead).toBe(onCallDead);
+	});
+
+	it("重复注入时覆盖而非累积", () => {
+		const first = vi.fn();
+		const second = vi.fn();
+
+		setExternalCallHooks({ onCallDead: first });
+		setExternalCallHooks({ onCallDead: second });
+
+		expect(getObservabilityRegistry().hooks.onCallDead).toBe(second);
+	});
+
+	it("空对象可注入（等价清空宿主能力）", () => {
+		setExternalCallHooks({});
+
+		expect(getObservabilityRegistry().hooks.onCallDead).toBeUndefined();
+	});
+
+	it("调用转入终态且档案开启告警时触发 onCallDead", async () => {
+		const onCallDead = vi.fn();
+		setExternalCallHooks({ onCallDead });
+		registerReplayHandler("partner", async () => {
+			throw Object.assign(new Error("上游持续不可用"), {
+				code: "ECONNRESET",
+			});
+		});
+		// 尝试次数已用尽 → 直接终态
+		mockSelectRows.mockResolvedValue([callRow()]);
+		mockClaimRows.mockResolvedValue([
+			callRow({ attemptCount: 3, maxAttempts: 3, status: "running" }),
+		]);
+
+		await retryExternalCall("c-1");
+
+		expect(onCallDead).toHaveBeenCalledWith(
+			expect.objectContaining({ callId: "c-1", system: "partner" }),
+		);
+	});
+
+	it("未注入钩子时转入终态也不报错", async () => {
+		registerReplayHandler("partner", async () => {
+			throw Object.assign(new Error("boom"), { code: "ECONNRESET" });
+		});
+		mockSelectRows.mockResolvedValue([callRow()]);
+		mockClaimRows.mockResolvedValue([
+			callRow({ attemptCount: 3, maxAttempts: 3, status: "running" }),
+		]);
+
+		await expect(retryExternalCall("c-1")).resolves.toBeDefined();
 	});
 });

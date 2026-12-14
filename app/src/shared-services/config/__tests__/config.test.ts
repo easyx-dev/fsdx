@@ -363,7 +363,7 @@ describe("敏感配置", () => {
 
 describe("createConfig", () => {
 	it("创建配置并更新缓存", async () => {
-		// mock insert
+		// 桩：插入
 		mockDb.insert.mockReturnValue({
 			values: vi.fn(() => ({
 				returning: vi

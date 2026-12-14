@@ -55,6 +55,7 @@ vi.mock("#/db", () => ({ db: mockDb }));
 import bcrypt from "bcryptjs";
 import {
 	adminLogin,
+	clearAdminUserCache,
 	getAdminUserForAuth,
 } from "#/services/admin-auth/admin-auth.server";
 import { adminUserCache } from "#/services/admin-auth/admin-user.cache";
@@ -254,5 +255,58 @@ describe("getAdminUserForAuth", () => {
 		if (result.success) {
 			expect(result.rolePermissions).toEqual(["news:view"]);
 		}
+	});
+});
+
+describe("clearAdminUserCache", () => {
+	/** 非 root 管理员行（鉴权只查一次用户表） */
+	const userRow = {
+		id: "admin-1",
+		username: "admin",
+		email: "admin@test.com",
+		avatar: null,
+		isRoot: true,
+		adminRoleIds: [],
+		status: "active",
+		deletedAt: null,
+	};
+
+	beforeEach(async () => {
+		vi.clearAllMocks();
+		await clearNamespace(adminUserCache);
+	});
+
+	it("清除后鉴权重新查库（不会一直吃陈旧缓存）", async () => {
+		mockRows.mockResolvedValue([userRow]);
+		await getAdminUserForAuth("admin-1");
+		expect(await adminUserCache.getItem("admin-1")).toBeTruthy();
+
+		await clearAdminUserCache("admin-1");
+
+		expect(await adminUserCache.getItem("admin-1")).toBeNull();
+		mockDb.select.mockClear();
+		await getAdminUserForAuth("admin-1");
+		expect(mockDb.select).toHaveBeenCalled();
+	});
+
+	it("只清指定用户，其它用户缓存不受影响", async () => {
+		await adminUserCache.setItem("admin-1", {
+			...userRow,
+			isRoot: true,
+		} as never);
+		await adminUserCache.setItem("admin-2", {
+			...userRow,
+			id: "admin-2",
+			isRoot: true,
+		} as never);
+
+		await clearAdminUserCache("admin-1");
+
+		expect(await adminUserCache.getItem("admin-1")).toBeNull();
+		expect(await adminUserCache.getItem("admin-2")).not.toBeNull();
+	});
+
+	it("对不存在的用户调用不抛异常", async () => {
+		await expect(clearAdminUserCache("admin-ghost")).resolves.toBeUndefined();
 	});
 });

@@ -71,10 +71,16 @@ vi.mock("#/shared-services/external-observability", async (importOriginal) => {
 import { DEFAULT_EXTERNAL_TARGET_POLICY } from "#/constants/external-call";
 import {
 	getDemoSnapshot,
+	registerDemoReplayHandler,
 	runDemoCall,
 	runDemoChain,
 	runDemoStream,
 } from "#/services/external-call/external-call-demo.server";
+import {
+	hasReplayHandler,
+	resetReplayHandlers,
+} from "#/shared-services/external-observability";
+import { getObservabilityRegistry } from "#/shared-services/external-observability/external-call.registry";
 
 /** 伪造的链路作用域：exec 直接执行，skip 记账 */
 function createFakeScope() {
@@ -272,5 +278,40 @@ describe("getDemoSnapshot", () => {
 		const snapshot = await getDemoSnapshot();
 		expect(snapshot.call).toBeUndefined();
 		expect(snapshot.attempts).toEqual([]);
+	});
+});
+
+describe("registerDemoReplayHandler", () => {
+	it("为 demo.mock 注册重放器", () => {
+		resetReplayHandlers();
+		expect(hasReplayHandler("demo.mock")).toBe(false);
+
+		registerDemoReplayHandler();
+
+		expect(hasReplayHandler("demo.mock")).toBe(true);
+	});
+
+	it("重复注册时覆盖同一 system，不累积", () => {
+		resetReplayHandlers();
+		registerDemoReplayHandler();
+		registerDemoReplayHandler();
+
+		expect(getObservabilityRegistry().replayHandlers.size).toBe(1);
+	});
+
+	it("重放器只做一次假成功，不写库也不发真实请求", async () => {
+		resetReplayHandlers();
+		registerDemoReplayHandler();
+		const handler = getObservabilityRegistry().replayHandlers.get("demo.mock");
+
+		await expect(
+			handler?.({
+				callId: "c-demo",
+				attemptNo: 2,
+				trigger: "manual",
+			}),
+		).resolves.toBeUndefined();
+		expect(mockDb.insert).not.toHaveBeenCalled();
+		expect(mockEnqueue).not.toHaveBeenCalled();
 	});
 });

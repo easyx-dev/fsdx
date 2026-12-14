@@ -71,7 +71,11 @@ vi.mock("#/shared-services/logger", () => ({
 	},
 }));
 
-import { registerAllTasks } from "#/services/tasks/tasks.server";
+import {
+	registerAllTasks,
+	registerTaskGroup,
+} from "#/services/tasks/tasks.server";
+import { logger } from "#/shared-services/logger";
 
 describe("registerAllTasks", () => {
 	beforeEach(() => {
@@ -213,5 +217,70 @@ describe("registerAllTasks", () => {
 			{ calls: 8, traces: 3, retentionDays: 90 },
 			"已清理过期外部调用记录",
 		);
+	});
+});
+
+describe("registerTaskGroup", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	it("注册的任务组在 registerAllTasks 时被调用一次", () => {
+		const register = vi.fn();
+
+		registerTaskGroup("test-group-a", register);
+		registerAllTasks();
+
+		expect(register).toHaveBeenCalledTimes(1);
+	});
+
+	it("同名任务组重复注册时忽略后续注册（幂等）", () => {
+		const first = vi.fn();
+		const second = vi.fn();
+
+		registerTaskGroup("test-group-b", first);
+		registerTaskGroup("test-group-b", second);
+		registerAllTasks();
+
+		expect(first).toHaveBeenCalledTimes(1);
+		expect(second).not.toHaveBeenCalled();
+	});
+
+	it("不同名任务组各自注册且按注册先后顺序执行", () => {
+		const order: string[] = [];
+
+		registerTaskGroup("test-group-c1", () => order.push("c1"));
+		registerTaskGroup("test-group-c2", () => order.push("c2"));
+		registerAllTasks();
+
+		expect(order).toEqual(["c1", "c2"]);
+	});
+
+	it("任务组注册抛错只记日志，不影响内置任务注册", () => {
+		registerTaskGroup("test-group-d", () => {
+			throw new Error("业务任务注册失败");
+		});
+
+		expect(() => registerAllTasks()).not.toThrow();
+
+		expect(logger.error).toHaveBeenCalledWith(
+			expect.objectContaining({ group: "test-group-d" }),
+			"业务定时任务注册失败",
+		);
+		expect(
+			mockRegisterTask.mock.calls.some(
+				(call) => call[0].name === "系统监控指标采样",
+			),
+		).toBe(true);
+	});
+
+	it("重复调用 registerAllTasks 会再次执行任务组（由 cron 注册本身幂等兜底）", () => {
+		const register = vi.fn();
+
+		registerTaskGroup("test-group-e", register);
+		registerAllTasks();
+		registerAllTasks();
+
+		expect(register).toHaveBeenCalledTimes(2);
 	});
 });

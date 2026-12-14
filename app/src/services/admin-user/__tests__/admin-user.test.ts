@@ -46,14 +46,17 @@ vi.mock("bcryptjs", () => ({
 
 vi.mock("#/db", () => ({ db: mockDb }));
 
+import { ADMIN_PERMISSIONS } from "#/permissions/admin-permissions";
 import {
 	createAdminUser,
 	deleteAdminUser,
 	getAdminUser,
 	getAdminUserList,
+	listAdminRecipientsByPermission,
 	resetAdminPassword,
 	updateAdminUser,
 } from "#/services/admin-user/admin-user.server";
+import { extractSqlText } from "#/test-utils/sql-text";
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -303,5 +306,102 @@ describe("resetAdminPassword", () => {
 		const result = await resetAdminPassword("notfound", "newpassword");
 
 		expect(result).toBe(false);
+	});
+});
+
+describe("listAdminRecipientsByPermission", () => {
+	beforeEach(() => {
+		// 前一个用例未消费完的 mockResolvedValueOnce 会串到本次查询
+		mockRows.mockReset().mockResolvedValue([]);
+	});
+
+	/** 管理员收件人行（列表投影只取这几个字段） */
+	function adminRow(overrides: Record<string, unknown> = {}) {
+		return {
+			id: "admin-1",
+			email: "admin1@test.com",
+			isRoot: false,
+			adminRoleIds: ["role-1"],
+			...overrides,
+		};
+	}
+
+	it("命中权限的管理员进入收件人列表", async () => {
+		mockRows
+			.mockResolvedValueOnce([adminRow()])
+			.mockResolvedValueOnce([
+				{ id: "role-1", permissions: ["news:view", "news:create"] },
+			]);
+
+		const recipients = await listAdminRecipientsByPermission(
+			ADMIN_PERMISSIONS.NEWS_VIEW,
+		);
+
+		expect(recipients).toEqual([{ id: "admin-1", email: "admin1@test.com" }]);
+	});
+
+	it("不含该权限的管理员被过滤掉", async () => {
+		mockRows
+			.mockResolvedValueOnce([
+				adminRow({ id: "admin-1", adminRoleIds: ["role-2"] }),
+			])
+			.mockResolvedValueOnce([{ id: "role-2", permissions: ["dict:view"] }]);
+
+		expect(
+			await listAdminRecipientsByPermission(ADMIN_PERMISSIONS.NEWS_VIEW),
+		).toEqual([]);
+	});
+
+	it("root 管理员无论角色如何都命中（与鉴权路径同语义）", async () => {
+		mockRows
+			.mockResolvedValueOnce([
+				adminRow({ id: "root-1", isRoot: true, adminRoleIds: [] }),
+			])
+			.mockResolvedValueOnce([]);
+
+		const recipients = await listAdminRecipientsByPermission(
+			ADMIN_PERMISSIONS.NEWS_VIEW,
+		);
+
+		expect(recipients.map((r) => r.id)).toEqual(["root-1"]);
+	});
+
+	it("无角色管理员时只过滤 root，不查角色表", async () => {
+		mockRows.mockResolvedValueOnce([
+			adminRow({ id: "admin-1", adminRoleIds: [], isRoot: false }),
+		]);
+
+		expect(
+			await listAdminRecipientsByPermission(ADMIN_PERMISSIONS.NEWS_VIEW),
+		).toEqual([]);
+		expect(mockDb.select).toHaveBeenCalledTimes(1);
+	});
+
+	it("只取未删除且启用的管理员", async () => {
+		mockRows.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+
+		await listAdminRecipientsByPermission(ADMIN_PERMISSIONS.NEWS_VIEW);
+
+		const chain = mockDb.select.mock.results[0]?.value as any;
+		const where = extractSqlText(chain.where.mock.calls[0]?.[0]);
+		expect(where).toContain("deleted_at");
+		expect(where).toContain("is null");
+		expect(where).toContain("status");
+		expect(where).toContain("active");
+	});
+
+	it("多角色权限合并后命中任一即可", async () => {
+		mockRows
+			.mockResolvedValueOnce([adminRow({ adminRoleIds: ["role-1", "role-2"] })])
+			.mockResolvedValueOnce([
+				{ id: "role-1", permissions: [] },
+				{ id: "role-2", permissions: ["news:view"] },
+			]);
+
+		const recipients = await listAdminRecipientsByPermission(
+			ADMIN_PERMISSIONS.NEWS_VIEW,
+		);
+
+		expect(recipients).toHaveLength(1);
 	});
 });

@@ -10,9 +10,36 @@ import {
 	DEFAULT_PAGE,
 	DEFAULT_PAGE_SIZE,
 	executePaginatedQuery,
+	jsonbArrayContains,
+	matchAnyJsonbArrayValue,
 	notDeleted,
 	paginationOffset,
 } from "../query-utils.server";
+
+/** 递归收集 drizzle SQL 模板里的文本片段（StringChunk），即真正拼进 SQL 的字面量 */
+function collectStringChunks(node: unknown): string {
+	const out: string[] = [];
+	const seen = new WeakSet<object>();
+	const walk = (current: unknown): void => {
+		if (Array.isArray(current)) {
+			for (const item of current) walk(item);
+			return;
+		}
+		if (current === null || typeof current !== "object") return;
+		if (seen.has(current)) return;
+		seen.add(current);
+		const obj = current as { value?: unknown; queryChunks?: unknown[] };
+		if (obj.constructor?.name === "StringChunk") {
+			out.push(String(obj.value ?? ""));
+			return;
+		}
+		if (Array.isArray(obj.queryChunks)) {
+			for (const chunk of obj.queryChunks) walk(chunk);
+		}
+	};
+	walk(node);
+	return out.join("");
+}
 
 describe("DEFAULT_PAGE", () => {
 	it("默认第一页为 1", () => {
@@ -131,5 +158,70 @@ describe("executePaginatedQuery", () => {
 		expect(result.total).toBe(0);
 		expect(result.page).toBe(2);
 		expect(result.pageSize).toBe(10);
+	});
+});
+
+describe("jsonbArrayContains", () => {
+	const column = sql`role_ids`;
+
+	it("生成 jsonb 包含判据（@> 与 ::jsonb 转型）", () => {
+		const s = extractSqlText(jsonbArrayContains(column, "v-1"));
+		expect(s).toContain("role_ids");
+		expect(s).toContain("@>");
+		expect(s).toContain("::jsonb");
+	});
+
+	it("待匹配值序列化为单元素 JSON 数组", () => {
+		const s = extractSqlText(jsonbArrayContains(column, "v-1"));
+		expect(s).toContain(JSON.stringify(["v-1"]));
+	});
+
+	it("值走参数位绑定而非拼接进 SQL 文本", () => {
+		const value = "x' OR 1=1 --";
+		const cond = jsonbArrayContains(column, value) as unknown as {
+			queryChunks: unknown[];
+		};
+
+		// JSON 序列化结果作为纯字符串留在模板里，由 drizzle 在建查询时按绑定参数处理
+		expect(cond.queryChunks).toContain(JSON.stringify([value]));
+
+		// 拼进 SQL 文本片段的只有列名、运算符与转型，值本身不出现
+		const sqlText = collectStringChunks(cond);
+		expect(sqlText).toBe("role_ids @> ::jsonb");
+		expect(sqlText).not.toContain("or 1=1");
+	});
+
+	it("不同类型的 id 值各自序列化", () => {
+		expect(extractSqlText(jsonbArrayContains(column, "abc"))).toContain(
+			'["abc"]',
+		);
+		expect(extractSqlText(jsonbArrayContains(column, ""))).toContain('[""]');
+	});
+});
+
+describe("matchAnyJsonbArrayValue", () => {
+	const column = sql`role_ids`;
+
+	it("多个值用 or 组合，全部值都进入条件", () => {
+		const result = matchAnyJsonbArrayValue(column, ["r-1", "r-2"]);
+		expect(result).toBeDefined();
+		const s = extractSqlText(result);
+		expect(s).toContain("or");
+		expect(s).toContain(JSON.stringify(["r-1"]));
+		expect(s).toContain(JSON.stringify(["r-2"]));
+	});
+
+	it("单个值也生成包含判据", () => {
+		const s = extractSqlText(matchAnyJsonbArrayValue(column, ["r-1"]));
+		expect(s).toContain("@>");
+		expect(s).toContain(JSON.stringify(["r-1"]));
+	});
+
+	it("空数组返回 undefined（即不过滤）", () => {
+		expect(matchAnyJsonbArrayValue(column, [])).toBeUndefined();
+	});
+
+	it("undefined 返回 undefined（即不过滤）", () => {
+		expect(matchAnyJsonbArrayValue(column, undefined)).toBeUndefined();
 	});
 });

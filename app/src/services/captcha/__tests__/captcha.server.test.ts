@@ -53,6 +53,7 @@ vi.mock("#/db", () => ({ db: mockDb }));
 import {
 	CAPTCHA_SEND_IP_LIMIT,
 	clearRateLimits,
+	recordVerifyFailure,
 	VERIFY_FAILURE_LIMIT,
 } from "#/services/captcha/captcha.ratelimit";
 import {
@@ -60,6 +61,7 @@ import {
 	CAPTCHA_LOCKED_MESSAGE,
 	cleanExpiredCaptchaCodes,
 	createImageCaptcha,
+	isCaptchaVerifyLocked,
 	sendCaptcha,
 	verifyCaptcha,
 	verifyCaptchaForUser,
@@ -358,5 +360,62 @@ describe("cleanExpiredCaptchaCodes", () => {
 
 		expect(count).toBe(0);
 		expect(mockDb.delete).not.toHaveBeenCalled();
+	});
+});
+
+describe("isCaptchaVerifyLocked", () => {
+	it("无失败记录时不锁定", async () => {
+		expect(await isCaptchaVerifyLocked("email", "lock-none@test.com")).toBe(
+			false,
+		);
+	});
+
+	it("失败次数达上限后锁定", async () => {
+		const target = "lock-max@test.com";
+		for (let i = 0; i < VERIFY_FAILURE_LIMIT.MAX; i++) {
+			await recordVerifyFailure("email", target);
+		}
+
+		expect(await isCaptchaVerifyLocked("email", target)).toBe(true);
+	});
+
+	it("上限减一次时仍未锁定", async () => {
+		const target = "lock-max-minus@test.com";
+		for (let i = 1; i < VERIFY_FAILURE_LIMIT.MAX; i++) {
+			await recordVerifyFailure("email", target);
+		}
+
+		expect(await isCaptchaVerifyLocked("email", target)).toBe(false);
+	});
+
+	it("锁定状态按 type 与 target 隔离", async () => {
+		const target = "lock-scope@test.com";
+		for (let i = 0; i < VERIFY_FAILURE_LIMIT.MAX; i++) {
+			await recordVerifyFailure("email", target);
+		}
+
+		expect(await isCaptchaVerifyLocked("sms", target)).toBe(false);
+		expect(await isCaptchaVerifyLocked("email", "lock-other@test.com")).toBe(
+			false,
+		);
+		expect(await isCaptchaVerifyLocked("email", target)).toBe(true);
+	});
+
+	it("窗口过期后自动解锁", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+		try {
+			const target = "lock-window@test.com";
+			for (let i = 0; i < VERIFY_FAILURE_LIMIT.MAX; i++) {
+				await recordVerifyFailure("email", target);
+			}
+			expect(await isCaptchaVerifyLocked("email", target)).toBe(true);
+
+			await vi.advanceTimersByTimeAsync(
+				(VERIFY_FAILURE_LIMIT.WINDOW + 1) * 1000,
+			);
+			expect(await isCaptchaVerifyLocked("email", target)).toBe(false);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

@@ -81,6 +81,7 @@ import {
 	getClientUserList,
 	removeUsersFromDept,
 	resetClientPassword,
+	setClientUserHooks,
 	setUserPrimaryDept,
 	updateClientUser,
 } from "#/services/client-user/client-user.server";
@@ -823,5 +824,98 @@ describe("setUserPrimaryDept", () => {
 
 		// 先全清再置一，避免部分唯一索引冲突
 		expect(mockDb.update).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe("setClientUserHooks", () => {
+	beforeEach(() => {
+		// hooks 是模块级状态，逐用例清空避免串用
+		setClientUserHooks({});
+	});
+
+	it("角色分配变更时触发 onUserAccessChanged", async () => {
+		const onUserAccessChanged = vi.fn();
+		setClientUserHooks({ onUserAccessChanged });
+		mockRows.mockResolvedValue([{ id: "cr-1" }]);
+		mockDb.update.mockReturnValue({
+			set: vi.fn(() => ({
+				where: vi.fn(() => ({
+					returning: vi.fn().mockResolvedValue([{ id: "u1" }]),
+				})),
+			})),
+		});
+
+		await updateClientUser("u1", { clientRoleIds: ["cr-1"] });
+
+		expect(onUserAccessChanged).toHaveBeenCalledTimes(1);
+	});
+
+	it("仅改用户名等非数据范围字段时不触发", async () => {
+		const onUserAccessChanged = vi.fn();
+		setClientUserHooks({ onUserAccessChanged });
+		mockRows.mockResolvedValue([]);
+		mockDb.update.mockReturnValue({
+			set: vi.fn(() => ({
+				where: vi.fn(() => ({
+					returning: vi.fn().mockResolvedValue([{ id: "u1" }]),
+				})),
+			})),
+		});
+
+		await updateClientUser("u1", { username: "renamed" });
+
+		expect(onUserAccessChanged).not.toHaveBeenCalled();
+	});
+
+	it("更新未命中记录时不触发", async () => {
+		const onUserAccessChanged = vi.fn();
+		setClientUserHooks({ onUserAccessChanged });
+		mockRows.mockResolvedValue([{ id: "cr-1" }]);
+		mockDb.update.mockReturnValue({
+			set: vi.fn(() => ({
+				where: vi.fn(() => ({
+					returning: vi.fn().mockResolvedValue([]),
+				})),
+			})),
+		});
+
+		await updateClientUser("u1", { clientRoleIds: ["cr-1"] });
+
+		expect(onUserAccessChanged).not.toHaveBeenCalled();
+	});
+
+	it("重复注入时覆盖而非累积", async () => {
+		const first = vi.fn();
+		const second = vi.fn();
+		setClientUserHooks({ onUserAccessChanged: first });
+		setClientUserHooks({ onUserAccessChanged: second });
+		mockRows.mockResolvedValue([{ id: "cr-1" }]);
+		mockDb.update.mockReturnValue({
+			set: vi.fn(() => ({
+				where: vi.fn(() => ({
+					returning: vi.fn().mockResolvedValue([{ id: "u1" }]),
+				})),
+			})),
+		});
+
+		await updateClientUser("u1", { clientRoleIds: ["cr-1"] });
+
+		expect(second).toHaveBeenCalledTimes(1);
+		expect(first).not.toHaveBeenCalled();
+	});
+
+	it("未注入 hooks 时更新不报错", async () => {
+		mockRows.mockResolvedValue([{ id: "cr-1" }]);
+		mockDb.update.mockReturnValue({
+			set: vi.fn(() => ({
+				where: vi.fn(() => ({
+					returning: vi.fn().mockResolvedValue([{ id: "u1" }]),
+				})),
+			})),
+		});
+
+		await expect(
+			updateClientUser("u1", { clientRoleIds: ["cr-1"] }),
+		).resolves.toEqual({ id: "u1" });
 	});
 });

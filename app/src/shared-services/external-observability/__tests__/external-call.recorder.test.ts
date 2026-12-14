@@ -58,12 +58,17 @@ import {
 	updateExternalCallContext,
 } from "#/shared-services/external-observability/external-call.context";
 import {
+	executeAndRecord,
 	recordExternalCall,
 	recordExternalCallAsync,
+	recordFailure,
 	runExternalCall,
 	startTrace,
 } from "#/shared-services/external-observability/external-call.recorder";
-import { observeExternalStream } from "#/shared-services/external-observability/external-call.stream.server";
+import {
+	observeExternalStream,
+	toRecordInput,
+} from "#/shared-services/external-observability/external-call.stream.server";
 
 /** 取入队的调用行 */
 function callRows() {
@@ -451,6 +456,287 @@ describe("懒性建链（ensureTrace）", () => {
 			traceId: "trace-lazy",
 			stepIndex: 7,
 			status: "success",
+		});
+	});
+});
+
+/** recordFailure 需要的调用骨架（callId / policy / options 已定） */
+function failureBase(overrides: Record<string, unknown> = {}) {
+	return {
+		callId: "c-1",
+		options: { system: "demo", operation: "demo.op", replay: { mode: "http" } },
+		policy: {
+			...DEFAULT_EXTERNAL_TARGET_POLICY,
+			code: "demo",
+			maxAttempts: 3,
+		},
+		startedAt: new Date(),
+		attemptCount: 1,
+		...overrides,
+	} as never;
+}
+
+describe("executeAndRecord", () => {
+	it("执行成功时落 success 记录并返回执行体结果", async () => {
+		const result = await executeAndRecord(
+			{ system: "demo", operation: "demo.op" },
+			async () => ({ result: { ok: true }, httpStatus: 200 }),
+		);
+
+		expect(result).toEqual({ ok: true });
+		expect(callRows()[0]).toMatchObject({ status: "success", httpStatus: 200 });
+	});
+
+	it("执行体抛错时原样抛出且落失败记录", async () => {
+		const failure = new Error("fetch failed");
+
+		await expect(
+			executeAndRecord({ system: "demo", operation: "demo.op" }, async () => {
+				throw failure;
+			}),
+		).rejects.toThrow("fetch failed");
+
+		expect(callRows()[0]).toMatchObject({
+			status: "dead",
+			errorKind: "network",
+		});
+	});
+
+	it("主动取消记为 canceled 而非失败", async () => {
+		const abortError = new Error("aborted");
+		abortError.name = "AbortError";
+
+		await expect(
+			executeAndRecord({ system: "demo", operation: "demo.op" }, async () => {
+				throw abortError;
+			}),
+		).rejects.toThrow("aborted");
+
+		expect(callRows()[0]).toMatchObject({ status: "canceled" });
+	});
+
+	it("interpret 判为失败（已拿到响应）时落失败记录但不抛出", async () => {
+		const result = await executeAndRecord(
+			{
+				system: "demo",
+				operation: "demo.op",
+				replay: { mode: "http" },
+			},
+			async () => ({ result: "body", httpStatus: 503 }),
+			(outcome) => ({
+				ok: false,
+				errorKind: "http_5xx",
+				error: `HTTP ${outcome.httpStatus}`,
+			}),
+		);
+
+		expect(result).toBe("body");
+		expect(callRows()[0]).toMatchObject({
+			status: "failed",
+			errorKind: "http_5xx",
+			lastError: "HTTP 503",
+		});
+		expect(attemptRows()[0]).toMatchObject({ status: "failed" });
+	});
+
+	it("interpret 判失败且不可重试（replay none）时直接进终态", async () => {
+		await executeAndRecord(
+			{ system: "demo", operation: "demo.op", replay: { mode: "none" } },
+			async () => ({ result: "body", httpStatus: 400 }),
+			() => ({ ok: false, errorKind: "http_4xx", error: "bad request" }),
+		);
+
+		expect(callRows()[0]).toMatchObject({ status: "dead" });
+	});
+
+	it("interpret 通过时按成功落库", async () => {
+		await executeAndRecord(
+			{ system: "demo", operation: "demo.op" },
+			async () => ({ result: "body", httpStatus: 200 }),
+			() => ({ ok: true }),
+		);
+
+		expect(callRows()[0]).toMatchObject({ status: "success" });
+	});
+
+	it("向链路汇报一次最终状态（成功 / 失败各一次）", async () => {
+		const reportCall = vi.fn();
+
+		await runWithExternalCallContext({ reportCall }, async () => {
+			await executeAndRecord(
+				{ system: "demo", operation: "demo.op" },
+				async () => ({ result: 1 }),
+			);
+		});
+		expect(reportCall).toHaveBeenCalledWith("success");
+
+		reportCall.mockClear();
+		await runWithExternalCallContext({ reportCall }, async () => {
+			await expect(
+				executeAndRecord({ system: "demo", operation: "demo.op" }, async () => {
+					throw new Error("fetch failed");
+				}),
+			).rejects.toThrow();
+		});
+		expect(reportCall).toHaveBeenCalledWith("failed");
+	});
+
+	it("执行体在链路上下文中运行，可读到本次调用身份", async () => {
+		let observed: { callId?: string; traceparent?: string } = {};
+
+		await runWithExternalCallContext({ traceKey: "a".repeat(32) }, async () => {
+			await executeAndRecord(
+				{ system: "demo", operation: "demo.op" },
+				async (ctx) => {
+					observed = { callId: ctx.callId, traceparent: ctx.traceparent };
+					return { result: 1 };
+				},
+			);
+		});
+
+		expect(observed.callId).toBeTruthy();
+		expect(observed.traceparent).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
+	});
+});
+
+describe("recordFailure", () => {
+	it("网络错误且声明了重放方式时排入重试队列", () => {
+		recordFailure(failureBase(), new Error("fetch failed"));
+
+		expect(callRows()[0]).toMatchObject({
+			status: "failed",
+			errorKind: "network",
+		});
+		expect(callRows()[0].nextRetryAt).toBeInstanceOf(Date);
+	});
+
+	it("未声明重放方式时直接进终态（不可重试）", () => {
+		recordFailure(
+			failureBase({
+				options: {
+					system: "demo",
+					operation: "demo.op",
+					replay: { mode: "none" },
+				},
+			}),
+			new Error("fetch failed"),
+		);
+
+		expect(callRows()[0]).toMatchObject({ status: "dead" });
+		expect(callRows()[0].nextRetryAt).toBeNull();
+	});
+
+	it("尝试次数用尽后进终态", () => {
+		recordFailure(failureBase({ attemptCount: 3 }), new Error("fetch failed"));
+
+		expect(callRows()[0]).toMatchObject({ status: "dead" });
+	});
+
+	it("上游 Retry-After 被读入并影响退避", () => {
+		const err = Object.assign(new Error("too many requests"), {
+			retryAfterSeconds: 120,
+		});
+
+		recordFailure(failureBase(), err);
+
+		expect(callRows()[0]).toMatchObject({ retryAfterSeconds: 120 });
+	});
+
+	it("HTTP 状态码归因到对应 errorKind", () => {
+		const err = Object.assign(new Error("upstream error"), { status: 503 });
+
+		recordFailure(failureBase(), err);
+
+		expect(callRows()[0]).toMatchObject({ errorKind: "http_5xx" });
+	});
+
+	it("主动取消记为 canceled，不计失败率", () => {
+		const abortError = new Error("user aborted");
+		abortError.name = "AbortError";
+
+		recordFailure(failureBase(), abortError);
+
+		expect(callRows()[0]).toMatchObject({ status: "canceled" });
+	});
+
+	it("非 Error 抛出物也能归因并保留文案", () => {
+		recordFailure(failureBase(), "字符串异常");
+
+		expect(callRows()[0].lastError).toBe("字符串异常");
+	});
+});
+
+describe("toRecordInput", () => {
+	const options = { system: "demo", operation: "demo.op" };
+
+	it("成功结果映射为 success，且不带错误文案", () => {
+		const input = toRecordInput(options, {
+			ok: true,
+			durationMs: 42,
+			httpStatus: 200,
+			responseBody: { ok: true },
+		});
+
+		expect(input).toMatchObject({
+			system: "demo",
+			operation: "demo.op",
+			success: true,
+			duration: 42,
+			status: 200,
+			responseBody: { ok: true },
+		});
+		expect(input.error).toBeUndefined();
+	});
+
+	it("失败结果保留错误文案", () => {
+		const input = toRecordInput(options, {
+			ok: false,
+			durationMs: 3,
+			error: "连接被拒绝",
+		});
+
+		expect(input).toMatchObject({ success: false, error: "连接被拒绝" });
+	});
+
+	it("失败但未给错误文案时回落到默认说明", () => {
+		const input = toRecordInput(options, { ok: false, durationMs: 1 });
+
+		expect(input.error).toBe("调用失败");
+	});
+
+	it("保留调用描述里的 system / operation / replay 声明", () => {
+		const input = toRecordInput(
+			{
+				system: "push.email",
+				operation: "push.send",
+				replay: { mode: "handler", key: "delivery-1" },
+				capture: "full",
+			},
+			{ ok: true, durationMs: 1 },
+		);
+
+		expect(input).toMatchObject({
+			system: "push.email",
+			operation: "push.send",
+			replay: { mode: "handler", key: "delivery-1" },
+			capture: "full",
+		});
+	});
+
+	it("产出可直接交给 recordExternalCallAsync 的入参（含耗时与状态码）", async () => {
+		const input = toRecordInput(options, {
+			ok: false,
+			durationMs: 15,
+			httpStatus: 503,
+			error: "上游不可用",
+		});
+
+		await recordExternalCallAsync(input);
+
+		expect(callRows()[0]).toMatchObject({
+			status: "dead",
+			httpStatus: 503,
+			durationMs: 15,
 		});
 	});
 });

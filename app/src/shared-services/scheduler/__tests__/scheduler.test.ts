@@ -35,7 +35,13 @@ vi.mock("cron", () => ({
 }));
 
 import { CronJob } from "cron";
-import { getTaskNames, registerTask, stopAllTasks, stopTask } from "../index";
+import {
+	getTaskNames,
+	registerTask,
+	setTaskErrorHandler,
+	stopAllTasks,
+	stopTask,
+} from "../index";
 
 describe("registerTask", () => {
 	const mockCronFrom = vi.mocked(CronJob.from);
@@ -205,5 +211,123 @@ describe("stopAllTasks", () => {
 		});
 		stopAllTasks();
 		expect(getTaskNames()).toEqual([]);
+	});
+});
+
+describe("setTaskErrorHandler", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		capturedOnTicks.length = 0;
+		stopAllTasks();
+		// 每个用例自带回调，避免残留到后续用例
+		setTaskErrorHandler(() => {});
+	});
+
+	afterEach(() => {
+		setTaskErrorHandler(() => {});
+		stopAllTasks();
+	});
+
+	it("任务失败时回调收到任务名、错误文案与耗时", async () => {
+		const onTaskError = vi.fn();
+		setTaskErrorHandler(onTaskError);
+		registerTask({
+			name: "failing-task",
+			cronExpression: "0 * * * *",
+			handler: async () => {
+				throw new Error("数据库连接超时");
+			},
+		});
+
+		capturedOnTicks[0]();
+
+		await vi.waitFor(() => expect(onTaskError).toHaveBeenCalledTimes(1));
+		expect(onTaskError).toHaveBeenCalledWith({
+			taskName: "failing-task",
+			error: "数据库连接超时",
+			durationMs: expect.any(Number),
+		});
+	});
+
+	it("任务成功时不触发回调", async () => {
+		const onTaskError = vi.fn();
+		setTaskErrorHandler(onTaskError);
+		registerTask({
+			name: "ok-task",
+			cronExpression: "0 * * * *",
+			handler: async () => {},
+		});
+
+		capturedOnTicks[0]();
+		await vi.waitFor(() =>
+			expect(mockLogger.debug).toHaveBeenCalledWith(
+				expect.anything(),
+				"定时任务执行完成",
+			),
+		);
+
+		expect(onTaskError).not.toHaveBeenCalled();
+	});
+
+	it("重复注入时覆盖而非累积", async () => {
+		const first = vi.fn();
+		const second = vi.fn();
+		setTaskErrorHandler(first);
+		setTaskErrorHandler(second);
+		registerTask({
+			name: "replaced-task",
+			cronExpression: "0 * * * *",
+			handler: async () => {
+				throw new Error("boom");
+			},
+		});
+
+		capturedOnTicks[0]();
+
+		await vi.waitFor(() => expect(second).toHaveBeenCalledTimes(1));
+		expect(first).not.toHaveBeenCalled();
+	});
+
+	it("非 Error 抛出物也能转成错误文案", async () => {
+		const onTaskError = vi.fn();
+		setTaskErrorHandler(onTaskError);
+		registerTask({
+			name: "string-throw-task",
+			cronExpression: "0 * * * *",
+			handler: async () => {
+				throw "字符串异常";
+			},
+		});
+
+		capturedOnTicks[0]();
+
+		await vi.waitFor(() =>
+			expect(onTaskError).toHaveBeenCalledWith(
+				expect.objectContaining({ error: "字符串异常" }),
+			),
+		);
+	});
+
+	it("回调自身抛错不影响调度器（不向外传播）", async () => {
+		setTaskErrorHandler(() => {
+			throw new Error("回调内部故障");
+		});
+		registerTask({
+			name: "broken-callback-task",
+			cronExpression: "0 * * * *",
+			handler: async () => {
+				throw new Error("业务失败");
+			},
+		});
+
+		expect(() => capturedOnTicks[0]()).not.toThrow();
+
+		// 错误日志照常落，调度器继续可用
+		await vi.waitFor(() =>
+			expect(mockLogger.error).toHaveBeenCalledWith(
+				expect.anything(),
+				"定时任务执行失败",
+			),
+		);
 	});
 });

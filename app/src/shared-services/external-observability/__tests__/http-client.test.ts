@@ -37,7 +37,10 @@ vi.mock("#/shared-services/metrics", () => ({
 
 import { DEFAULT_EXTERNAL_TARGET_POLICY } from "#/constants/external-call";
 import { createMockTransport } from "#/shared-services/external-observability/http-client.mock";
-import { externalFetch } from "#/shared-services/external-observability/http-client.server";
+import {
+	defaultHttpTransport,
+	externalFetch,
+} from "#/shared-services/external-observability/http-client.server";
 
 /** 取入队的调用行 */
 function callRows() {
@@ -176,5 +179,78 @@ describe("externalFetch", () => {
 		const row = callRows()[0];
 		expect(row.url).toContain("page=2");
 		expect(row.url).not.toContain("token=abc");
+	});
+});
+
+describe("defaultHttpTransport", () => {
+	it("把观测请求原样转交 globalThis.fetch（方法 / 头 / 体 / 信号）", async () => {
+		const response = new Response("ok");
+		const mockFetch = vi.fn().mockResolvedValue(response);
+		vi.stubGlobal("fetch", mockFetch);
+		const controller = new AbortController();
+
+		const result = await defaultHttpTransport({
+			method: "POST",
+			url: "https://partner.test/api",
+			headers: { "content-type": "application/json" },
+			body: '{"a":1}',
+			signal: controller.signal,
+		});
+
+		expect(result).toBe(response);
+		expect(mockFetch).toHaveBeenCalledWith("https://partner.test/api", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: '{"a":1}',
+			signal: controller.signal,
+		});
+	});
+
+	it("无体请求的 body / signal 为 undefined（GET 不带体）", async () => {
+		const mockFetch = vi.fn().mockResolvedValue(new Response(""));
+		vi.stubGlobal("fetch", mockFetch);
+
+		await defaultHttpTransport({
+			method: "GET",
+			url: "https://partner.test/api",
+			headers: {},
+		});
+
+		expect(mockFetch).toHaveBeenCalledWith("https://partner.test/api", {
+			method: "GET",
+			headers: {},
+			body: undefined,
+			signal: undefined,
+		});
+	});
+
+	it("网络错误原样抛出（由采集层归因，不在传输层吞掉）", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn().mockRejectedValue(new Error("fetch failed")),
+		);
+
+		await expect(
+			defaultHttpTransport({
+				method: "GET",
+				url: "https://partner.test/api",
+				headers: {},
+			}),
+		).rejects.toThrow("fetch failed");
+	});
+
+	it("非 2xx 响应也算成功返回（判负交给采集层的 interpret）", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn().mockResolvedValue(new Response("bad", { status: 503 })),
+		);
+
+		const response = await defaultHttpTransport({
+			method: "GET",
+			url: "https://partner.test/api",
+			headers: {},
+		});
+
+		expect(response.status).toBe(503);
 	});
 });

@@ -60,6 +60,7 @@ import {
 	createClientDept,
 	deleteClientDept,
 	getClientDeptBriefs,
+	getClientDeptLeader,
 	getClientDeptRows,
 	getClientDeptSubtreeIds,
 	getClientOrgTree,
@@ -641,5 +642,42 @@ describe("clearClientDeptCache", () => {
 
 		expect(result.map((row) => row.id)).toEqual(["d-2"]);
 		expect(mockDb.select).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe("getClientDeptLeader", () => {
+	it("部门不存在时返回 null", async () => {
+		mockRows.mockResolvedValue([dept({ id: "d-1" })]);
+
+		expect(await getClientDeptLeader("d-ghost")).toBeNull();
+	});
+
+	it("部门未设置负责人时返回 null 且不再查用户名", async () => {
+		mockRows.mockResolvedValue([dept({ id: "d-1" })]);
+
+		expect(await getClientDeptLeader("d-1")).toBeNull();
+		expect(mockDb.select).toHaveBeenCalledTimes(1);
+	});
+
+	it("有负责人时返回用户 id 与用户名", async () => {
+		mockRows
+			.mockResolvedValueOnce([{ ...dept({ id: "d-1" }), leaderUserId: "u-1" }])
+			.mockResolvedValueOnce([{ id: "u-1", username: "张三" }]);
+
+		expect(await getClientDeptLeader("d-1")).toEqual({
+			userId: "u-1",
+			name: "张三",
+		});
+	});
+
+	it("负责人账号查不到时姓名回落为空字符串", async () => {
+		mockRows
+			.mockResolvedValueOnce([{ ...dept({ id: "d-1" }), leaderUserId: "u-1" }])
+			.mockResolvedValueOnce([]);
+
+		expect(await getClientDeptLeader("d-1")).toEqual({
+			userId: "u-1",
+			name: "",
+		});
 	});
 });

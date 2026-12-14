@@ -71,6 +71,7 @@ vi.mock("#/db", () => ({ db: mockDb }));
 
 import bcrypt from "bcryptjs";
 import {
+	clearClientUserCache,
 	clientLogin,
 	clientRegister,
 	getClientUserForAuth,
@@ -317,5 +318,53 @@ describe("getClientUserForAuth", () => {
 			expect(result.rolePermissions).toEqual(["news:view"]);
 		}
 		expect(await clientUserCache.hasItem("client-1")).toBe(true);
+	});
+});
+
+describe("clearClientUserCache", () => {
+	/** 客户端用户行（鉴权只查一次用户表） */
+	const userRow = {
+		id: "client-1",
+		username: "testuser",
+		email: "test@test.com",
+		avatar: null,
+		clientRoleIds: [],
+		status: "active",
+		deletedAt: null,
+	};
+
+	beforeEach(async () => {
+		vi.clearAllMocks();
+		await clearNamespace(clientUserCache);
+	});
+
+	it("清除后鉴权重新查库（禁用 / 改角色立即生效）", async () => {
+		mockRows.mockReset().mockResolvedValue([userRow]);
+		await getClientUserForAuth("client-1");
+		expect(await clientUserCache.getItem("client-1")).toBeTruthy();
+
+		await clearClientUserCache("client-1");
+
+		expect(await clientUserCache.getItem("client-1")).toBeNull();
+		mockDb.select.mockClear();
+		await getClientUserForAuth("client-1");
+		expect(mockDb.select).toHaveBeenCalled();
+	});
+
+	it("只清指定用户，其它用户缓存不受影响", async () => {
+		await clientUserCache.setItem("client-1", { ...userRow } as never);
+		await clientUserCache.setItem("client-2", {
+			...userRow,
+			id: "client-2",
+		} as never);
+
+		await clearClientUserCache("client-1");
+
+		expect(await clientUserCache.getItem("client-1")).toBeNull();
+		expect(await clientUserCache.getItem("client-2")).not.toBeNull();
+	});
+
+	it("对不存在的用户调用不抛异常", async () => {
+		await expect(clearClientUserCache("client-ghost")).resolves.toBeUndefined();
 	});
 });

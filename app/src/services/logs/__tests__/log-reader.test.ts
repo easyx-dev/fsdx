@@ -19,7 +19,13 @@ vi.mock("#/shared-services/logger", () => ({
 	logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
 
-import { getLogDates, queryLogs, readLogFileContent } from "../log-reader";
+import {
+	getLogDates,
+	getLogDir,
+	listLogFiles,
+	queryLogs,
+	readLogFileContent,
+} from "../log-reader";
 
 let storageDir: string;
 
@@ -140,5 +146,67 @@ describe("getLogDates", () => {
 		const dates = getLogDates();
 
 		expect(dates).toEqual(["2026-01-02", "2026-01-01"]);
+	});
+});
+
+describe("getLogDir", () => {
+	it("返回 STORAGE_DIR 下的 logs 子目录", () => {
+		expect(getLogDir()).toBe(join(storageDir, "logs"));
+	});
+
+	it("未配置 STORAGE_DIR 时回落到 .tmp/logs", () => {
+		const previous = process.env.STORAGE_DIR;
+		delete process.env.STORAGE_DIR;
+		try {
+			expect(getLogDir()).toBe(join(process.cwd(), ".tmp", "logs"));
+		} finally {
+			process.env.STORAGE_DIR = previous;
+		}
+	});
+});
+
+describe("listLogFiles", () => {
+	it("列出全部日志文件并按日期倒序", () => {
+		expect(listLogFiles()).toEqual(["2026-01-02.log", "2026-01-01.log"]);
+	});
+
+	it("startDate 过滤掉更早的文件", () => {
+		expect(listLogFiles("2026-01-02")).toEqual(["2026-01-02.log"]);
+	});
+
+	it("endDate 过滤掉更晚的文件", () => {
+		expect(listLogFiles(undefined, "2026-01-01")).toEqual(["2026-01-01.log"]);
+	});
+
+	it("起止日期相同只保留当天", () => {
+		expect(listLogFiles("2026-01-01", "2026-01-01")).toEqual([
+			"2026-01-01.log",
+		]);
+	});
+
+	it("范围之外返回空数组", () => {
+		expect(listLogFiles("2027-01-01", "2027-12-31")).toEqual([]);
+	});
+
+	it("忽略非 .log 文件", async () => {
+		await writeFile(join(storageDir, "logs", "notes.txt"), "无关文件");
+		try {
+			expect(listLogFiles()).not.toContain("notes.txt");
+		} finally {
+			await rm(join(storageDir, "logs", "notes.txt"), { force: true });
+		}
+	});
+
+	it("日志目录不存在时返回空数组", () => {
+		const previous = process.env.STORAGE_DIR;
+		process.env.STORAGE_DIR = join(
+			tmpdir(),
+			`log-reader-missing-${Date.now()}`,
+		);
+		try {
+			expect(listLogFiles()).toEqual([]);
+		} finally {
+			process.env.STORAGE_DIR = previous;
+		}
 	});
 });

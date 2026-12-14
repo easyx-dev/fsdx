@@ -33,8 +33,10 @@ import {
 	buildBatchPrompt,
 	buildBatchTasks,
 	buildTranslationPrompt,
+	createBatchTranslateResponse,
 	extractJsonFromText,
 	getDefaultTargetLocales,
+	hasExisting,
 	resolveTargetLocales,
 	runBatchTasks,
 	translateWithAi,
@@ -358,5 +360,260 @@ describe("runBatchTasks", () => {
 		});
 		expect(summary.translations).toHaveLength(1);
 		expect(summary.failedCount).toBe(2);
+	});
+});
+
+describe("hasExisting", () => {
+	const existing = {
+		"e-1": { en: ["title", "summary"], zh: [] },
+	};
+
+	it("实体 / 语言 / 字段三者都命中时返回 true", () => {
+		expect(hasExisting(existing, "e-1", "en", "title")).toBe(true);
+		expect(hasExisting(existing, "e-1", "en", "summary")).toBe(true);
+	});
+
+	it("字段不在该语言的已存在列表里时返回 false", () => {
+		expect(hasExisting(existing, "e-1", "en", "content")).toBe(false);
+	});
+
+	it("语言存在但列表为空时返回 false", () => {
+		expect(hasExisting(existing, "e-1", "zh", "title")).toBe(false);
+	});
+
+	it("实体不存在时返回 false", () => {
+		expect(hasExisting(existing, "e-ghost", "en", "title")).toBe(false);
+	});
+
+	it("空映射表返回 false", () => {
+		expect(hasExisting({}, "e-1", "en", "title")).toBe(false);
+	});
+
+	it("语言键大小写敏感（命中即精确比较）", () => {
+		expect(hasExisting(existing, "e-1", "EN" as unknown as "en", "title")).toBe(
+			false,
+		);
+	});
+});
+
+/** 读取 SSE 流并按事件解析 */
+async function readSseEvents(response: Response) {
+	const text = await response.text();
+	return text
+		.split("\n\n")
+		.filter((block) => block.startsWith("data: "))
+		.map((block) => JSON.parse(block.slice("data: ".length)));
+}
+
+/** 逐块产出的流式 AI 响应 */
+async function* streamOf(deltas: string[]) {
+	for (const delta of deltas) {
+		yield { type: "TEXT_MESSAGE_CONTENT", delta };
+	}
+}
+
+describe("createBatchTranslateResponse", () => {
+	const fields = [{ name: "title", valueType: "text" as const }];
+	const records = [{ id: "e-1", values: { title: "你好" } }];
+
+	beforeEach(() => vi.resetAllMocks());
+
+	it("返回 SSE Response（流式头 + 不缓冲）", () => {
+		const response = createBatchTranslateResponse({
+			entityType: "news",
+			mode: "fill",
+			fields,
+			records: [],
+			targetLocales: ["en"],
+			batchSize: 10,
+			writeBack: false,
+			existing: {},
+		});
+
+		expect(response.headers.get("Content-Type")).toBe("text/event-stream");
+		expect(response.headers.get("Cache-Control")).toBe("no-cache");
+		expect(response.headers.get("X-Accel-Buffering")).toBe("no");
+	});
+
+	it("无待翻译实体时只下发 done 事件，汇总全为 0", async () => {
+		const response = createBatchTranslateResponse({
+			entityType: "news",
+			mode: "fill",
+			fields,
+			records: [],
+			targetLocales: ["en"],
+			batchSize: 10,
+			writeBack: false,
+			existing: {},
+		});
+
+		const events = await readSseEvents(response);
+
+		expect(events).toHaveLength(1);
+		expect(events[0].type).toBe("done");
+		expect(events[0].summary).toMatchObject({
+			created: 0,
+			updated: 0,
+			failedCount: 0,
+		});
+	});
+
+	it("逐批流式执行并回写下落：事件顺序为 batch-start → text-delta → batch-done → done", async () => {
+		mockGetConfig.mockResolvedValue(
+			"{sourceLang}->{targetLang}:{entitiesJson}",
+		);
+		mockStreamAiChat.mockResolvedValue(
+			streamOf(['{"e-1":{"title":', '"Hello"}}']),
+		);
+
+		const response = createBatchTranslateResponse({
+			entityType: "news",
+			mode: "fill",
+			fields,
+			records,
+			targetLocales: ["en"],
+			batchSize: 10,
+			writeBack: true,
+			existing: {},
+		});
+
+		const events = await readSseEvents(response);
+
+		expect(events.map((e) => e.type)).toEqual([
+			"batch-start",
+			"text-delta",
+			"text-delta",
+			"batch-done",
+			"done",
+		]);
+		expect(events.at(-1).summary).toMatchObject({ created: 1, updated: 0 });
+		expect(events.at(-1).summary.translations[0]).toMatchObject({
+			entityId: "e-1",
+			fieldName: "title",
+			locale: "en",
+			value: "Hello",
+		});
+		expect(mockUpsertContentTranslations).toHaveBeenCalledTimes(1);
+	});
+
+	it("writeBack=false 时不落库但照常汇总", async () => {
+		mockGetConfig.mockResolvedValue("{entitiesJson}");
+		mockStreamAiChat.mockResolvedValue(streamOf(['{"e-1":{"title":"Hello"}}']));
+
+		const response = createBatchTranslateResponse({
+			entityType: "news",
+			mode: "fill",
+			fields,
+			records,
+			targetLocales: ["en"],
+			batchSize: 10,
+			writeBack: false,
+			existing: {},
+		});
+
+		const events = await readSseEvents(response);
+
+		expect(events.at(-1).summary.created).toBe(1);
+		expect(mockUpsertContentTranslations).not.toHaveBeenCalled();
+	});
+
+	it("已有翻译计入 updated（correct 模式据此重译）", async () => {
+		mockGetConfig.mockResolvedValue("{entitiesJson}");
+		mockStreamAiChat.mockResolvedValue(streamOf(['{"e-1":{"title":"Hello"}}']));
+
+		const response = createBatchTranslateResponse({
+			entityType: "news",
+			mode: "correct",
+			fields,
+			records,
+			targetLocales: ["en"],
+			batchSize: 10,
+			writeBack: false,
+			existing: { "e-1": { en: ["title"] } },
+		});
+
+		const events = await readSseEvents(response);
+
+		expect(events.at(-1).summary).toMatchObject({ created: 0, updated: 1 });
+	});
+
+	it("批次内异常记为 errors 并发 failed 事件，仍以 done 收尾", async () => {
+		mockGetConfig.mockResolvedValue("");
+
+		const response = createBatchTranslateResponse({
+			entityType: "news",
+			mode: "fill",
+			fields,
+			records,
+			targetLocales: ["en"],
+			batchSize: 10,
+			writeBack: false,
+			existing: {},
+		});
+
+		const events = await readSseEvents(response);
+
+		expect(events.map((e) => e.type)).toEqual([
+			"batch-start",
+			"failed",
+			"done",
+		]);
+		expect(events[1].reason).toContain("提示词未配置");
+		expect(events.at(-1).summary.errors).toHaveLength(1);
+	});
+
+	it("AI 返回的实体缺失时字段计入 failed 明细", async () => {
+		mockGetConfig.mockResolvedValue("{entitiesJson}");
+		mockStreamAiChat.mockResolvedValue(streamOf(['{"other":{"title":"x"}}']));
+
+		const response = createBatchTranslateResponse({
+			entityType: "news",
+			mode: "fill",
+			fields,
+			records,
+			targetLocales: ["en"],
+			batchSize: 10,
+			writeBack: false,
+			existing: {},
+		});
+
+		const events = await readSseEvents(response);
+		const summary = events.at(-1).summary;
+
+		expect(summary.failedCount).toBe(1);
+		expect(summary.failed[0]).toMatchObject({
+			entityId: "e-1",
+			fieldName: "title",
+			reason: "AI 未返回该实体",
+		});
+	});
+
+	it("AI 调用抛错时整批记为失败，后续批次继续且流正常收尾", async () => {
+		mockGetConfig.mockResolvedValue("{entitiesJson}");
+		mockStreamAiChat.mockRejectedValue(new Error("上游模型不可用"));
+
+		const response = createBatchTranslateResponse({
+			entityType: "news",
+			mode: "fill",
+			fields,
+			records,
+			targetLocales: ["en"],
+			batchSize: 10,
+			writeBack: false,
+			existing: {},
+		});
+
+		const events = await readSseEvents(response);
+
+		expect(events.map((e) => e.type)).toEqual([
+			"batch-start",
+			"failed",
+			"done",
+		]);
+		expect(events[1].reason).toBe("上游模型不可用");
+		expect(events.at(-1).summary.errors[0]).toMatchObject({
+			batchIndex: 0,
+			reason: "上游模型不可用",
+		});
 	});
 });

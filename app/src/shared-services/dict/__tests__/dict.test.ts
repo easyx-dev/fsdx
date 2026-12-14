@@ -5,6 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { dictCache as dictCacheMock } from "#/shared-services/dict/dict.cache";
 import type { TestCache } from "#/test-utils/cache-mock";
+import { extractSqlText } from "#/test-utils/sql-text";
 
 const dictCache = dictCacheMock as unknown as TestCache;
 
@@ -77,12 +78,20 @@ vi.mock("#/db", () => ({
 
 import {
 	createDict,
+	createDictItemData,
 	deleteDict,
+	deleteDictItemRecord,
 	ensurePresetDicts,
 	ensureSeedDicts,
+	exportAllDicts,
 	getAllDictOptions,
+	getDictItems,
 	getDictList,
 	importDicts,
+	setDictItemStatus,
+	updateDictItemRecord,
+	updateDictItemSortOrder,
+	updateDictRecord,
 } from "#/shared-services/dict/dict.server";
 
 describe("getDictList", () => {
@@ -353,5 +362,462 @@ describe("importDicts", () => {
 		expect(result.itemsCreated).toBe(1);
 		expect(result.itemsUpdated).toBe(1);
 		expect(result.itemsSkipped).toBe(1);
+	});
+});
+
+/** 一条字典条目行 */
+function itemRow(overrides: Record<string, unknown> = {}) {
+	return {
+		id: "di-1",
+		dictSlug: "custom_dict",
+		label: "选项一",
+		value: "v1",
+		sortOrder: 0,
+		status: "active",
+		extraType: null,
+		extra: null,
+		color: null,
+		createdAt: new Date("2026-01-01T00:00:00Z"),
+		updatedAt: new Date("2026-01-01T00:00:00Z"),
+		deletedAt: null,
+		...overrides,
+	};
+}
+
+/** 一条字典行 */
+function dictRow(overrides: Record<string, unknown> = {}) {
+	return {
+		id: "d-1",
+		name: "自定义字典",
+		slug: "custom_dict",
+		description: null,
+		createdAt: new Date("2026-01-01T00:00:00Z"),
+		updatedAt: new Date("2026-01-01T00:00:00Z"),
+		deletedAt: null,
+		...overrides,
+	};
+}
+
+/** 调用后的共享 select 链（dict.test 的 db.select 恒返回同一链对象） */
+function selectChain(): any {
+	return mockDb.select.mock.results[0]?.value;
+}
+
+/** 只返回一行结果的 update 链 */
+function updateReturning(rows: unknown[]) {
+	return {
+		set: vi.fn(() => ({
+			where: vi.fn(() => ({ returning: vi.fn().mockResolvedValue(rows) })),
+		})),
+	};
+}
+
+describe("getDictItems", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockRows.mockReset().mockResolvedValue([]);
+	});
+
+	it("返回标准分页结构", async () => {
+		mockRows.mockResolvedValue([itemRow()]);
+		mockDb.$count.mockResolvedValue(1);
+
+		const result = await getDictItems({ dictSlug: "custom_dict" });
+
+		expect(result.records).toHaveLength(1);
+		expect(result.total).toBe(1);
+		expect(result.page).toBe(1);
+		expect(result.pageSize).toBe(20);
+	});
+
+	it("按字典 slug 与未删除条件过滤", async () => {
+		mockDb.$count.mockResolvedValue(0);
+
+		await getDictItems({ dictSlug: "custom_dict" });
+
+		const where = extractSqlText(selectChain().where.mock.calls[0]?.[0]);
+		expect(where).toContain("dict_slug");
+		expect(where).toContain("custom_dict");
+		expect(where).toContain("deleted_at");
+		expect(where).toContain("is null");
+	});
+
+	it("未指定排序时按 sortOrder 升序", async () => {
+		mockDb.$count.mockResolvedValue(0);
+
+		await getDictItems({ dictSlug: "custom_dict" });
+
+		const orderBy = extractSqlText(selectChain().orderBy.mock.calls[0]);
+		expect(orderBy).toContain("sort_order");
+		expect(orderBy).toContain("asc");
+	});
+
+	it("白名单内排序字段生效", async () => {
+		mockDb.$count.mockResolvedValue(0);
+
+		await getDictItems({
+			dictSlug: "custom_dict",
+			sortField: "createdAt",
+			sortOrder: "ascend",
+		});
+
+		const orderBy = extractSqlText(selectChain().orderBy.mock.calls[0]);
+		expect(orderBy).toContain("created_at");
+		expect(orderBy).toContain("asc");
+	});
+
+	it("非法排序字段回退到默认列，不拼接注入内容", async () => {
+		mockDb.$count.mockResolvedValue(0);
+
+		await getDictItems({
+			dictSlug: "custom_dict",
+			sortField: "label; DROP TABLE dict_item",
+		});
+
+		const orderBy = extractSqlText(selectChain().orderBy.mock.calls[0]);
+		expect(orderBy).toContain("sort_order");
+		expect(orderBy).not.toContain("drop table");
+	});
+
+	it("分页参数落到 limit 与 offset", async () => {
+		mockDb.$count.mockResolvedValue(0);
+
+		const result = await getDictItems({
+			dictSlug: "custom_dict",
+			page: 3,
+			pageSize: 5,
+		});
+
+		expect(selectChain().limit).toHaveBeenCalledWith(5);
+		expect(selectChain().offset).toHaveBeenCalledWith(10);
+		expect(result.page).toBe(3);
+		expect(result.pageSize).toBe(5);
+	});
+
+	it("空列表返回 records 空数组", async () => {
+		mockDb.$count.mockResolvedValue(0);
+
+		const result = await getDictItems({ dictSlug: "custom_dict" });
+
+		expect(result.records).toEqual([]);
+		expect(result.total).toBe(0);
+	});
+});
+
+describe("updateDictRecord", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockRows.mockReset().mockResolvedValue([]);
+	});
+
+	it("字典不存在时返回 false", async () => {
+		mockRows.mockResolvedValue([]);
+
+		expect(await updateDictRecord("d-ghost", { name: "改名" })).toBe(false);
+		expect(mockDb.update).not.toHaveBeenCalled();
+	});
+
+	it("成功更新返回 true 并刷新缓存", async () => {
+		mockRows
+			.mockResolvedValueOnce([dictRow({ slug: "custom_dict" })])
+			.mockResolvedValue([]);
+		mockDb.update.mockReturnValue(
+			updateReturning([dictRow({ name: "新名字" })]),
+		);
+
+		expect(await updateDictRecord("d-1", { name: "新名字" })).toBe(true);
+		// findFirst + 缓存重载的两次查询
+		expect(mockDb.select).toHaveBeenCalledTimes(3);
+		expect(selectChain().where).toHaveBeenCalled();
+	});
+
+	it("更新未命中行时返回 false 且不刷新缓存", async () => {
+		mockRows.mockResolvedValueOnce([dictRow()]).mockResolvedValue([]);
+		mockDb.update.mockReturnValue(updateReturning([]));
+
+		expect(await updateDictRecord("d-1", { name: "改名" })).toBe(false);
+		expect(mockDb.select).toHaveBeenCalledTimes(1);
+	});
+
+	it("预置字典修改 slug 时拒绝", async () => {
+		mockRows.mockResolvedValue([dictRow({ slug: "user_status" })]);
+
+		await expect(
+			updateDictRecord("d-1", { slug: "renamed_dict" }),
+		).rejects.toThrow("预置字典的标识(slug)不允许修改");
+		expect(mockDb.update).not.toHaveBeenCalled();
+	});
+
+	it("预置字典原样提交 slug 与改其它字段都允许", async () => {
+		mockRows
+			.mockResolvedValueOnce([dictRow({ slug: "user_status" })])
+			.mockResolvedValue([]);
+		mockDb.update.mockReturnValue(updateReturning([dictRow()]));
+
+		expect(
+			await updateDictRecord("d-1", { slug: "user_status", name: "用户状态" }),
+		).toBe(true);
+	});
+});
+
+describe("createDictItemData", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockRows.mockReset().mockResolvedValue([]);
+	});
+
+	it("插入条目并返回落库记录", async () => {
+		const returning = vi.fn().mockResolvedValue([itemRow()]);
+		const values = vi.fn(() => ({ returning }));
+		mockDb.insert.mockReturnValue({ values });
+
+		const result = await createDictItemData({
+			dictSlug: "custom_dict",
+			label: "选项一",
+			value: "v1",
+		});
+
+		expect(result).toEqual(itemRow());
+		expect(values).toHaveBeenCalledWith({
+			dictSlug: "custom_dict",
+			label: "选项一",
+			value: "v1",
+		});
+	});
+
+	it("写入后重新加载字典缓存", async () => {
+		mockDb.insert.mockReturnValue({
+			values: vi.fn(() => ({
+				returning: vi.fn().mockResolvedValue([itemRow()]),
+			})),
+		});
+
+		await createDictItemData({
+			dictSlug: "custom_dict",
+			label: "选项一",
+			value: "v1",
+		});
+
+		// loadDictCache 的字典查询 + 条目查询
+		expect(mockDb.select).toHaveBeenCalledTimes(2);
+	});
+
+	it("插入异常向调用方抛出", async () => {
+		mockDb.insert.mockReturnValue({
+			values: vi.fn(() => ({
+				returning: vi.fn().mockRejectedValue(new Error("唯一约束冲突")),
+			})),
+		});
+
+		await expect(
+			createDictItemData({
+				dictSlug: "custom_dict",
+				label: "重复",
+				value: "v1",
+			}),
+		).rejects.toThrow("唯一约束冲突");
+	});
+});
+
+describe("updateDictItemRecord", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockRows.mockReset().mockResolvedValue([]);
+	});
+
+	it("非预置字典条目可改 value", async () => {
+		mockRows
+			.mockResolvedValueOnce([itemRow({ dictSlug: "custom_dict" })])
+			.mockResolvedValue([]);
+		mockDb.update.mockReturnValue(updateReturning([itemRow({ value: "v2" })]));
+
+		expect(await updateDictItemRecord("di-1", { value: "v2" })).toBe(true);
+	});
+
+	it("预置字典条目的 value 不允许修改", async () => {
+		mockRows.mockResolvedValue([itemRow({ dictSlug: "user_status" })]);
+
+		await expect(
+			updateDictItemRecord("di-1", { value: "renamed" }),
+		).rejects.toThrow("预置字典条目的值(value)不允许修改");
+		expect(mockDb.update).not.toHaveBeenCalled();
+	});
+
+	it("预置字典条目改 label 等非 value 字段允许", async () => {
+		mockRows
+			.mockResolvedValueOnce([itemRow({ dictSlug: "user_status" })])
+			.mockResolvedValue([]);
+		mockDb.update.mockReturnValue(updateReturning([itemRow()]));
+
+		expect(await updateDictItemRecord("di-1", { label: "正常" })).toBe(true);
+	});
+
+	it("未命中行时返回 false", async () => {
+		mockRows.mockResolvedValue([]);
+		mockDb.update.mockReturnValue(updateReturning([]));
+
+		expect(await updateDictItemRecord("di-ghost", { label: "x" })).toBe(false);
+	});
+});
+
+describe("updateDictItemSortOrder", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockRows.mockReset().mockResolvedValue([]);
+	});
+
+	it("记录不存在时返回 false 且不更新", async () => {
+		mockRows.mockResolvedValue([]);
+
+		expect(await updateDictItemSortOrder("di-ghost", 3)).toBe(false);
+		expect(mockDb.update).not.toHaveBeenCalled();
+	});
+
+	it("成功写入新排序权重与 updatedAt", async () => {
+		mockRows.mockResolvedValue([{ id: "di-1" }]);
+		let setPayload: Record<string, unknown> | undefined;
+		mockDb.update.mockReturnValue({
+			set: vi.fn((payload: Record<string, unknown>) => {
+				setPayload = payload;
+				return { where: vi.fn() };
+			}),
+		} as never);
+
+		expect(await updateDictItemSortOrder("di-1", 7)).toBe(true);
+		expect(setPayload?.sortOrder).toBe(7);
+		expect(setPayload?.updatedAt).toBeInstanceOf(Date);
+	});
+
+	it("只查未删除行（软删记录视为不存在）", async () => {
+		mockRows.mockResolvedValue([]);
+
+		await updateDictItemSortOrder("di-1", 1);
+
+		const where = extractSqlText(selectChain().where.mock.calls[0]?.[0]);
+		expect(where).toContain("deleted_at");
+		expect(where).toContain("is null");
+	});
+});
+
+describe("setDictItemStatus", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockRows.mockReset().mockResolvedValue([]);
+	});
+
+	it("记录不存在时返回 false 且不更新", async () => {
+		mockRows.mockResolvedValue([]);
+
+		expect(await setDictItemStatus("di-ghost", "disabled")).toBe(false);
+		expect(mockDb.update).not.toHaveBeenCalled();
+	});
+
+	it("成功写入新状态与 updatedAt", async () => {
+		mockRows.mockResolvedValue([{ id: "di-1" }]);
+		let setPayload: Record<string, unknown> | undefined;
+		mockDb.update.mockReturnValue({
+			set: vi.fn((payload: Record<string, unknown>) => {
+				setPayload = payload;
+				return { where: vi.fn() };
+			}),
+		} as never);
+
+		expect(await setDictItemStatus("di-1", "disabled")).toBe(true);
+		expect(setPayload?.status).toBe("disabled");
+		expect(setPayload?.updatedAt).toBeInstanceOf(Date);
+	});
+});
+
+describe("deleteDictItemRecord", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockRows.mockReset().mockResolvedValue([]);
+	});
+
+	it("记录不存在时返回 false", async () => {
+		mockRows.mockResolvedValue([]);
+
+		expect(await deleteDictItemRecord("di-ghost")).toBe(false);
+		expect(mockDb.update).not.toHaveBeenCalled();
+	});
+
+	it("预置字典条目不允许删除", async () => {
+		mockRows.mockResolvedValue([itemRow({ dictSlug: "user_status" })]);
+
+		await expect(deleteDictItemRecord("di-1")).rejects.toThrow(
+			"预置字典条目不允许删除",
+		);
+		expect(mockDb.update).not.toHaveBeenCalled();
+	});
+
+	it("软删除非预置条目并刷新缓存", async () => {
+		mockRows
+			.mockResolvedValueOnce([itemRow({ dictSlug: "custom_dict" })])
+			.mockResolvedValue([]);
+		let setPayload: Record<string, unknown> | undefined;
+		mockDb.update.mockReturnValue({
+			set: vi.fn((payload: Record<string, unknown>) => {
+				setPayload = payload;
+				return { where: vi.fn() };
+			}),
+		} as never);
+
+		expect(await deleteDictItemRecord("di-1")).toBe(true);
+		expect(setPayload?.deletedAt).toBeInstanceOf(Date);
+		// findFirst + 缓存重载两次查询
+		expect(mockDb.select).toHaveBeenCalledTimes(3);
+	});
+});
+
+describe("exportAllDicts", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockRows.mockReset().mockResolvedValue([]);
+	});
+
+	it("按字典归组条目并按创建顺序返回", async () => {
+		mockRows
+			.mockResolvedValueOnce([
+				dictRow({ id: "d-1", slug: "user_status", name: "用户状态" }),
+				dictRow({ id: "d-2", slug: "custom_dict", name: "自定义字典" }),
+			])
+			.mockResolvedValueOnce([
+				itemRow({ id: "di-1", dictSlug: "user_status", value: "active" }),
+				itemRow({ id: "di-2", dictSlug: "custom_dict", value: "v1" }),
+				itemRow({ id: "di-3", dictSlug: "custom_dict", value: "v2" }),
+			]);
+
+		const result = await exportAllDicts();
+
+		expect(result.dicts.map((d) => d.slug)).toEqual([
+			"user_status",
+			"custom_dict",
+		]);
+		expect(result.dicts[0].children.map((c) => c.value)).toEqual(["active"]);
+		expect(result.dicts[1].children.map((c) => c.value)).toEqual(["v1", "v2"]);
+	});
+
+	it("无字典时返回空数组", async () => {
+		const result = await exportAllDicts();
+
+		expect(result).toEqual({ dicts: [] });
+	});
+
+	it("字典无条目时 children 为空数组", async () => {
+		mockRows
+			.mockResolvedValueOnce([dictRow({ slug: "empty_dict" })])
+			.mockResolvedValueOnce([]);
+
+		const result = await exportAllDicts();
+
+		expect(result.dicts[0].children).toEqual([]);
+	});
+
+	it("只导出未删除的字典与条目", async () => {
+		await exportAllDicts();
+
+		const dictWhere = extractSqlText(selectChain().where.mock.calls[0]?.[0]);
+		expect(dictWhere).toContain("deleted_at");
+		expect(dictWhere).toContain("is null");
 	});
 });

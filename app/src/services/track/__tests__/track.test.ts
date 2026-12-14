@@ -2,7 +2,7 @@
  * 埋点事件服务层测试：事件上报校验链路、频控、时间钳制、查询、分析、元数据管理、预置数据
  */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("#/shared-services/logger", () => ({
 	logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
@@ -64,7 +64,12 @@ const { mockDb } = vi.hoisted(() => {
 
 vi.mock("#/db", () => ({ db: mockDb }));
 
-import { PRESET_EVENTS, PRESET_PROPERTIES } from "../track.meta";
+import {
+	getTrackPropertyDataType,
+	isTrackMetaCacheLoaded,
+	PRESET_EVENTS,
+	PRESET_PROPERTIES,
+} from "../track.meta";
 // 所有 mock 之后导入被测模块
 import {
 	clearTrackRateLimit,
@@ -90,6 +95,11 @@ import {
 	updateTrackEventMeta,
 	updateTrackPropertyMeta,
 } from "../track.server";
+import {
+	clampTrackEventTime,
+	isTrackSessionRateLimited,
+	isValidPropertyValue,
+} from "../track.validate";
 
 /** 会话频控上限（每分钟） */
 const TRACK_LIMIT = TRACK_RATE_LIMIT.MAX_PER_SESSION;
@@ -898,5 +908,330 @@ describe("ensurePresetProperties", () => {
 describe("flushTrackEvents", () => {
 	it("强制刷新完成不抛出异常", async () => {
 		await expect(flushTrackEvents()).resolves.toBeUndefined();
+	});
+});
+
+describe("isValidPropertyValue", () => {
+	it("null 与 undefined 一律合法（属性可缺省）", () => {
+		expect(isValidPropertyValue(null, "string")).toBe(true);
+		expect(isValidPropertyValue(undefined, "number")).toBe(true);
+	});
+
+	it("未知数据类型一律拒绝", () => {
+		expect(isValidPropertyValue("x", "unknown-type")).toBe(false);
+	});
+
+	describe("string", () => {
+		it("字符串长度在上限内合法", () => {
+			expect(isValidPropertyValue("hello", "string")).toBe(true);
+			expect(isValidPropertyValue("", "string")).toBe(true);
+			expect(isValidPropertyValue("a".repeat(10_000), "string")).toBe(true);
+		});
+
+		it("超长字符串拒绝", () => {
+			expect(isValidPropertyValue("a".repeat(10_001), "string")).toBe(false);
+		});
+
+		it("非字符串类型拒绝", () => {
+			expect(isValidPropertyValue(1, "string")).toBe(false);
+			expect(isValidPropertyValue(["a"], "string")).toBe(false);
+		});
+	});
+
+	describe("number", () => {
+		it("有限数值在安全区间内合法", () => {
+			expect(isValidPropertyValue(0, "number")).toBe(true);
+			expect(isValidPropertyValue(-12.5, "number")).toBe(true);
+			expect(isValidPropertyValue(1e15, "number")).toBe(true);
+			expect(isValidPropertyValue(-1e15, "number")).toBe(true);
+		});
+
+		it("NaN / Infinity 拒绝", () => {
+			expect(isValidPropertyValue(Number.NaN, "number")).toBe(false);
+			expect(isValidPropertyValue(Number.POSITIVE_INFINITY, "number")).toBe(
+				false,
+			);
+		});
+
+		it("超出安全区间的数值拒绝", () => {
+			expect(isValidPropertyValue(1e15 + 1, "number")).toBe(false);
+			expect(isValidPropertyValue(-1e15 - 1, "number")).toBe(false);
+		});
+
+		it("数字字符串不当作 number", () => {
+			expect(isValidPropertyValue("123", "number")).toBe(false);
+		});
+	});
+
+	describe("boolean", () => {
+		it("布尔值合法", () => {
+			expect(isValidPropertyValue(true, "boolean")).toBe(true);
+			expect(isValidPropertyValue(false, "boolean")).toBe(true);
+		});
+
+		it("真值字符串不当作 boolean", () => {
+			expect(isValidPropertyValue("true", "boolean")).toBe(false);
+			expect(isValidPropertyValue(1, "boolean")).toBe(false);
+		});
+	});
+
+	describe("date", () => {
+		it("可解析的 ISO 字符串合法", () => {
+			expect(isValidPropertyValue("2026-01-01T00:00:00Z", "date")).toBe(true);
+		});
+
+		it("不可解析的字符串拒绝", () => {
+			expect(isValidPropertyValue("not-a-date", "date")).toBe(false);
+		});
+
+		it("正数毫秒时间戳合法", () => {
+			expect(isValidPropertyValue(Date.now(), "date")).toBe(true);
+		});
+
+		it("0 与负数时间戳拒绝", () => {
+			expect(isValidPropertyValue(0, "date")).toBe(false);
+			expect(isValidPropertyValue(-1, "date")).toBe(false);
+		});
+
+		it("超过未来一年的时间戳拒绝", () => {
+			const beyond = Date.now() + 366 * 24 * 3600 * 1000;
+			expect(isValidPropertyValue(beyond, "date")).toBe(false);
+		});
+
+		it("数组与对象不当作 date", () => {
+			expect(isValidPropertyValue([1, 2], "date")).toBe(false);
+			expect(isValidPropertyValue({ t: 1 }, "date")).toBe(false);
+		});
+	});
+
+	describe("array", () => {
+		it("基本类型元素数组合法", () => {
+			expect(isValidPropertyValue([], "array")).toBe(true);
+			expect(isValidPropertyValue(["a", 1, true, null], "array")).toBe(true);
+		});
+
+		it("元素数量在上限内合法，超出拒绝", () => {
+			expect(
+				isValidPropertyValue(
+					Array.from({ length: 100 }, (_, i) => i),
+					"array",
+				),
+			).toBe(true);
+			expect(
+				isValidPropertyValue(
+					Array.from({ length: 101 }, (_, i) => i),
+					"array",
+				),
+			).toBe(false);
+		});
+
+		it("嵌套对象元素拒绝（防嵌套过深）", () => {
+			expect(isValidPropertyValue([{ a: 1 }], "array")).toBe(false);
+			expect(isValidPropertyValue([["a"]], "array")).toBe(false);
+		});
+
+		it("非数组拒绝", () => {
+			expect(isValidPropertyValue("a,b", "array")).toBe(false);
+		});
+	});
+
+	describe("object", () => {
+		it("平铺基本类型对象合法", () => {
+			expect(isValidPropertyValue({ a: "x", b: 1, c: false }, "object")).toBe(
+				true,
+			);
+			expect(isValidPropertyValue({}, "object")).toBe(true);
+		});
+
+		it("嵌套深度在上限内合法", () => {
+			expect(
+				isValidPropertyValue({ a: { b: { c: { d: 1 } } } }, "object"),
+			).toBe(true);
+		});
+
+		it("嵌套超过上限拒绝", () => {
+			expect(
+				isValidPropertyValue(
+					{ a: { b: { c: { d: { e: { f: 1 } } } } } },
+					"object",
+				),
+			).toBe(false);
+		});
+
+		it("键数超过上限拒绝", () => {
+			const wide: Record<string, number> = {};
+			for (let i = 0; i <= 50; i++) wide[`k${i}`] = i;
+			expect(isValidPropertyValue(wide, "object")).toBe(false);
+		});
+
+		it("原型污染键拒绝", () => {
+			expect(isValidPropertyValue({ constructor: 1 }, "object")).toBe(false);
+			expect(
+				isValidPropertyValue(JSON.parse('{"__proto__": {"x": 1}}'), "object"),
+			).toBe(false);
+			expect(
+				isValidPropertyValue(
+					JSON.parse('{"nested": {"prototype": 1}}'),
+					"object",
+				),
+			).toBe(false);
+		});
+
+		it("函数值拒绝", () => {
+			expect(isValidPropertyValue({ fn: () => 1 }, "object")).toBe(false);
+		});
+
+		it("数组不当作 object", () => {
+			expect(isValidPropertyValue([1], "object")).toBe(false);
+		});
+	});
+});
+
+describe("isTrackSessionRateLimited", () => {
+	it("配额内放行", async () => {
+		expect(await isTrackSessionRateLimited("s-in-quota")).toBe(false);
+	});
+
+	it("达到单会话上限后拒绝，且持续拒绝", async () => {
+		const sessionId = "s-limit";
+		for (let i = 0; i < TRACK_LIMIT; i++) {
+			expect(await isTrackSessionRateLimited(sessionId)).toBe(false);
+		}
+
+		expect(await isTrackSessionRateLimited(sessionId)).toBe(true);
+		expect(await isTrackSessionRateLimited(sessionId)).toBe(true);
+	});
+
+	it("不同会话计数互不影响", async () => {
+		for (let i = 0; i < TRACK_LIMIT; i++) {
+			await isTrackSessionRateLimited("s-a");
+		}
+		expect(await isTrackSessionRateLimited("s-a")).toBe(true);
+
+		expect(await isTrackSessionRateLimited("s-b")).toBe(false);
+	});
+
+	it("并发上报不丢计数（读改写按会话串行）", async () => {
+		const sessionId = "s-concurrent";
+
+		const results = await Promise.all(
+			Array.from({ length: TRACK_LIMIT + 5 }, () =>
+				isTrackSessionRateLimited(sessionId),
+			),
+		);
+
+		expect(results.filter((limited) => limited)).toHaveLength(5);
+	});
+
+	it("清空计数后重新放行", async () => {
+		const sessionId = "s-clear";
+		for (let i = 0; i < TRACK_LIMIT; i++) {
+			await isTrackSessionRateLimited(sessionId);
+		}
+		expect(await isTrackSessionRateLimited(sessionId)).toBe(true);
+
+		await clearTrackRateLimit();
+
+		expect(await isTrackSessionRateLimited(sessionId)).toBe(false);
+	});
+});
+
+describe("clampTrackEventTime", () => {
+	const NOW = new Date("2026-06-01T12:00:00.000Z").getTime();
+
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(NOW);
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("当前时间保留原值", () => {
+		expect(clampTrackEventTime(NOW)).toBe(NOW);
+	});
+
+	it("过去一天内的客户端时间保留", () => {
+		expect(clampTrackEventTime(NOW - 3600 * 1000)).toBe(NOW - 3600 * 1000);
+		// 边界含端点
+		expect(clampTrackEventTime(NOW - 24 * 3600 * 1000)).toBe(
+			NOW - 24 * 3600 * 1000,
+		);
+	});
+
+	it("早于一天前的时间被钳制为服务端时间", () => {
+		expect(clampTrackEventTime(NOW - 24 * 3600 * 1000 - 1)).toBe(NOW);
+	});
+
+	it("未来五分钟内的时间保留", () => {
+		expect(clampTrackEventTime(NOW + 60 * 1000)).toBe(NOW + 60 * 1000);
+		expect(clampTrackEventTime(NOW + 5 * 60 * 1000)).toBe(NOW + 5 * 60 * 1000);
+	});
+
+	it("超出未来五分钟的时间被钳制为服务端时间", () => {
+		expect(clampTrackEventTime(NOW + 5 * 60 * 1000 + 1)).toBe(NOW);
+		expect(clampTrackEventTime(NOW + 24 * 3600 * 1000)).toBe(NOW);
+	});
+
+	it("零值（客户端未上报时间）被钳制为服务端时间", () => {
+		expect(clampTrackEventTime(0)).toBe(NOW);
+	});
+});
+
+describe("getTrackPropertyDataType", () => {
+	it("已注册的属性返回其数据类型", async () => {
+		await trackPropertyMetaCache.setItem("page_name", "string");
+
+		expect(await getTrackPropertyDataType("page_name")).toBe("string");
+	});
+
+	it("未注册的属性返回 undefined", async () => {
+		expect(await getTrackPropertyDataType("never-declared")).toBeUndefined();
+	});
+
+	it("缓存加载后可按库中声明取到类型", async () => {
+		mockDb.select
+			.mockReturnValueOnce({
+				from: vi.fn(() => Promise.resolve([])),
+			} as never)
+			.mockReturnValueOnce({
+				from: vi.fn(() =>
+					Promise.resolve([{ key: "duration_ms", dataType: "number" }]),
+				),
+			} as never);
+
+		await loadTrackMetaCache();
+
+		expect(await getTrackPropertyDataType("duration_ms")).toBe("number");
+		expect(await getTrackPropertyDataType("$ip")).toBeUndefined();
+	});
+});
+
+describe("isTrackMetaCacheLoaded", () => {
+	it("初始未加载", () => {
+		expect(isTrackMetaCacheLoaded()).toBe(false);
+	});
+
+	it("加载后为 true", async () => {
+		mockDb.select.mockReturnValue({
+			from: vi.fn(() => Promise.resolve([])),
+		} as never);
+
+		await loadTrackMetaCache();
+
+		expect(isTrackMetaCacheLoaded()).toBe(true);
+	});
+
+	it("重置后回到未加载状态", async () => {
+		mockDb.select.mockReturnValue({
+			from: vi.fn(() => Promise.resolve([])),
+		} as never);
+		await loadTrackMetaCache();
+		expect(isTrackMetaCacheLoaded()).toBe(true);
+
+		await resetTrackMetaCacheForTest();
+
+		expect(isTrackMetaCacheLoaded()).toBe(false);
 	});
 });

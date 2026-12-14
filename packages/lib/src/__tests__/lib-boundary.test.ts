@@ -20,10 +20,29 @@ const IMPORT_PREFIX = String.raw`(?:from|import\s*\()\s*`;
 
 /** 命中即表示该实现不属于 lib 的模式（附带可读原因，便于定位） */
 const FORBIDDEN_RULES: { pattern: RegExp; reason: string }[] = [
-	{ pattern: /process\.env/, reason: "读取运行环境（lib 不读 env）" },
+	{
+		pattern: /\bprocess\s*\./,
+		reason: "读取运行环境（lib 不读 env，也不用进程平台信息）",
+	},
 	{
 		pattern: /import\.meta\.env/,
 		reason: "读取编译期环境变量（lib 不读 env）",
+	},
+	{
+		pattern: /\bglobalThis\b/,
+		reason: "持有全局态（lib 无模块级单例，也不挂 globalThis）",
+	},
+	{
+		// 只拦值引入：`import type` 编译期擦除，是允许的类型契约（如 storage 的 Readable）
+		pattern:
+			/\bimport\s+(?!type\b)[^;]*?from\s+["']node:[^"']+["']|\bimport\s*\(\s*["']node:[^"']+["']\s*\)/,
+		reason:
+			"引入 Node 专有模块（仅 `import type` 允许；lib 不做服务端运行时耦合）",
+	},
+	{
+		pattern: /\bBuffer\s*\./,
+		reason:
+			"调用 Buffer 运行时 API（类型位置引用不受限，但不得依赖其运行时对象）",
 	},
 	{ pattern: /["'`]#\//, reason: "反向引用 app 内部别名 #/*" },
 	{

@@ -69,17 +69,27 @@ vi.mock("#/shared-services/operation-log/operation-log.server", () => ({
 	logCrud: mockLogCrud,
 }));
 
-import { getExternalCallAnalytics } from "#/services/external-call/external-call.analytics";
+import {
+	getExternalCallAnalytics,
+	getExternalCallAnalyticsSystems,
+} from "#/services/external-call/external-call.analytics";
 import {
 	deleteExternalTarget,
 	exportExternalCallsCsv,
+	getExternalCallDetail,
 	getExternalCallFilterOptions,
 	getExternalCallStats,
+	getExternalTraceDetail,
 	getTargetSuccessRates,
 	listExternalCalls,
+	listExternalTargets,
+	listExternalTraces,
+	listPendingRetryCalls,
 	retryCallByAdmin,
+	retryTraceByAdmin,
 	saveExternalTarget,
 } from "#/services/external-call/external-call.server";
+import { extractSqlText } from "#/test-utils/sql-text";
 import { RejectionError } from "#/utils/error-utils";
 
 /** 一条调用记录 */
@@ -368,7 +378,7 @@ describe("exportExternalCallsCsv", () => {
 describe("getExternalCallAnalytics", () => {
 	it("计算失败率与重试次数（尝试数 - 首次尝试）", async () => {
 		mockSelectRows
-			// KPI
+			// 摘要指标
 			.mockResolvedValueOnce([{ total: 10, failed: 4, dead: 1, p95: 200 }])
 			// 趋势
 			.mockResolvedValueOnce([{ bucket: "01-01", series: "partner", value: 3 }])
@@ -397,5 +407,320 @@ describe("getExternalCallAnalytics", () => {
 		expect(result.groupRanking[0]).toMatchObject({ name: "partner", ratio: 1 });
 		expect(result.latencyBySystem[0]).toMatchObject({ p95: 60 });
 		expect(result.timeSeries[0]).toMatchObject({ date: "01-01", value: 3 });
+	});
+});
+
+/** 一条尝试记录 */
+function attemptRow(overrides: Record<string, unknown> = {}) {
+	return {
+		id: "a-1",
+		callId: "c-1",
+		attemptNo: 1,
+		trigger: "initial",
+		status: "failed",
+		httpStatus: null,
+		durationMs: 8,
+		errorKind: "network",
+		operatorName: null,
+		createdAt: new Date("2026-01-01T00:00:00Z"),
+		...overrides,
+	};
+}
+
+/** 一条链路记录 */
+function traceRow(overrides: Record<string, unknown> = {}) {
+	return {
+		id: "t-1",
+		traceKey: "key-1",
+		source: "manual",
+		sourceRef: "ref-1",
+		name: "链路一",
+		status: "completed",
+		callTotal: 2,
+		callSuccess: 1,
+		callFailed: 1,
+		durationMs: 30,
+		context: null,
+		requestId: null,
+		operatorId: null,
+		operatorName: null,
+		operatorType: null,
+		createdAt: new Date("2026-01-01T00:00:00Z"),
+		...overrides,
+	};
+}
+
+/** 第 n 次 select 用到的查询链（mockDb.select 恒返回同一链对象） */
+function selectChain(): any {
+	return mockDb.select.mock.results[0]?.value;
+}
+
+describe("getExternalCallDetail", () => {
+	it("调用记录不存在时抛出可解释拒绝", async () => {
+		mockSelectRows.mockResolvedValue([]);
+
+		await expect(getExternalCallDetail("c-ghost")).rejects.toThrow(
+			"调用记录不存在",
+		);
+	});
+
+	it("返回调用行、尝试列表与所属链路", async () => {
+		mockSelectRows
+			.mockResolvedValueOnce([row()])
+			.mockResolvedValueOnce([attemptRow(), attemptRow({ id: "a-2" })])
+			.mockResolvedValueOnce([traceRow()]);
+
+		const result = await getExternalCallDetail("c-1");
+
+		expect(result.call.id).toBe("c-1");
+		expect(result.attempts.map((a) => a.id)).toEqual(["a-1", "a-2"]);
+		expect(result.trace?.id).toBe("t-1");
+	});
+
+	it("无 traceId 时不查链路", async () => {
+		mockSelectRows
+			.mockResolvedValueOnce([row({ traceId: null })])
+			.mockResolvedValueOnce([]);
+
+		const result = await getExternalCallDetail("c-1");
+
+		expect(result.trace).toBeUndefined();
+		expect(mockDb.select).toHaveBeenCalledTimes(2);
+	});
+
+	it("precheck 拒绝时回填不可重试原因", async () => {
+		mockSelectRows
+			.mockResolvedValueOnce([row({ traceId: null })])
+			.mockResolvedValueOnce([]);
+		mockPrecheck.mockReturnValue({ ok: false, reason: "已超过重试窗口" });
+
+		const result = await getExternalCallDetail("c-1");
+
+		expect(result.retryBlockedReason).toBe("已超过重试窗口");
+	});
+
+	it("precheck 通过时不带阻断原因", async () => {
+		mockSelectRows
+			.mockResolvedValueOnce([row({ traceId: null })])
+			.mockResolvedValueOnce([]);
+		mockPrecheck.mockReturnValue({ ok: true });
+
+		const result = await getExternalCallDetail("c-1");
+
+		expect(result.retryBlockedReason).toBeUndefined();
+	});
+});
+
+describe("listExternalTraces", () => {
+	it("返回标准分页结构", async () => {
+		mockSelectRows.mockResolvedValue([traceRow()]);
+		mockCount.mockResolvedValue(7);
+
+		const result = await listExternalTraces({ page: 2, pageSize: 5 });
+
+		expect(result.records).toHaveLength(1);
+		expect(result.total).toBe(7);
+		expect(result.page).toBe(2);
+		expect(result.pageSize).toBe(5);
+	});
+
+	it("缺省分页参数回落为第 1 页 20 条", async () => {
+		mockSelectRows.mockResolvedValue([]);
+
+		const result = await listExternalTraces({});
+
+		expect(result.page).toBe(1);
+		expect(result.pageSize).toBe(20);
+	});
+
+	it("来源与状态筛选进 where", async () => {
+		mockSelectRows.mockResolvedValue([]);
+
+		await listExternalTraces({ source: "manual", status: "failed" });
+
+		const where = extractSqlText(selectChain().where.mock.calls[0]?.[0]);
+		expect(where).toContain("source");
+		expect(where).toContain("manual");
+		expect(where).toContain("status");
+		expect(where).toContain("failed");
+	});
+
+	it("关键词对 source_ref 与 name 做 ilike 模糊匹配", async () => {
+		mockSelectRows.mockResolvedValue([]);
+
+		await listExternalTraces({ keyword: "  订单  " });
+
+		const where = extractSqlText(selectChain().where.mock.calls[0]?.[0]);
+		expect(where).toContain("ilike");
+		expect(where).toContain("source_ref");
+		expect(where).toContain("name");
+		// 关键词两端空格被裁掉
+		expect(where).toContain("订单");
+	});
+
+	it("空白关键词不生成模糊条件", async () => {
+		mockSelectRows.mockResolvedValue([]);
+
+		await listExternalTraces({ keyword: "   " });
+
+		const where = extractSqlText(selectChain().where.mock.calls[0]?.[0]);
+		expect(where).not.toContain("ilike");
+	});
+
+	it("时间范围筛选进 where", async () => {
+		mockSelectRows.mockResolvedValue([]);
+
+		await listExternalTraces({
+			startTime: "2026-01-01T00:00:00Z",
+			endTime: "2026-01-02T00:00:00Z",
+		});
+
+		const where = extractSqlText(selectChain().where.mock.calls[0]?.[0]);
+		expect(where).toContain("created_at");
+		expect(where).toContain(">=");
+		expect(where).toContain("<=");
+	});
+
+	it("非法时间字符串被忽略而不进条件", async () => {
+		mockSelectRows.mockResolvedValue([]);
+
+		await listExternalTraces({ startTime: "not-a-date" });
+
+		const where = extractSqlText(selectChain().where.mock.calls[0]?.[0]);
+		expect(where).not.toContain(">=");
+	});
+
+	it("非法排序字段回退到默认 created_at", async () => {
+		mockSelectRows.mockResolvedValue([]);
+
+		await listExternalTraces({ sortField: "callTotal", sortOrder: "ascend" });
+
+		const orderBy = extractSqlText(selectChain().orderBy.mock.calls[0]?.[0]);
+		expect(orderBy).toContain("created_at");
+		expect(orderBy).toContain("asc");
+	});
+});
+
+describe("getExternalTraceDetail", () => {
+	it("链路不存在时抛出可解释拒绝", async () => {
+		mockSelectRows.mockResolvedValue([]);
+
+		await expect(getExternalTraceDetail("t-ghost")).rejects.toThrow(
+			"调用链不存在",
+		);
+	});
+
+	it("返回链路与按步序排列的调用", async () => {
+		mockSelectRows
+			.mockResolvedValueOnce([traceRow()])
+			.mockResolvedValueOnce([
+				row({ stepIndex: 1 }),
+				row({ id: "c-2", stepIndex: 2 }),
+			]);
+
+		const result = await getExternalTraceDetail("t-1");
+
+		expect(result.trace.id).toBe("t-1");
+		expect(result.calls.map((c) => c.id)).toEqual(["c-1", "c-2"]);
+		// 瀑布图依赖步序排序（两个排序键都传进 orderBy）
+		const orderBy = extractSqlText(selectChain().orderBy.mock.calls[0]);
+		expect(orderBy).toContain("step_index");
+		expect(orderBy).toContain("created_at");
+	});
+});
+
+describe("retryTraceByAdmin", () => {
+	it("委托重试引擎并返回结果", async () => {
+		mockRetryTrace.mockResolvedValue({ attempted: 3, succeeded: 2 });
+
+		const result = await retryTraceByAdmin("t-1", operator);
+
+		expect(result).toEqual({ attempted: 3, succeeded: 2 });
+		expect(mockRetryTrace).toHaveBeenCalledWith("t-1", {
+			operator: { id: "admin-1", name: "管理员" },
+		});
+	});
+
+	it("落一条链路级重试审计", async () => {
+		mockRetryTrace.mockResolvedValue({ attempted: 1, succeeded: 1 });
+
+		await retryTraceByAdmin("t-1", operator);
+
+		expect(mockLogCrud).toHaveBeenCalledWith(
+			operator,
+			"external-call",
+			"retry-trace",
+			{ id: "t-1" },
+			{ targetType: "external_trace", detail: { attempted: 1, succeeded: 1 } },
+		);
+	});
+});
+
+describe("listExternalTargets", () => {
+	it("只取未删除档案并按 code 升序", async () => {
+		mockSelectRows.mockResolvedValue([targetRow()]);
+
+		const result = await listExternalTargets();
+
+		expect(result).toHaveLength(1);
+		const where = extractSqlText(selectChain().where.mock.calls[0]?.[0]);
+		expect(where).toContain("deleted_at");
+		expect(where).toContain("is null");
+		const orderBy = extractSqlText(selectChain().orderBy.mock.calls[0]?.[0]);
+		expect(orderBy).toContain("code");
+	});
+
+	it("无档案时返回空数组", async () => {
+		mockSelectRows.mockResolvedValue([]);
+
+		expect(await listExternalTargets()).toEqual([]);
+	});
+});
+
+describe("listPendingRetryCalls", () => {
+	it("默认取最近 5 条失败调用", async () => {
+		mockSelectRows.mockResolvedValue([row()]);
+
+		const result = await listPendingRetryCalls();
+
+		expect(result).toHaveLength(1);
+		expect(selectChain().limit).toHaveBeenCalledWith(5);
+		const where = extractSqlText(selectChain().where.mock.calls[0]?.[0]);
+		expect(where).toContain("status");
+		expect(where).toContain("failed");
+	});
+
+	it("按创建时间倒序（最新失败优先）", async () => {
+		mockSelectRows.mockResolvedValue([]);
+
+		await listPendingRetryCalls(1);
+
+		expect(selectChain().limit).toHaveBeenCalledWith(1);
+		const orderBy = extractSqlText(selectChain().orderBy.mock.calls[0]?.[0]);
+		expect(orderBy).toContain("created_at");
+		expect(orderBy).toContain("desc");
+	});
+});
+
+describe("getExternalCallAnalyticsSystems", () => {
+	it("返回去重排序后的系统标识", async () => {
+		mockSelectRows.mockResolvedValue([{ system: "zeta" }, { system: "alpha" }]);
+
+		expect(await getExternalCallAnalyticsSystems()).toEqual(["alpha", "zeta"]);
+	});
+
+	it("无调用记录时返回空数组", async () => {
+		mockSelectRows.mockResolvedValue([]);
+
+		expect(await getExternalCallAnalyticsSystems()).toEqual([]);
+	});
+
+	it("用 selectDistinct 取值而非全量拉取", async () => {
+		mockSelectRows.mockResolvedValue([]);
+
+		await getExternalCallAnalyticsSystems();
+
+		expect(mockDb.selectDistinct).toHaveBeenCalledTimes(1);
+		expect(mockDb.select).not.toHaveBeenCalled();
 	});
 });
