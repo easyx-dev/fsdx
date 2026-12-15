@@ -79,7 +79,7 @@ function ErrorHandlingDemoPage() {
 			title="SFn 错误处理示例"
 			description="演示客户端统一错误提示：分类文案、请求号与全局兜底"
 		>
-			<Space direction="vertical" size={12} style={{ width: "100%" }}>
+			<Space orientation="vertical" size={12} style={{ width: "100%" }}>
 				<Paragraph type="secondary" style={{ margin: 0 }}>
 					点击「触发」按钮观察 antd message 的统一提示；系统错误显示为可读标题，
 					点击「详情」查看请求号 / SFn 方法名。控制台可见诊断日志{" "}
@@ -91,7 +91,7 @@ function ErrorHandlingDemoPage() {
 							style={{ width: "100%", justifyContent: "space-between" }}
 							align="center"
 						>
-							<Space direction="vertical" size={2}>
+							<Space orientation="vertical" size={2}>
 								<Text strong>{scenario.title}</Text>
 								<Text type="secondary" style={{ fontSize: 12 }}>
 									{scenario.desc}

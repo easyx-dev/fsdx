@@ -141,7 +141,11 @@ function ExternalCallDemoPage() {
 			<Row gutter={16}>
 				<Col span={12}>
 					<Card size="small" title="① 单次调用" style={{ marginBottom: 16 }}>
-						<Space direction="vertical" size="middle" style={{ width: "100%" }}>
+						<Space
+							orientation="vertical"
+							size="middle"
+							style={{ width: "100%" }}
+						>
 							<Select
 								value={outcome}
 								options={OUTCOME_OPTIONS}
@@ -188,7 +192,11 @@ function ExternalCallDemoPage() {
 					</Card>
 
 					<Card size="small" title="② 多步链路" style={{ marginBottom: 16 }}>
-						<Space direction="vertical" size="middle" style={{ width: "100%" }}>
+						<Space
+							orientation="vertical"
+							size="middle"
+							style={{ width: "100%" }}
+						>
 							<Space wrap>
 								<span>让第</span>
 								<Segmented
@@ -221,7 +229,7 @@ function ExternalCallDemoPage() {
 								执行链路
 							</Button>
 							{chainResult && (
-								<Space direction="vertical" size="small">
+								<Space orientation="vertical" size="small">
 									<Space wrap>
 										{chainResult.steps.map((step) => {
 											const meta = callStatusMeta(
@@ -258,7 +266,7 @@ function ExternalCallDemoPage() {
 
 				<Col span={12}>
 					<Card size="small" title="③ 手动重试" style={{ marginBottom: 16 }}>
-						<Space direction="vertical" size="small">
+						<Space orientation="vertical" size="small">
 							<Alert
 								type="warning"
 								showIcon
@@ -272,7 +280,11 @@ function ExternalCallDemoPage() {
 					</Card>
 
 					<Card size="small" title="④ 流式观测" style={{ marginBottom: 16 }}>
-						<Space direction="vertical" size="middle" style={{ width: "100%" }}>
+						<Space
+							orientation="vertical"
+							size="middle"
+							style={{ width: "100%" }}
+						>
 							<Segmented
 								options={[
 									{ label: "正常结束", value: "success" },
@@ -320,7 +332,11 @@ function ExternalCallDemoPage() {
 							style={{ marginBottom: 12 }}
 							message="点「回读落库结果」看实际存了什么：Authorization / x-api-key / token 应显示 ***，采集级别为 none 时不留快照。"
 						/>
-						<Space direction="vertical" size="small" style={{ width: "100%" }}>
+						<Space
+							orientation="vertical"
+							size="small"
+							style={{ width: "100%" }}
+						>
 							<Button
 								loading={busy === "snapshot"}
 								onClick={() => void loadSnapshot(callResult?.callId)}

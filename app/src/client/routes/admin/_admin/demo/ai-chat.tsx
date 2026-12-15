@@ -461,7 +461,7 @@ function AiChatDemoPage() {
 							暂无变更；对话产生的变更会出现在这里
 						</Typography.Text>
 					) : (
-						<Space direction="vertical" size={8} style={{ width: "100%" }}>
+						<Space orientation="vertical" size={8} style={{ width: "100%" }}>
 							{appliedEntries.map(([key, operation]) => (
 								<div
 									key={key}

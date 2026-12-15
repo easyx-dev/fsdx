@@ -388,6 +388,8 @@
   - **重复实现收敛**：实体翻译页的路由级 `saveContentTranslationSFn` 与共享的 `#/client/sfns/i18n.functions` 同名同实现（middleware、schema、handler、审计逐字一致），删除路由级那份，页面改引共享实现——顺带消掉刚出现的同名歧义。
   - **lib 边界守门补强**：`lib-boundary.test.ts` 增加 Node 专有运行时检测（非 `import type` 的 `node:*` 引入、`Buffer.` 运行时调用、`globalThis`、`process.*` 由 `process.env` 扩为全量），规则已用正 / 反例自验（`import type { Readable } from "node:stream"` 这类类型契约不误报）。
 
+- **`Space` 换 `orientation`（antd 6.7 弃用 `direction`）（[infra]）**：antd 6.7 起 `<Space direction>` 已弃用（控制台告警），基座内 12 处 `<Space direction="vertical">` 统一改为 `orientation`（替换前逐处确认宿主组件是 `<Space>`——`Flex` 的 `direction` 是正确 prop，不能误改）；业务分支此前已同类处理，两侧口径一致。可被衍生项目吸收。
+
 ### Fix
 
 - **部门负责人 / 添加成员的用户选择器「点开即空」**：两处选择器都是纯搜索型（只挂 `onSearch`），下拉打开时不发任何请求，未输入关键词就只有「暂无数据」，用户会误以为无人可选。`useUserSearch` 新增 `loadInitial()`，选择器在 `onOpenChange(true)` 时补一页默认数据（与关键词搜索共用同一页大小 20）；首屏只取一次、重复打开不重复请求，取数失败则允许下次打开重试，新增 `-mods/__tests__/use-user-search.test.ts` 覆盖这四条契约。

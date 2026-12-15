@@ -279,7 +279,7 @@ function AppApiClientsPage() {
 					message="该令牌等价系统管理员，请妥善保管；密钥可在列表中随时「查看」（每次查看均记入审计）"
 					className="!mb-3"
 				/>
-				<Space direction="vertical" size={8} className="w-full">
+				<Space orientation="vertical" size={8} className="w-full">
 					<div>
 						<Typography.Text type="secondary">client_id</Typography.Text>
 						<Input readOnly value={created?.clientId ?? ""} />

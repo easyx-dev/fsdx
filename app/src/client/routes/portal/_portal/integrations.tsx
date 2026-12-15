@@ -136,7 +136,7 @@ function MyIntegrationsPage() {
 
 	return (
 		<PortalPage>
-			<Space direction="vertical" size={16} className="w-full">
+			<Space orientation="vertical" size={16} className="w-full">
 				<div className="flex items-center justify-between">
 					<div>
 						<Typography.Title level={4} className="!mb-0">
@@ -279,7 +279,7 @@ function MyIntegrationsPage() {
 					message="请妥善保管 client_secret（列表中可随时「查看」，每次查看均记入审计）"
 					className="!mb-3"
 				/>
-				<Space direction="vertical" size={8} className="w-full">
+				<Space orientation="vertical" size={8} className="w-full">
 					<div>
 						<Typography.Text type="secondary">client_id</Typography.Text>
 						<Input readOnly value={created?.clientId ?? ""} />
