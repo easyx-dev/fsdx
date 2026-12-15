@@ -1,5 +1,5 @@
 /**
- * 基座纯净度守门：app/src 与 packages 内不得出现业务域（表单引擎 / 审批 / 报表 / 待办 / 工作日历）的引用
+ * 基座纯净度守门：app/src 与 packages 内不得出现业务域（表单引擎 / 审批 / 报表 / 待办）的引用
  *
  * 基座是可派生的通用模板，业务能力一律在衍生项目侧实现；一旦基座内出现业务引用，
  * 说明分层被破（例如某基建模块反向 import 业务服务）。新增基建能力时若确有需要，
@@ -27,14 +27,12 @@ const SCAN_EXTENSIONS = [".ts", ".tsx", ".css", ".json", ".md"];
 const FORBIDDEN = [
 	"@fsdx/form-engine",
 	"@fsdx/approval",
-	"@fsdx/lib/workday",
 	"#/services/form-engine",
 	"#/services/approval",
 	"#/services/report",
 	"#/services/todo",
 	"form-engine:",
 	"approval:",
-	"workday",
 	"form-scope",
 	"formScope",
 ];

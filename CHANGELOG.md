@@ -116,6 +116,9 @@
 
 ### Infrastructure
 
+- **工作日历纯计算入库（`@fsdx/lib/workday`，[infra]）**：`isWorkday` / `isWorkingMoment` / `nextWorkingMoment` / `addWorkHours` 按「工作日 + 每日工作时段」推进时长（跨夜与跨周末不再失真），`DEFAULT_WORK_CALENDAR` 为缺省日历（双休 + 09:00–18:00）；日历数据（周末规则 / 节假日 / 工作时段）由宿主注入，模块只做纯计算，时段非法入口即抛错（避免退化成每天只前进一次的死循环）。同批新增 `src/utils/print-window.ts` 的 `openPrintWindow(html)`——把服务端渲染好的 HTML 写入新窗口并调起打印，返回 `false` 表示弹窗被浏览器拦截；`window` 访问位于函数体内，模块本身可安全进服务端模块图。可被衍生项目吸收
+  - **连带调整**：`workday` 不再视为业务域专属，基座纯净度守门（`app/src/__tests__/base-purity.test.ts`）的禁用词表移除 `@fsdx/lib/workday` 与 `workday` 两条，文档头的业务域清单同步去掉「工作日历」。
+
 - **门户权限自省与主题域无关图表变体（[infra]）**：`getPortalPermissionsSFn`（`clientAuthGuard` 保护，返回当前客户端用户的生效权限码并集）供门户判断入口可见性——服务端 `clientPermGuard` 仍是唯一权威；`AnalyticsChartBase` 从 `AnalyticsChart` 中析出，允许非管理端主题域（员工门户）显式传 `isDark`，此前图表只能读管理端主题，门户下会与页面配色相反。可被衍生项目吸收
 
 - **站内信写入与 CRUD 审计补齐事务与可空操作者入参（[infra]）**：`writeInbox` / `writeInboxBatch` 新增可选 `executor: Db | Tx`（默认 `db`），让「站内信必须与业务状态同生共死」的场景在业务事务内落库；`CrudLogOperator.id` 放宽为 `string | null`，应用令牌与系统动作没有站内用户时不再被迫造一个假 id（落库列是 uuid，不可传空串）。可被衍生项目吸收

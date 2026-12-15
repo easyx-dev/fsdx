@@ -31,7 +31,7 @@ app/                          # @fsdx/web —— 应用 package（业务代码 +
     ├── middleware/           # admin-auth / client-auth / api-token / locale / request-id / sf-error-logger / open-api-observability
     ├── bootstrap.ts          # 服务启动初始化（预置数据、宿主扩展步骤、定时任务、优雅关闭）
     ├── bootstrap.extensions.ts # 宿主启动扩展点（业务模块自注册初始化步骤）
-    ├── utils/                # 同构工具（含 sfn-error / custom-head）
+    ├── utils/                # 同构工具（含 sfn-error / custom-head / print-window）
     ├── constants/            # 常量（cookie-names / editor-types / 日志元数据 / 文件标签）
     ├── types/                # 跨模块类型（query / track / push / user / external-call）
     ├── permissions/          # RBAC 权限码与匹配（admin 全量 + client 机制，客户端业务码由衍生项目填充）
@@ -48,7 +48,7 @@ packages/
 ├── lib/                      # @fsdx/lib —— 纯可复用逻辑库（subpath exports，无根桶，零全局态/不读 env-db/不做日志耦合）
 │   └── src/                  # 每个能力一个目录，由 package.json exports 扁平映射（目录清单以代码为准）：
 │       ├── clipboard/ cn/ date-format/ export/ expression/ format-bytes/ match-permission/ ms/
-│       └── batch-writer/ semaphore/ storage/ task-manager/   # 通用非单例基础设施
+│       └── batch-writer/ semaphore/ storage/ task-manager/ workday/   # 通用非单例基础设施
 ├── ui-ssr/                   # @fsdx/ui-ssr —— shadcn 基础组件（ui/ theme/ form 三桶）
 ├── ui-spa/                   # @fsdx/ui-spa —— antd 管理端组件（antd 为 peerDependency）
 └── ai-chat/                  # @fsdx/ai-chat —— 通用 AI 对话工作台（types/ server/ react 三桶）
@@ -92,6 +92,7 @@ packages/
 | 缓存内核 | unstorage（driver + mount + 命名空间） | 2.x |
 | 校验 | Zod | - |
 | 表达式 | jsep + @formulajs/formulajs（`@fsdx/lib/expression`） | - |
+| 工作日历 | `@fsdx/lib/workday`（时限类需求的「工作日小时」口径） | - |
 | AI 对话 | @tanstack/ai + @tanstack/ai-react（`@fsdx/ai-chat`） | - |
 | Lint/Format | Biome | 2.5 |
 | 测试 | Vitest | 4 |
