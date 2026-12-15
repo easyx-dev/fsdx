@@ -111,6 +111,7 @@ packages/
 - `createServerFn` 定义的函数**必须**以 `SFn` 为后缀；`.server.ts` 中的辅助函数**禁止**使用 `SFn` 后缀；`.functions.ts` 中未被引用的包装器视为死代码
 - **三层分离与 SFn 归位**：`.server.ts`（服务逻辑，仅服务端层）/ `.functions.ts`（SFn 包装，仅客户端层）/ `.schemas.ts`（zod schema 单一来源，服务层用 `z.infer` 派生类型）；SFn 是客户端层与服务端层之间的唯一通道——页面专属放 `-mods/`、跨页面共享放 `src/client/sfns/`；路由文件与组件**禁止**直接 import `.server.ts`
 - **依赖方向（硬规则）**：单向分层 `view → (SFn 桥梁) → 服务端`。服务端目录（`services/` `shared-services/` `db/` `middleware/`）不得反向依赖客户端层——**禁止** import `#/client/**`（含路由 `-mods/`、路由组件与路由局部 schema）；服务端代码另须**零框架依赖**（禁止 `@tanstack/*` 与 `react`），以便脱离框架测试、被定时任务与 CLI 直接调用
+- **路径常量归 `src/constants/`**：客户端层引用不了 `#/services/**`（构建期 import-protection 拒绝），故服务端与客户端共用的路径 / 取值常量一律放 `src/constants/`，服务端常量模块再转发导出
 - **禁止业务逻辑反向引用 RPC**：`.server.ts` **禁止** import 任何 `.functions.ts`（RPC 边界只允许被调用方引用，不允许被服务逻辑反向引用）
 - **客户端 SFn 调用必须经统一 helper（硬规则）**：客户端（浏览器）调用 SFn 必须用 `#/utils/sfn-error` 的 `sfnUnwrap` / `callSfn` 包裹，禁止裸调后在本地 `try/catch` 用 `message.error` / `toast.error` 展示 SFn 错误；有意静默用 `{ silent: true }`（保留 console.warn 诊断）；路由 `loader` / `beforeLoad` 例外（错误交 `errorComponent`）。服务端归一化 + 客户端中间件打标 + 全局 `unhandledrejection` 兜底保证未处理的 SFn 错误不漏提示
 - **Server Route 例外（按类别判定，不按枚举）**：需要文件读取 / 下载、流式响应、指标与健康检查、开放 API 端点、CSV 导出等 SFn 表达不了的场景，允许在路由文件内通过 `server: { handlers }` 写服务端 handler 并引用 `.server.ts`（现状：`routes/file/r.$id.tsx`、`routes/admin/_admin/logs/download.$id.tsx`、`routes/admin/_admin/file-explorer/download.$.tsx`、`routes/admin/_admin/external-calls/export.tsx`、`routes/api/**`（`metrics` / `ai-chat` / `ai-chat-stream` / `oauth/*`）、`routes/health.tsx`），与 SFn 是两套并存范式——**新增端点命中上述类别即合规，不必回来改本条**；下载响应统一由 `src/services/download/download.server.ts` 的 `createFileDownloadResponse` 构造
@@ -186,6 +187,7 @@ packages/
 - **jsonb 列必须通过 `.$type<>()` 显式指定 TS 类型**，禁止无类型 `jsonb()`
 - **Schema 变更禁止 `db:push`**，一律走 `pnpm db:generate`（重命名列时交互选 rename）→ 审查生成的 SQL → `pnpm db:migrate`；生产部署由 bootstrap `runMigrations()` 启动时自动执行（**fail-fast：失败即应用启动失败**，部署由 `deploy/` 子仓库健康检查捕获）；本项目为单实例架构，无并发迁移竞态
 - `pnpm db:migrate` 走程序化迁移（`src/db/migrate-cli.ts` 调 `runMigrations()`，与 bootstrap 路径一致），不使用 drizzle-kit migrate 命令
+- **迁移目录链是线性的**：drizzle v1 rc 的迁移以 `drizzle/*/snapshot.json` 的 `prevIds` 组成 DAG（无 `meta/_journal.json`），应用顺序与去重按快照链与 `__drizzle_migrations` 记录判定，故新增迁移必须**按生成顺序串成一条链挂在链尾**——从上游同步新迁移后，若本地迁移与新迁移形成分叉（两者都以旧快照为父），必须删掉本地迁移目录并重新 `pnpm db:generate` 让其挂到新链尾，否则重建库时会重复执行或漏执行
 
 > 完整列命名决策表、表定义模板、迁移流程、常见陷阱 → [db-schema](.agents/skills/db-schema/SKILL.md)
 >

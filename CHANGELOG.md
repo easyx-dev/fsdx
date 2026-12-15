@@ -541,6 +541,8 @@
 
 ### Docs
 
+- **迁移目录链与路径常量两条通用约定补入 `AGENTS.md`（[infra]）**：① 「数据库」章节补**迁移目录链是线性的**——drizzle v1 rc 以 `drizzle/*/snapshot.json` 的 `prevIds` 组成 DAG（无 `meta/_journal.json`），新增迁移必须按生成顺序挂到链尾；从上游同步新迁移后若形成分叉（两者都以旧快照为父），必须删掉本地迁移目录并重新 `pnpm db:generate`，否则重建库会重复执行或漏执行。② 「接口约定」章节补**路径常量归 `src/constants/`**——客户端层引用不了 `#/services/**`（构建期 import-protection 拒绝），服务端与客户端共用的路径 / 取值常量一律放 `src/constants/`，服务端常量模块再转发导出。可被衍生项目吸收
+
 - **筛选落点决策表补两种例外（[infra]）**：`admin-design` skill §2.2 把「状态类 → 列头漏斗」明确为默认落点，并补例外——① 同页筛选控件 ≥ 3 项；② 该表需横向滚动（漏斗会随列滚出可视区）；两种情形下状态改放页头与关键词并排（现状：客户端用户、管理员管理）。清单与 `docs/admin-design.md` §6.1 同步。
 
 - **客户端主题口径修正：品牌色紫、微圆角 3px（[infra]）**：`AGENTS.md`「视觉风格与主题约定」长期落后于代码——品牌色写「前台为中性灰（文字即主色）」，圆角写「统一归零」并断言 `ssr.global.css` 的 `--radius*: 0`；而客户端（前台 + 员工门户）早已是紫色品牌（`CLIENT_THEME`，亮 `#854eca` / 暗 `#a376d7`）与微圆角（`ssr.global.css` 的 `--radius*: 3px`、门户 antd `borderRadius: 3`），归零只适用于管理端。按「代码是唯一判断依据」只修文档、不动代码（渲染结果零变化）：品牌色与圆角两条改为按端分档，并点明两份样式入口的 `@theme` 各自直接写数值、不经 `shared-tokens.css` 的 `--t-radius-*`；`derive-project` skill 的命名面清单默认值同步改为 client 紫。可被衍生项目吸收
