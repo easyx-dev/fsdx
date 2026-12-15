@@ -1,5 +1,5 @@
 /**
- * 通用 AI 会话存取：按场景 + 主体维护多份 jsonb 会话
+ * 通用 AI 会话存取：按场景 + 主体 + 归属人维护多份 jsonb 会话
  *
  * 与具体业务解耦：调用方负责 scene/subjectType 语义与消息结构；
  * 这里只做「列表 / 取 / 整份覆盖（新建或更新）/ 软删」，不解释消息内容。
@@ -15,10 +15,18 @@ const MAX_SESSION_COUNT = 50;
 /** 自动标题的最大长度 */
 const MAX_TITLE_LENGTH = 24;
 
+/**
+ * 会话定位键
+ *
+ * `ownerId` 是访问边界而非留痕字段：四个入口的 where 都带它，故同场景同主体下
+ * 各人只看得到、只覆盖得了、只删得掉自己的会话；调用方必须传登录态用户 id。
+ */
 export interface AiConversationKey {
 	scene: string;
 	subjectType: string;
 	subjectId: string;
+	/** 会话归属人（客户端用户 id） */
+	ownerId: string;
 }
 
 export interface AiConversationSummary {
@@ -37,8 +45,6 @@ export interface SaveAiConversationInput extends AiConversationKey {
 	/** 目标会话 id；为空时新建一份 */
 	conversationId?: string | null;
 	messages: AiChatMessage[];
-	/** 最后写入的操作者 */
-	ownerId?: string | null;
 	/** 显式标题；缺省沿用已有标题或按首条指令生成 */
 	title?: string | null;
 }
@@ -82,7 +88,18 @@ function normalizeMessages(raw: unknown): AiChatMessage[] {
 	});
 }
 
-/** 历史会话列表（按更新时间倒序） */
+/** 会话定位条件（三元素 + 归属人），四个入口共用，避免某处漏掉归属人而越界读写 */
+function keyConditions(key: AiConversationKey) {
+	return [
+		eq(aiConversation.scene, key.scene),
+		eq(aiConversation.subjectType, key.subjectType),
+		eq(aiConversation.subjectId, key.subjectId),
+		eq(aiConversation.ownerId, key.ownerId),
+		isNull(aiConversation.deletedAt),
+	];
+}
+
+/** 历史会话列表（本人，按更新时间倒序） */
 export async function listAiConversations(
 	key: AiConversationKey,
 	limit: number = MAX_SESSION_COUNT,
@@ -94,14 +111,7 @@ export async function listAiConversations(
 			updatedAt: aiConversation.updatedAt,
 		})
 		.from(aiConversation)
-		.where(
-			and(
-				eq(aiConversation.scene, key.scene),
-				eq(aiConversation.subjectType, key.subjectType),
-				eq(aiConversation.subjectId, key.subjectId),
-				isNull(aiConversation.deletedAt),
-			),
-		)
+		.where(and(...keyConditions(key)))
 		.orderBy(desc(aiConversation.updatedAt))
 		.limit(limit);
 	return rows.map((row) => ({
@@ -111,17 +121,12 @@ export async function listAiConversations(
 	}));
 }
 
-/** 读取会话：传 id 取指定会话，缺省取最近更新的一份；不存在返回 null */
+/** 读取本人的会话：传 id 取指定会话，缺省取最近更新的一份；不属于本人时按不存在处理 */
 export async function getAiConversation(
 	key: AiConversationKey,
 	conversationId?: string,
 ): Promise<AiConversationSnapshot | null> {
-	const conditions = [
-		eq(aiConversation.scene, key.scene),
-		eq(aiConversation.subjectType, key.subjectType),
-		eq(aiConversation.subjectId, key.subjectId),
-		isNull(aiConversation.deletedAt),
-	];
+	const conditions = keyConditions(key);
 	if (conversationId) {
 		conditions.push(eq(aiConversation.id, conversationId));
 	}
@@ -134,7 +139,12 @@ export async function getAiConversation(
 	return row ? { id: row.id, messages: normalizeMessages(row.messages) } : null;
 }
 
-/** 整份保存会话：带 conversationId 时更新，否则新建并返回新 id */
+/**
+ * 整份保存本人的会话：带 conversationId 时更新，否则新建并返回新 id
+ *
+ * 传了 id 但它不属于本人（或已删）时**不报错、也不覆盖**，改为新建一份——别人的会话内容
+ * 一个字都不该被写，用户自己的消息也不会丢。
+ */
 export async function saveAiConversation(
 	input: SaveAiConversationInput,
 ): Promise<{ id: string }> {
@@ -145,10 +155,7 @@ export async function saveAiConversation(
 			.where(
 				and(
 					eq(aiConversation.id, input.conversationId),
-					eq(aiConversation.scene, input.scene),
-					eq(aiConversation.subjectType, input.subjectType),
-					eq(aiConversation.subjectId, input.subjectId),
-					isNull(aiConversation.deletedAt),
+					...keyConditions(input),
 				),
 			)
 			.limit(1);
@@ -157,7 +164,6 @@ export async function saveAiConversation(
 				.update(aiConversation)
 				.set({
 					messages: input.messages,
-					ownerId: input.ownerId ?? null,
 					title:
 						input.title ??
 						existing.title ??
@@ -175,7 +181,7 @@ export async function saveAiConversation(
 			scene: input.scene,
 			subjectType: input.subjectType,
 			subjectId: input.subjectId,
-			ownerId: input.ownerId ?? null,
+			ownerId: input.ownerId,
 			title: input.title ?? deriveConversationTitle(input.messages),
 			messages: input.messages,
 		})
@@ -183,7 +189,7 @@ export async function saveAiConversation(
 	return { id: inserted.id };
 }
 
-/** 删除指定会话（软删，历史列表不再展示） */
+/** 删除本人的指定会话（软删，历史列表不再展示）；不属于本人时静默无操作 */
 export async function deleteAiConversation(
 	key: AiConversationKey,
 	conversationId: string,
@@ -191,13 +197,5 @@ export async function deleteAiConversation(
 	await db
 		.update(aiConversation)
 		.set({ deletedAt: new Date(), updatedAt: new Date() })
-		.where(
-			and(
-				eq(aiConversation.id, conversationId),
-				eq(aiConversation.scene, key.scene),
-				eq(aiConversation.subjectType, key.subjectType),
-				eq(aiConversation.subjectId, key.subjectId),
-				isNull(aiConversation.deletedAt),
-			),
-		);
+		.where(and(eq(aiConversation.id, conversationId), ...keyConditions(key)));
 }

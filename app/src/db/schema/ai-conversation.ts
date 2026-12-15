@@ -27,7 +27,7 @@ export const aiConversation = pgTable(
 		subjectType: varchar("subject_type", { length: 64 }).notNull(),
 		/** 主体 id（同主体的历史会话共享此值） */
 		subjectId: uuid("subject_id").notNull(),
-		/** 最后写入的操作者（客户端用户） */
+		/** 会话归属人（客户端用户）：会话按人隔离，列表 / 取 / 覆盖 / 删都按它过滤 */
 		ownerId: uuid("owner_id"),
 		/** 会话标题（首条用户指令自动截断） */
 		title: text("title"),
